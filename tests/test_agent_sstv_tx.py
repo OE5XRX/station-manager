@@ -4,6 +4,7 @@ Real broker + pty fake firmware; fake HTTP download, fake player process. Every 
 asserts the PTT ends low and the session reports aborted/error.
 """
 
+import array
 import asyncio
 import hashlib
 import time
@@ -115,10 +116,12 @@ class FakeProc:
 class FakePlayer:
     def __init__(self, mode="ok", run_s=0.1):
         self.mode, self.run_s = mode, run_s
-        self.argvs, self.procs = [], []
+        self.argvs, self.procs, self.played = [], [], []
 
     async def spawn(self, argv):
         self.argvs.append(argv)
+        with open(argv[-1], "rb") as f:
+            self.played.append(f.read())
         proc = FakeProc(self.mode, self.run_s)
         self.procs.append(proc)
         return proc
@@ -223,6 +226,10 @@ def test_happy_path(fw, tmp_path):
     argv = player.argvs[0]
     assert argv[argv.index("--target") + 1] == "alsa_output.slot1"
     assert argv[-1].startswith(str(tmp_path / "rt") + "/")
+    # The ceiling is applied to the samples before keying, never by the player.
+    want = array.array("h", AUDIO)
+    gain = sstv_tx.tx_gain(-6.0)
+    assert array.array("h", player.played[0]).tolist() == [round(v * gain) for v in want]
     assert list((tmp_path / "rt").iterdir()) == []  # temp file deleted
     done = [m for m in col.sent if m["type"] == "sstv_tx_state"][-1]
     assert done["progress"] == 1.0
@@ -873,9 +880,10 @@ def test_play_argv_gain():
     assert gain == pytest.approx(0.5569, abs=1e-4)
     # The ceiling is re-clamped: a hostile value never gets louder than the max ceiling.
     assert sstv_tx.tx_gain(0.0) == pytest.approx(10 ** (-3 / 20) / 0.9)
-    argv = sstv_tx.build_play_argv("/run/x/a.pcm", "alsa_output.slot1", gain)
+    argv = sstv_tx.build_play_argv("/run/x/a.pcm", "alsa_output.slot1")
     # pw-play, not gst-launch: filesrc ! … ! pipewiresink gets clock-slaved and skips/jumps
-    # (measured on .211); pw-play feeds the graph at the exact 8 kHz rate.
+    # (measured on .211); pw-play feeds the graph at the exact 8 kHz rate. The gain is in
+    # the samples: pw-play only sets --volume once the stream is already running.
     assert argv == [
         "pw-play",
         "--target",
@@ -887,7 +895,7 @@ def test_play_argv_gain():
         "--format",
         "s16",
         "--volume",
-        "0.556875",
+        "1.0",
         # Never fall back to the default sink: the tones would key another slot's audio.
         "-P",
         "node.dont-reconnect=true",
@@ -898,14 +906,29 @@ def test_play_argv_gain():
     ]
 
 
-def test_play_argv_volume_is_linear_fixed_point():
-    # --volume is linear and must never be printed in exponent notation.
-    argv = sstv_tx.build_play_argv("/f", "n", 1e-7)
-    assert argv[argv.index("--volume") + 1] == "0.000000"
-    argv = sstv_tx.build_play_argv("/f", "n", sstv_tx.tx_gain(-3.0))
-    assert argv[argv.index("--volume") + 1] == f"{10 ** (-3 / 20) / 0.9:.6f}"
-    # The file is the last argument, right after --raw.
-    assert argv[-2:] == ["--raw", "/f"]
+def _pcm(path, values):
+    path.write_bytes(array.array("h", values).tobytes())
+
+
+def test_scale_pcm_file(tmp_path):
+    f = tmp_path / "a.pcm"
+    _pcm(f, [3000, -3000, 32767, -32768, 0, 1, -1, 101])
+    sstv_tx.scale_pcm_file(str(f), 0.5)
+    assert array.array("h", f.read_bytes()).tolist() == [
+        1500, -1500, 16384, -16384, 0, 0, 0, 50
+    ]  # fmt: skip
+
+
+def test_scale_pcm_file_clamps_and_spans_chunks(tmp_path, monkeypatch):
+    monkeypatch.setattr(sstv_tx, "_SCALE_CHUNK", 3)
+    f = tmp_path / "a.pcm"
+    values = [20000, -20000, 7, 32767, -32768, 1000, -5]
+    _pcm(f, values)
+    sstv_tx.scale_pcm_file(str(f), 2.0)
+    assert array.array("h", f.read_bytes()).tolist() == [
+        32767, -32768, 14, 32767, -32768, 2000, -10
+    ]  # fmt: skip
+    assert f.stat().st_size == 2 * len(values)
 
 
 # --- scanner, never-sent key, disconnect order ---------------------------------------
