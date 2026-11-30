@@ -17,6 +17,7 @@ old ``sstv_tx_start`` never re-keys.
 
 from __future__ import annotations
 
+import array
 import asyncio
 import collections
 import glob
@@ -26,6 +27,7 @@ import math
 import os
 import re
 import stat
+import sys
 import tempfile
 import threading
 import time
@@ -34,7 +36,6 @@ from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
 
 from station_agent import protocol as proto
-from station_agent.audio.opus_bridge import _PIN_STREAM
 from station_agent.audio.tx_settings import clamp_ceiling
 
 logger = logging.getLogger(__name__)
@@ -52,6 +53,7 @@ _ENCODER_PEAK = 0.9
 DOWNLOAD_DEADLINE_S = 180.0
 _CHUNK = 64 * 1024
 _KILL_WAIT_S = 2.0
+_SCALE_CHUNK = 64 * 1024  # samples per in-place scaling step (bounded memory)
 # Per socket read. In the body each loop step is ONE recv (read1), so the thread re-checks
 # abort and the download deadline at least this often. Header parsing (and chunked framing)
 # is inside requests/urllib3 and only bounded per recv; the event loop never waits for it
@@ -72,29 +74,57 @@ def tx_gain(ceiling_dbfs) -> float:
     return 10 ** (clamp_ceiling(ceiling_dbfs) / 20) / _ENCODER_PEAK
 
 
-def build_play_argv(path: str, tx_node: str, gain: float) -> list[str]:
+def scale_pcm_file(path: str, gain: float) -> None:
+    """Scale s16le mono samples in place by ``gain`` (rounded, clamped to 16 bit).
+
+    The TX ceiling lives in the samples, not in ``pw-play --volume``: pw-cat sets the stream
+    volume only from its STREAMING state callback, which races the first process cycles, so
+    the first buffers could go out unscaled while the transmitter is keyed.
+    """
+    swap = sys.byteorder != "little"
+    with open(path, "r+b") as f:
+        while True:
+            pos = f.tell()
+            data = f.read(_SCALE_CHUNK * 2)
+            if not data:
+                return
+            samples = array.array("h", data[: len(data) // 2 * 2])
+            if swap:
+                samples.byteswap()
+            scaled = array.array("h", [max(-32768, min(32767, round(v * gain))) for v in samples])
+            if swap:
+                scaled.byteswap()
+            f.seek(pos)
+            f.write(scaled.tobytes())
+            f.seek(pos + len(data))
+
+
+def build_play_argv(path: str, tx_node: str) -> list[str]:
+    # pw-play, not gst-launch (filesrc ! rawaudioparse ! … ! pipewiresink): measured on a
+    # station (PipeWire 1.6.8, GStreamer 1.28.2) the non-live filesrc slaved to the
+    # pipewiresink clock started ~4 s late and garbled ~15 % of the tone periods over the
+    # first ~12 s (tempo/phase jumps break the picture); sync=false played nothing at all.
+    # pw-play paced the same file exactly (284 960 of 285 000 cycles in 190 s, 0 glitches).
+    # Unity volume: the gain is already in the samples (scale_pcm_file).
     return [
-        "gst-launch-1.0",
-        "filesrc",
-        f"location={path}",
-        "!",
-        "rawaudioparse",
-        "format=pcm",
-        "pcm-format=s16le",
-        f"sample-rate={SAMPLE_RATE}",
-        "num-channels=1",
-        "!",
-        "audioconvert",
-        "!",
-        "audioresample",
-        "!",
-        "volume",
-        f"volume={gain:.6f}",
-        "!",
-        "pipewiresink",
-        f"target-object={tx_node}",
+        "pw-play",
+        "--target",
+        tx_node,
+        "--rate",
+        str(SAMPLE_RATE),
+        "--channels",
+        "1",
+        "--format",
+        "s16",
+        "--volume",
+        "1.0",
         # Never fall back to the default sink: the tones would key another slot's audio.
-        _PIN_STREAM,
+        "-P",
+        "node.dont-reconnect=true",
+        "-P",
+        "node.dont-fallback=true",
+        "--raw",
+        path,
     ]
 
 
@@ -105,6 +135,11 @@ async def _spawn_player(argv: list[str]):
         stdout=asyncio.subprocess.DEVNULL,
         stderr=asyncio.subprocess.DEVNULL,
     )
+
+
+def _retrieve(fut: asyncio.Future) -> None:
+    if not fut.cancelled():
+        fut.exception()
 
 
 class _SessionEndError(Exception):
@@ -155,7 +190,8 @@ class SstvTxSession:
         """Await *aw* unless the session is stopped first (or *timeout* passes).
 
         Returns ``(True, result)`` when *aw* finished, ``(False, None)`` otherwise. The
-        awaitable is left running if it did not finish (the caller owns its cleanup).
+        awaitable is left running if it did not finish (the caller owns its cleanup); a
+        late exception is retrieved, never logged as unhandled.
         """
         fut = asyncio.ensure_future(aw)
         stop = asyncio.ensure_future(self._stopped.wait())
@@ -165,6 +201,9 @@ class SstvTxSession:
             stop.cancel()
         if fut.done():
             return True, fut.result()
+        # Abandoned (e.g. a scale racing the temp-file unlink): retrieve its late exception
+        # so asyncio does not log "exception was never retrieved".
+        fut.add_done_callback(_retrieve)
         return False, None
 
     def _check_stopped(self) -> None:
@@ -200,6 +239,11 @@ class SstvTxSession:
             if not node:
                 raise _SessionEndError("error", "no_tx_node")
             gain = tx_gain(self._mgr.ceiling_dbfs())
+            # Before keying, in the worker pool (~1–2 s on a CM4 for the longest mode).
+            await self._until_stopped(
+                loop.run_in_executor(self._mgr.executor, scale_pcm_file, tmp, gain)
+            )
+            self._check_stopped()
             # Mark the session keyed BEFORE the key command: if it fails mid-flight (timeout)
             # the key may still have landed, so the finally below must drive the PTT low.
             keyed = True
@@ -212,7 +256,7 @@ class SstvTxSession:
             # the player or the hard stop while the transmitter is up.
             self._progress_task = asyncio.ensure_future(self._emit("keyed", 0.0))
             try:
-                proc = await self._mgr.spawn(build_play_argv(tmp, node, gain))
+                proc = await self._mgr.spawn(build_play_argv(tmp, node))
             except Exception:  # noqa: BLE001 — missing/broken player
                 logger.exception("sstv_tx: starting the player failed")
                 raise _SessionEndError("error", "player_failed")

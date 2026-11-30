@@ -179,8 +179,8 @@ class Agent:
             connection.close()  # this executor thread's own DB connection
 
     async def _spawn(self, argv):
-        location = next(a for a in argv if a.startswith("location="))
-        with open(location.split("=", 1)[1], "rb") as f:
+        assert argv[0] == "pw-play" and argv[-2] == "--raw"
+        with open(argv[-1], "rb") as f:
             self.played.append(f.read())
         return await self.player.spawn(argv)
 

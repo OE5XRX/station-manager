@@ -4,6 +4,7 @@ Real broker + pty fake firmware; fake HTTP download, fake player process. Every 
 asserts the PTT ends low and the session reports aborted/error.
 """
 
+import array
 import asyncio
 import hashlib
 import time
@@ -115,10 +116,12 @@ class FakeProc:
 class FakePlayer:
     def __init__(self, mode="ok", run_s=0.1):
         self.mode, self.run_s = mode, run_s
-        self.argvs, self.procs = [], []
+        self.argvs, self.procs, self.played = [], [], []
 
     async def spawn(self, argv):
         self.argvs.append(argv)
+        with open(argv[-1], "rb") as f:
+            self.played.append(f.read())
         proc = FakeProc(self.mode, self.run_s)
         self.procs.append(proc)
         return proc
@@ -221,9 +224,12 @@ def test_happy_path(fw, tmp_path):
     assert http.headers == [{"Accept-Encoding": "identity"}]
     assert http.responses[0].closed
     argv = player.argvs[0]
-    assert "target-object=alsa_output.slot1" in argv
-    loc = next(a for a in argv if a.startswith("location="))
-    assert loc.startswith("location=" + str(tmp_path / "rt"))
+    assert argv[argv.index("--target") + 1] == "alsa_output.slot1"
+    assert argv[-1].startswith(str(tmp_path / "rt") + "/")
+    # The ceiling is applied to the samples before keying, never by the player.
+    want = array.array("h", AUDIO)
+    gain = sstv_tx.tx_gain(-6.0)
+    assert array.array("h", player.played[0]).tolist() == [round(v * gain) for v in want]
     assert list((tmp_path / "rt").iterdir()) == []  # temp file deleted
     done = [m for m in col.sent if m["type"] == "sstv_tx_state"][-1]
     assert done["progress"] == 1.0
@@ -362,6 +368,61 @@ def test_tx_stop_during_download_never_keys(fw, tmp_path):
     assert list((tmp_path / "rt").iterdir()) == []
 
 
+def test_tx_stop_while_scaling_never_keys(fw, tmp_path, monkeypatch, caplog):
+    import gc
+    import threading
+
+    started, release = threading.Event(), threading.Event()
+    real = sstv_tx.scale_pcm_file
+
+    def slow_scale(path, gain):
+        started.set()
+        release.wait(5)
+        real(path, gain)
+
+    monkeypatch.setattr(sstv_tx, "scale_pcm_file", slow_scale)
+    player = FakePlayer()
+    mgr = _manager(tmp_path, player=player)
+    b, col = _broker(fw, mgr)
+
+    async def scenario():
+        await b.handle(_start())
+        while not started.is_set():
+            await asyncio.sleep(0.01)
+        await b.handle({"v": 1, "type": "sstv_tx_stop", "tx_id": "t1"})
+        await mgr.wait_idle()
+        release.set()
+        await asyncio.sleep(0.1)  # the scaling thread finishes late; still no key
+
+    asyncio.run(scenario())
+    assert col.states()[-1] == ("aborted", "stopped")
+    assert _ptt(fw, "true") == 0 and player.argvs == []
+    assert list((tmp_path / "rt").iterdir()) == []
+    # The late scale hits the already-unlinked file; that error is expected and must not
+    # surface as asyncio's "exception was never retrieved" in the journal.
+    gc.collect()
+    assert "never retrieved" not in caplog.text
+
+
+def test_scaling_failure_never_keys(fw, tmp_path, monkeypatch):
+    def boom(path, gain):
+        raise OSError("disk")
+
+    monkeypatch.setattr(sstv_tx, "scale_pcm_file", boom)
+    player = FakePlayer()
+    mgr = _manager(tmp_path, player=player)
+    b, col = _broker(fw, mgr)
+
+    async def scenario():
+        await b.handle(_start())
+        await mgr.wait_idle()
+
+    asyncio.run(scenario())
+    assert col.states()[-1] == ("error", "internal")
+    assert _ptt(fw, "true") == 0 and player.argvs == []
+    assert list((tmp_path / "rt").iterdir()) == []
+
+
 def test_download_deadline_never_keys(fw, tmp_path):
     import threading
 
@@ -467,7 +528,7 @@ def test_player_crash(fw, tmp_path):
 
 def test_player_spawn_failure(fw, tmp_path):
     async def boom(argv):
-        raise FileNotFoundError("gst-launch-1.0")
+        raise FileNotFoundError("pw-play")
 
     mgr = _manager(tmp_path)
     mgr._spawn = boom
@@ -874,18 +935,55 @@ def test_play_argv_gain():
     assert gain == pytest.approx(0.5569, abs=1e-4)
     # The ceiling is re-clamped: a hostile value never gets louder than the max ceiling.
     assert sstv_tx.tx_gain(0.0) == pytest.approx(10 ** (-3 / 20) / 0.9)
-    argv = sstv_tx.build_play_argv("/run/x/a.pcm", "alsa_output.slot1", gain)
-    assert argv[0] == "gst-launch-1.0"
-    joined = " ".join(argv)
-    assert (
-        "filesrc location=/run/x/a.pcm ! rawaudioparse format=pcm pcm-format=s16le "
-        "sample-rate=8000 num-channels=1 ! audioconvert ! audioresample ! "
-        "volume volume=0.556" in joined
-    )
-    assert joined.endswith(
-        "! pipewiresink target-object=alsa_output.slot1 "
-        "stream-properties=props,node.dont-reconnect=true,node.dont-fallback=true"
-    )
+    argv = sstv_tx.build_play_argv("/run/x/a.pcm", "alsa_output.slot1")
+    # pw-play, not gst-launch: filesrc ! … ! pipewiresink gets clock-slaved and skips/jumps
+    # (measured on .211); pw-play feeds the graph at the exact 8 kHz rate. The gain is in
+    # the samples: pw-play only sets --volume once the stream is already running.
+    assert argv == [
+        "pw-play",
+        "--target",
+        "alsa_output.slot1",
+        "--rate",
+        "8000",
+        "--channels",
+        "1",
+        "--format",
+        "s16",
+        "--volume",
+        "1.0",
+        # Never fall back to the default sink: the tones would key another slot's audio.
+        "-P",
+        "node.dont-reconnect=true",
+        "-P",
+        "node.dont-fallback=true",
+        "--raw",
+        "/run/x/a.pcm",
+    ]
+
+
+def _pcm(path, values):
+    path.write_bytes(array.array("h", values).tobytes())
+
+
+def test_scale_pcm_file(tmp_path):
+    f = tmp_path / "a.pcm"
+    _pcm(f, [3000, -3000, 32767, -32768, 0, 1, -1, 101])
+    sstv_tx.scale_pcm_file(str(f), 0.5)
+    assert array.array("h", f.read_bytes()).tolist() == [
+        1500, -1500, 16384, -16384, 0, 0, 0, 50
+    ]  # fmt: skip
+
+
+def test_scale_pcm_file_clamps_and_spans_chunks(tmp_path, monkeypatch):
+    monkeypatch.setattr(sstv_tx, "_SCALE_CHUNK", 3)
+    f = tmp_path / "a.pcm"
+    values = [20000, -20000, 7, 32767, -32768, 1000, -5]
+    _pcm(f, values)
+    sstv_tx.scale_pcm_file(str(f), 2.0)
+    assert array.array("h", f.read_bytes()).tolist() == [
+        32767, -32768, 14, 32767, -32768, 2000, -10
+    ]  # fmt: skip
+    assert f.stat().st_size == 2 * len(values)
 
 
 # --- scanner, never-sent key, disconnect order ---------------------------------------
