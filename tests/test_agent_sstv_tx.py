@@ -368,6 +368,56 @@ def test_tx_stop_during_download_never_keys(fw, tmp_path):
     assert list((tmp_path / "rt").iterdir()) == []
 
 
+def test_tx_stop_while_scaling_never_keys(fw, tmp_path, monkeypatch):
+    import threading
+
+    started, release = threading.Event(), threading.Event()
+    real = sstv_tx.scale_pcm_file
+
+    def slow_scale(path, gain):
+        started.set()
+        release.wait(5)
+        real(path, gain)
+
+    monkeypatch.setattr(sstv_tx, "scale_pcm_file", slow_scale)
+    player = FakePlayer()
+    mgr = _manager(tmp_path, player=player)
+    b, col = _broker(fw, mgr)
+
+    async def scenario():
+        await b.handle(_start())
+        while not started.is_set():
+            await asyncio.sleep(0.01)
+        await b.handle({"v": 1, "type": "sstv_tx_stop", "tx_id": "t1"})
+        await mgr.wait_idle()
+        release.set()
+        await asyncio.sleep(0.1)  # the scaling thread finishes late; still no key
+
+    asyncio.run(scenario())
+    assert col.states()[-1] == ("aborted", "stopped")
+    assert _ptt(fw, "true") == 0 and player.argvs == []
+    assert list((tmp_path / "rt").iterdir()) == []
+
+
+def test_scaling_failure_never_keys(fw, tmp_path, monkeypatch):
+    def boom(path, gain):
+        raise OSError("disk")
+
+    monkeypatch.setattr(sstv_tx, "scale_pcm_file", boom)
+    player = FakePlayer()
+    mgr = _manager(tmp_path, player=player)
+    b, col = _broker(fw, mgr)
+
+    async def scenario():
+        await b.handle(_start())
+        await mgr.wait_idle()
+
+    asyncio.run(scenario())
+    assert col.states()[-1] == ("error", "internal")
+    assert _ptt(fw, "true") == 0 and player.argvs == []
+    assert list((tmp_path / "rt").iterdir()) == []
+
+
 def test_download_deadline_never_keys(fw, tmp_path):
     import threading
 
