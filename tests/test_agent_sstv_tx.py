@@ -368,7 +368,8 @@ def test_tx_stop_during_download_never_keys(fw, tmp_path):
     assert list((tmp_path / "rt").iterdir()) == []
 
 
-def test_tx_stop_while_scaling_never_keys(fw, tmp_path, monkeypatch):
+def test_tx_stop_while_scaling_never_keys(fw, tmp_path, monkeypatch, caplog):
+    import gc
     import threading
 
     started, release = threading.Event(), threading.Event()
@@ -397,6 +398,10 @@ def test_tx_stop_while_scaling_never_keys(fw, tmp_path, monkeypatch):
     assert col.states()[-1] == ("aborted", "stopped")
     assert _ptt(fw, "true") == 0 and player.argvs == []
     assert list((tmp_path / "rt").iterdir()) == []
+    # The late scale hits the already-unlinked file; that error is expected and must not
+    # surface as asyncio's "exception was never retrieved" in the journal.
+    gc.collect()
+    assert "never retrieved" not in caplog.text
 
 
 def test_scaling_failure_never_keys(fw, tmp_path, monkeypatch):

@@ -137,6 +137,11 @@ async def _spawn_player(argv: list[str]):
     )
 
 
+def _retrieve(fut: asyncio.Future) -> None:
+    if not fut.cancelled():
+        fut.exception()
+
+
 class _SessionEndError(Exception):
     def __init__(self, state: str, detail: str):
         super().__init__(detail)
@@ -185,7 +190,8 @@ class SstvTxSession:
         """Await *aw* unless the session is stopped first (or *timeout* passes).
 
         Returns ``(True, result)`` when *aw* finished, ``(False, None)`` otherwise. The
-        awaitable is left running if it did not finish (the caller owns its cleanup).
+        awaitable is left running if it did not finish (the caller owns its cleanup); a
+        late exception is retrieved, never logged as unhandled.
         """
         fut = asyncio.ensure_future(aw)
         stop = asyncio.ensure_future(self._stopped.wait())
@@ -195,6 +201,9 @@ class SstvTxSession:
             stop.cancel()
         if fut.done():
             return True, fut.result()
+        # Abandoned (e.g. a scale racing the temp-file unlink): retrieve its late exception
+        # so asyncio does not log "exception was never retrieved".
+        fut.add_done_callback(_retrieve)
         return False, None
 
     def _check_stopped(self) -> None:
