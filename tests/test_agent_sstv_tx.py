@@ -221,9 +221,8 @@ def test_happy_path(fw, tmp_path):
     assert http.headers == [{"Accept-Encoding": "identity"}]
     assert http.responses[0].closed
     argv = player.argvs[0]
-    assert "target-object=alsa_output.slot1" in argv
-    loc = next(a for a in argv if a.startswith("location="))
-    assert loc.startswith("location=" + str(tmp_path / "rt"))
+    assert argv[argv.index("--target") + 1] == "alsa_output.slot1"
+    assert argv[-1].startswith(str(tmp_path / "rt") + "/")
     assert list((tmp_path / "rt").iterdir()) == []  # temp file deleted
     done = [m for m in col.sent if m["type"] == "sstv_tx_state"][-1]
     assert done["progress"] == 1.0
@@ -467,7 +466,7 @@ def test_player_crash(fw, tmp_path):
 
 def test_player_spawn_failure(fw, tmp_path):
     async def boom(argv):
-        raise FileNotFoundError("gst-launch-1.0")
+        raise FileNotFoundError("pw-play")
 
     mgr = _manager(tmp_path)
     mgr._spawn = boom
@@ -875,17 +874,38 @@ def test_play_argv_gain():
     # The ceiling is re-clamped: a hostile value never gets louder than the max ceiling.
     assert sstv_tx.tx_gain(0.0) == pytest.approx(10 ** (-3 / 20) / 0.9)
     argv = sstv_tx.build_play_argv("/run/x/a.pcm", "alsa_output.slot1", gain)
-    assert argv[0] == "gst-launch-1.0"
-    joined = " ".join(argv)
-    assert (
-        "filesrc location=/run/x/a.pcm ! rawaudioparse format=pcm pcm-format=s16le "
-        "sample-rate=8000 num-channels=1 ! audioconvert ! audioresample ! "
-        "volume volume=0.556" in joined
-    )
-    assert joined.endswith(
-        "! pipewiresink target-object=alsa_output.slot1 "
-        "stream-properties=props,node.dont-reconnect=true,node.dont-fallback=true"
-    )
+    # pw-play, not gst-launch: filesrc ! … ! pipewiresink gets clock-slaved and skips/jumps
+    # (measured on .211); pw-play feeds the graph at the exact 8 kHz rate.
+    assert argv == [
+        "pw-play",
+        "--target",
+        "alsa_output.slot1",
+        "--rate",
+        "8000",
+        "--channels",
+        "1",
+        "--format",
+        "s16",
+        "--volume",
+        "0.556875",
+        # Never fall back to the default sink: the tones would key another slot's audio.
+        "-P",
+        "node.dont-reconnect=true",
+        "-P",
+        "node.dont-fallback=true",
+        "--raw",
+        "/run/x/a.pcm",
+    ]
+
+
+def test_play_argv_volume_is_linear_fixed_point():
+    # --volume is linear and must never be printed in exponent notation.
+    argv = sstv_tx.build_play_argv("/f", "n", 1e-7)
+    assert argv[argv.index("--volume") + 1] == "0.000000"
+    argv = sstv_tx.build_play_argv("/f", "n", sstv_tx.tx_gain(-3.0))
+    assert argv[argv.index("--volume") + 1] == f"{10 ** (-3 / 20) / 0.9:.6f}"
+    # The file is the last argument, right after --raw.
+    assert argv[-2:] == ["--raw", "/f"]
 
 
 # --- scanner, never-sent key, disconnect order ---------------------------------------

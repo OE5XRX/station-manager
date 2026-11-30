@@ -34,7 +34,6 @@ from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
 
 from station_agent import protocol as proto
-from station_agent.audio.opus_bridge import _PIN_STREAM
 from station_agent.audio.tx_settings import clamp_ceiling
 
 logger = logging.getLogger(__name__)
@@ -73,28 +72,31 @@ def tx_gain(ceiling_dbfs) -> float:
 
 
 def build_play_argv(path: str, tx_node: str, gain: float) -> list[str]:
+    # pw-play, not gst-launch (filesrc ! rawaudioparse ! … ! pipewiresink): measured on a
+    # station (PipeWire 1.6.8, GStreamer 1.28.2) the non-live filesrc slaved to the
+    # pipewiresink clock started ~4 s late and garbled ~15 % of the tone periods over the
+    # first ~12 s (tempo/phase jumps break the picture); sync=false played nothing at all.
+    # pw-play paced the same file exactly (284 960 of 285 000 cycles in 190 s, 0 glitches).
+    # --volume is linear.
     return [
-        "gst-launch-1.0",
-        "filesrc",
-        f"location={path}",
-        "!",
-        "rawaudioparse",
-        "format=pcm",
-        "pcm-format=s16le",
-        f"sample-rate={SAMPLE_RATE}",
-        "num-channels=1",
-        "!",
-        "audioconvert",
-        "!",
-        "audioresample",
-        "!",
-        "volume",
-        f"volume={gain:.6f}",
-        "!",
-        "pipewiresink",
-        f"target-object={tx_node}",
+        "pw-play",
+        "--target",
+        tx_node,
+        "--rate",
+        str(SAMPLE_RATE),
+        "--channels",
+        "1",
+        "--format",
+        "s16",
+        "--volume",
+        f"{gain:.6f}",
         # Never fall back to the default sink: the tones would key another slot's audio.
-        _PIN_STREAM,
+        "-P",
+        "node.dont-reconnect=true",
+        "-P",
+        "node.dont-fallback=true",
+        "--raw",
+        path,
     ]
 
 

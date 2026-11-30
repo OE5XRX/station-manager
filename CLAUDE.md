@@ -174,7 +174,8 @@ Modi: Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180 — nichts ande
   Server-intern (Browser-Kommandos damit werden abgelehnt).
 - **TX gehört der Station:** Der Server synthetisiert das Audio (8 kHz mono s16le), der Agent lädt es über
   die DeviceKey-View `/api/v1/stations/sstv/tx/<uuid>/audio/` (nur eigene Station, nur `sending`), prüft
-  Größe + sha256 **vor** dem Keyen und spielt direkt in den TX-Node (TX-Ceiling, nie durch die Voice-DSP).
+  Größe + sha256 **vor** dem Keyen und spielt per `pw-play --raw` direkt in den TX-Node (TX-Ceiling, nie durch die Voice-DSP; **nicht** per
+  `gst-launch filesrc ! … ! pipewiresink` — das Clock-Slaving erzeugt Tempo-/Phasensprünge, das Bild zerfällt).
   Die `SstvTxSession` unkeyt auf **jedem** Pfad: Ende der Wiedergabe, Hard-Stop bei `duration_s + 5` s
   (unabhängig vom Server), `sstv_tx_stop` (Lock-Verlust, Operator-Stop), WS-Verlust, Player-Crash,
   Agent-Shutdown; ein unbestätigtes Unkey endet als `error`/`unkey_unconfirmed`. Kein Browser-Dead-Man
