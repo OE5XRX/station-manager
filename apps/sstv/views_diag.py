@@ -7,6 +7,7 @@ notice) and everything else with JSON and a real status code (202/409/429)."""
 from datetime import UTC
 
 from django.conf import settings
+from django.db import transaction
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
@@ -118,6 +119,11 @@ class DiagDeleteView(_DiagView):
 
     def post(self, request, pk, capture_id):
         station = get_object_or_404(Station, pk=pk)
-        capture = get_object_or_404(SstvDiagnosticCapture, pk=capture_id, station=station)
-        capture.delete()
+        with transaction.atomic():
+            # Row-locked like diag.store_upload: a delete racing an upload waits for it,
+            # so the delete signal sees the stored file name (no orphaned WAV).
+            capture = get_object_or_404(
+                SstvDiagnosticCapture.objects.select_for_update(), pk=capture_id, station=station
+            )
+            capture.delete()
         return render_list(request, station)
