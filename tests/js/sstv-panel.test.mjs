@@ -351,6 +351,17 @@ await ok("transmission: progress, abort, sstv:tx on/off, gallery on done", () =>
   c.destroy();
 });
 
+await ok("progress stays 0 during the TX lead and runs from the audio start", () => {
+  const c = panel();
+  c._onTxState({ id: "t7", state: "keyed", progress: 0, duration_s: 100 });
+  c.now = Date.now() + 2500; // carrier-only lead: the agent has not started the audio yet
+  assert.equal(c.txPercent(), 0, "the lead never counts as progress");
+  c._onTxState({ id: "t7", state: "keyed", progress: 0.01, duration_s: 100 });
+  c.now = Date.now() + 9000; // 1 s of audio when the frame came, plus 9 s since
+  assert.equal(c.txPercent(), 10);
+  c.destroy();
+});
+
 await ok("a transmission seen by a viewer still blocks and ends cleanly", () => {
   const c = panel({ "data-can-use": "0" });
   const tx = capture("sstv:tx");

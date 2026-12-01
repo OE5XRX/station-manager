@@ -138,6 +138,7 @@ def fw():
 def _manager(tmp_path, http=None, player=None, **kw):
     kw.setdefault("hard_stop_margin_s", 5.0)
     kw.setdefault("progress_interval_s", 0.05)
+    kw.setdefault("tx_lead_s", 0.0)  # the TX-lead tests set their own
     return sstv_tx.SstvTxManager(
         http_get=(http or FakeHttp()).get,
         server_url=SERVER,
@@ -322,6 +323,155 @@ def test_hard_stop_at_duration_plus_5(fw, tmp_path):
 def test_default_hard_stop_deadline_is_duration_plus_5(tmp_path):
     mgr = _manager(tmp_path, hard_stop_margin_s=sstv_tx.HARD_STOP_MARGIN_S)
     assert mgr.hard_stop_after(114.0) == 119.0
+
+
+def test_default_tx_lead_counts_into_the_hard_stop(tmp_path):
+    assert sstv_tx.TX_LEAD_S == 2.5
+    mgr = sstv_tx.SstvTxManager(
+        http_get=FakeHttp().get,
+        server_url=SERVER,
+        ceiling_dbfs=lambda: -6.0,
+        tx_node=lambda slot: "n",
+        runtime_dir=str(tmp_path / "rt"),
+    )
+    assert mgr.tx_lead_s == sstv_tx.TX_LEAD_S
+    assert mgr.hard_stop_after(114.0) == pytest.approx(121.5)
+
+
+def _record_key_time(b):
+    """Wrap the broker's key_session to note (loop time) when the PTT is confirmed up."""
+    keyed_at = []
+    key = b.key_session
+
+    async def key_session(slot, module):
+        err = await key(slot, module)
+        keyed_at.append(asyncio.get_running_loop().time())
+        return err
+
+    b.key_session = key_session
+    return keyed_at
+
+
+class TimedPlayer(FakePlayer):
+    async def spawn(self, argv):
+        self.spawned_at = asyncio.get_running_loop().time()
+        return await super().spawn(argv)
+
+
+def test_player_starts_only_after_the_tx_lead(fw, tmp_path):
+    # Carrier without audio first: SA818 TX ramp-up + the receiver's squelch would eat the
+    # VIS leader otherwise (receivers then never detect the mode).
+    player = TimedPlayer("ok", 0.1)
+    mgr = _manager(tmp_path, player=player, tx_lead_s=0.3)
+    b, col = _broker(fw, mgr)
+    keyed_at = _record_key_time(b)
+
+    async def scenario():
+        await b.handle(_start(duration_s=0.1))
+        await mgr.wait_idle()
+
+    asyncio.run(scenario())
+    assert col.states()[-1] == ("done", None)
+    assert player.spawned_at - keyed_at[0] >= 0.3
+    _assert_low(fw)
+
+
+def test_progress_counts_from_the_audio_start_not_the_key(fw, tmp_path):
+    # Lead 0.5 s, then 0.2 s of a 1 s picture: ~20 %, not the ~70 % a key-based clock says.
+    player = TimedPlayer("hang")
+    mgr = _manager(tmp_path, player=player, tx_lead_s=0.5)
+    b, col = _broker(fw, mgr)
+
+    async def scenario():
+        await b.handle(_start(duration_s=1.0))
+        while not player.argvs:
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(0.2)
+        await b.handle({"v": 1, "type": "sstv_tx_stop", "tx_id": "t1"})
+        await mgr.wait_idle()
+
+    asyncio.run(scenario())
+    assert col.states()[-1] == ("aborted", "stopped")
+    final = [m for m in col.sent if m["type"] == "sstv_tx_state"][-1]
+    assert 0.1 <= final["progress"] < 0.5
+    _assert_low(fw)
+
+
+@pytest.mark.parametrize("how", ["stop", "disconnect", "shutdown", "cancel"])
+def test_abort_during_tx_lead_unkeys_without_playing(fw, tmp_path, how):
+    player = FakePlayer("hang")
+    mgr = _manager(tmp_path, player=player, tx_lead_s=30.0)
+    b, col = _broker(fw, mgr)
+
+    async def scenario():
+        loop = asyncio.get_running_loop()
+        await b.handle(_start(duration_s=30))
+        await _until_keyed(col)
+        assert fw.state["fm"]["ptt"] == "true"
+        t0 = loop.time()
+        if how == "stop":
+            await b.handle({"v": 1, "type": "sstv_tx_stop", "tx_id": "t1"})
+            await mgr.wait_idle()
+        elif how == "disconnect":
+            await b.on_disconnect()
+        elif how == "shutdown":
+            await mgr.shutdown()
+        else:
+            mgr.active.task.cancel()
+            await mgr.wait_idle()
+        return loop.time() - t0
+
+    elapsed = asyncio.run(scenario())
+    assert elapsed < 2.0  # not after the 30 s lead
+    assert player.argvs == []  # pw-play never started
+    want = {
+        "stop": ("aborted", "stopped"),
+        "disconnect": ("aborted", "ws_disconnect"),
+        "shutdown": ("aborted", "shutdown"),
+        "cancel": ("aborted", "cancelled"),
+    }[how]
+    assert col.states()[-1] == want
+    final = [m for m in col.sent if m["type"] == "sstv_tx_state"][-1]
+    assert final["progress"] == 0.0
+    assert list((tmp_path / "rt").iterdir()) == []
+    _assert_low(fw)
+
+
+def test_hard_stop_deadline_includes_the_tx_lead(fw, tmp_path):
+    # Audio that plays its full duration after the lead must not be cut by the hard stop
+    # (PD180/Scottie DX would lose their last lines otherwise).
+    # Player ends ~0.9 s after the key: past the lead-less deadline (0.3 + 0.5), well
+    # inside the real one (0.5 + 0.3 + 0.5).
+    player = FakePlayer("ok", 0.4)  # duration 0.3 + a little player overhead
+    mgr = _manager(tmp_path, player=player, tx_lead_s=0.5, hard_stop_margin_s=0.5)
+    b, col = _broker(fw, mgr)
+
+    async def scenario():
+        await b.handle(_start(duration_s=0.3))
+        await mgr.wait_idle()
+
+    asyncio.run(scenario())
+    assert col.states()[-1] == ("done", None)
+    _assert_low(fw)
+
+
+def test_hard_stop_with_tx_lead_fires_after_lead_plus_duration_plus_margin(fw, tmp_path):
+    player = FakePlayer("hang")
+    mgr = _manager(tmp_path, player=player, tx_lead_s=0.4, hard_stop_margin_s=0.2)
+    b, col = _broker(fw, mgr)
+    keyed_at = _record_key_time(b)
+
+    async def scenario():
+        loop = asyncio.get_running_loop()
+        await b.handle(_start(duration_s=0.1))
+        await mgr.wait_idle()
+        return loop.time() - keyed_at[0]
+
+    elapsed = asyncio.run(scenario())
+    assert col.states()[-1] == ("aborted", "hard_stop")
+    assert 0.7 <= elapsed < 2.0
+    assert player.procs[0].killed
+    _assert_low(fw)
 
 
 def test_tx_stop_frame(fw, tmp_path):

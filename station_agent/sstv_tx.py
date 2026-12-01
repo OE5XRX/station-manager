@@ -8,9 +8,10 @@ keepalive dead-man), plays the file straight into the slot's TX node at the cali
 ceiling (never through the voice DSP chain) and unkeys.
 
 The transmitter must never stay keyed. Every way out of :meth:`SstvTxSession.run` unkeys:
-playback end, the hard stop at ``duration_s + HARD_STOP_MARGIN_S`` (independent of the
-server), ``sstv_tx_stop``, control-WS loss, a player crash and agent shutdown. An unkey the
-module never confirms ends the session as ``error``/``unkey_unconfirmed``.
+playback end, the hard stop at ``TX_LEAD_S + duration_s + HARD_STOP_MARGIN_S`` after the
+key (independent of the server), ``sstv_tx_stop``, control-WS loss (also during the TX lead),
+a player crash and agent shutdown. An unkey the module never confirms ends the session as
+``error``/``unkey_unconfirmed``.
 A ``tx_id`` is accepted only once per agent process, so a reconnecting server that replays an
 old ``sstv_tx_start`` never re-keys.
 """
@@ -44,6 +45,11 @@ logger = logging.getLogger(__name__)
 MAX_AUDIO_BYTES = 5 * 1024 * 1024
 MAX_DURATION_S = 600.0
 HARD_STOP_MARGIN_S = 5.0
+# Carrier without audio between the confirmed key and the first sample: the SA818 TX ramp-up
+# and the receiver's squelch otherwise eat the VIS leader (measured: ~530 ms of the 910 ms
+# header lost, receivers never detected the mode). Generous, like keying by hand: the whole
+# chain is safely up before the first tone. Counts into the hard stop.
+TX_LEAD_S = 2.5
 SAMPLE_RATE = 8000
 RUNTIME_DIR = "/run/oe5xrx/sstv-tx"
 # The server's SSTV encoder (station_agent/sstv encode()) peaks at 0.9 full scale; dividing it
@@ -255,12 +261,18 @@ class SstvTxSession:
             # Not awaited inline (like the progress frames): a stalled send must not delay
             # the player or the hard stop while the transmitter is up.
             self._progress_task = asyncio.ensure_future(self._emit("keyed", 0.0))
+            # TX lead (progress stays 0): any stop/abort/WS loss ends it at once and unkeys.
+            try:
+                await asyncio.wait_for(self._stopped.wait(), self._mgr.tx_lead_s)
+            except TimeoutError:
+                pass
+            self._check_stopped()
             try:
                 proc = await self._mgr.spawn(build_play_argv(tmp, node))
             except Exception:  # noqa: BLE001 — missing/broken player
                 logger.exception("sstv_tx: starting the player failed")
                 raise _SessionEndError("error", "player_failed")
-            state, detail = await self._play(proc, keyed_at)
+            state, detail = await self._play(proc, keyed_at, loop.time())
         except _SessionEndError as fail:
             state, detail = fail.state, fail.detail
         except asyncio.CancelledError:
@@ -277,20 +289,20 @@ class SstvTxSession:
             await self._emit(state, self._last_progress, detail)
             logger.info("sstv_tx: %s ended %s (%s)", self.tx_id, state, detail)
 
-    async def _play(self, proc, keyed_at: float):
+    async def _play(self, proc, keyed_at: float, started_at: float):
         loop = asyncio.get_running_loop()
         deadline = keyed_at + self._mgr.hard_stop_after(self.duration_s)
         wait = asyncio.ensure_future(proc.wait())
         try:
             while True:
                 remaining = deadline - loop.time()
-                self._update_progress(keyed_at)
+                self._update_progress(started_at)
                 if remaining <= 0:
                     return "aborted", "hard_stop"
                 finished, rc = await self._until_stopped(
                     wait, timeout=min(remaining, self._mgr.progress_interval_s)
                 )
-                self._update_progress(keyed_at)
+                self._update_progress(started_at)
                 if finished:
                     if rc == 0:
                         self._last_progress = 1.0
@@ -306,8 +318,8 @@ class SstvTxSession:
             if not wait.done():
                 wait.cancel()
 
-    def _update_progress(self, keyed_at: float) -> None:
-        elapsed = asyncio.get_running_loop().time() - keyed_at
+    def _update_progress(self, started_at: float) -> None:
+        elapsed = asyncio.get_running_loop().time() - started_at
         self._last_progress = max(0.0, min(1.0, elapsed / self.duration_s))
 
     async def _cleanup(self, proc, keyed: bool, fd, tmp, reason: str) -> bool:
@@ -404,6 +416,7 @@ class SstvTxManager:
         runtime_dir: str = RUNTIME_DIR,
         spawn: Callable[[list[str]], Awaitable] = _spawn_player,
         hard_stop_margin_s: float = HARD_STOP_MARGIN_S,
+        tx_lead_s: float = TX_LEAD_S,
         progress_interval_s: float = 1.0,
         download_deadline_s: float = DOWNLOAD_DEADLINE_S,
     ):
@@ -414,6 +427,7 @@ class SstvTxManager:
         self.runtime_dir = runtime_dir
         self._spawn = spawn
         self._margin = hard_stop_margin_s
+        self.tx_lead_s = tx_lead_s
         self.progress_interval_s = progress_interval_s
         self.download_deadline_s = download_deadline_s
         # Own pool: a stalled download must not tie up the default executor that serves
@@ -444,7 +458,8 @@ class SstvTxManager:
             raise _SessionEndError("error", "runtime_dir_unsafe")
 
     def hard_stop_after(self, duration_s: float) -> float:
-        return duration_s + self._margin
+        """Seconds after the key: the lead plus the audio plus the margin."""
+        return self.tx_lead_s + duration_s + self._margin
 
     async def spawn(self, argv: list[str]):
         return await self._spawn(argv)
