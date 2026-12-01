@@ -342,7 +342,7 @@ def test_picture_after_extra_tones_decodes(key, last_hz):
 
 
 @pytest.mark.parametrize("key", ["pd90", "robot36", "martin1"])
-@pytest.mark.parametrize("lines", [1, 2, 6])
+@pytest.mark.parametrize("lines", [2, 6])  # exactly 1 line: indistinguishable from a weak line 0
 @pytest.mark.parametrize("shift_ms", [-3, 0, 3])
 def test_picture_delayed_by_whole_lines_decodes(key, lines, shift_ms):
     # A delay of (about) whole lines puts the picture back on the VIS's line
@@ -354,6 +354,23 @@ def test_picture_delayed_by_whole_lines_decodes(key, lines, shift_ms):
     vis = int(0.91 * SR)
     audio = np.concatenate([_noise(0.5, rng, 300), pcm[:vis], gap, pcm[vis:], _noise(1.0, rng)])
     _assert_complete(_run(_awgn(audio, 20, rng)), key, 12)
+
+
+@pytest.mark.parametrize("key", ["robot36", "martin1", "pd90"])
+@pytest.mark.parametrize("seed", [1, 5])
+def test_weak_first_syncs_keep_the_vis_line_grid(key, seed):
+    # At 3 dB the first syncs are often too weak for the sync train: the
+    # picture must still start at the VIS's line 0 (Robot 36: a one-line
+    # shift swaps the chroma lines -> mean error ~90).
+    rng = np.random.default_rng(seed)
+    m = MODES[key]
+    pic, pcm = _clean(key)
+    audio = np.concatenate([_noise(0.5, rng, 300), pcm, _noise(1.0, rng, 300)])
+    events = _run(_awgn(audio, 3, rng))
+    rows, got = _rows(events, m)
+    assert len(rows) >= m.height - 4
+    err = np.abs(got.astype(int) - pic[[r.index for r in rows]].astype(int)).mean()
+    assert err < 60, f"{key}: {err:.0f}"
 
 
 def test_two_pictures_in_one_chunk():
