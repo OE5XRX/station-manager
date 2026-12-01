@@ -3,7 +3,8 @@
    sets the RX frequency to 145.800 MHz), live picture on a canvas sized to the
    detected mode. Send: preview (POST, multipart) -> sstv_tx_start -> progress
    from sstv_tx_state, abort with sstv_tx_stop. Gallery: the sstv:gallery partial,
-   reloaded via HTMX when a picture arrives.
+   reloaded via HTMX when a picture arrives. Admins: the diagnostic-recording list
+   (sstv:diag partial) reloads on an sstv_diag frame; its button uses rxRunning.
 
    Like the scanner panel it owns no socket: frames go out via the window event
    "control:send", the server's frames come back as re-emitted control:* events.
@@ -28,6 +29,8 @@
 
   var TX_EVENT = "sstv:tx";
   var GALLERY_EVENT = "sstv-gallery-refresh";
+  // Admins' diagnostic-recording list (sstv:diag partial) reloads on this body event.
+  var DIAG_EVENT = "sstv-diag-refresh";
   var ISS_MHZ = 145.8;
   var NOTICE_MS = 9000;
   var PENDING_GIVEUP_MS = 15000;
@@ -151,6 +154,12 @@
             self._reopened = false;
             if (!self.rx && self.picture) self._abandonPicture();
           }, REOPEN_WINDOW_MS);
+        });
+        // A diagnostic recording was saved or refused (only admins render the list).
+        this._on("control:sstv_diag", function () {
+          if (typeof document !== "undefined" && document.body) {
+            document.body.dispatchEvent(new CustomEvent(DIAG_EVENT));
+          }
         });
         this._on("control:sstv_tx_state", function (e) {
           self._onTxState(e.detail);
@@ -304,6 +313,10 @@
       },
       get rxLive() {
         return this.rx !== null;
+      },
+      // A diagnostic recording needs a decoder that is actually running (not starting/paused).
+      get rxRunning() {
+        return this.rx !== null && this.rx.state === "running";
       },
       get txLive() {
         return this.tx !== null && !!LIVE_TX[this.tx.state];

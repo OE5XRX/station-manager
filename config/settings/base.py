@@ -356,6 +356,9 @@ RETENTION_AUDIT_DAYS = int(os.environ.get("RETENTION_AUDIT_DAYS", "365"))
 RETENTION_IP_DAYS = int(os.environ.get("RETENTION_IP_DAYS", "90"))
 RETENTION_ENFORCE = os.environ.get("RETENTION_ENFORCE", "false").lower() == "true"
 RETENTION_BATCH_SIZE = int(os.environ.get("RETENTION_BATCH_SIZE", "1000"))
+# SSTV diagnostic recordings (admin-only RX audio, SSTV spec §5.8) are deleted after
+# this many days (< 1 counts as 1).
+SSTV_DIAG_RETENTION_DAYS = int(os.environ.get("SSTV_DIAG_RETENTION_DAYS", "14"))
 
 # Alert notifications — Email
 ALERT_EMAIL_ENABLED = os.environ.get("ALERT_EMAIL_ENABLED", "false").lower() == "true"

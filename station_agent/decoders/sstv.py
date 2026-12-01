@@ -15,6 +15,10 @@ of the picture we already hold keeps its ``picture_id`` (no second picture); it 
 recognised by the mode and by the replayed rows matching the stored ones byte for byte
 (the decoder is deterministic). A mismatch means a different picture: the old one is
 finalised partial and the new one gets its own id.
+
+Diagnostics: ``request_dump(slot)`` asks the running unit for its ring buffer of the raw
+input (``{"t":"dump"}``) and collects the ``dump_begin``/``dump_chunk``/``dump_end`` lines
+it streams between the normal events into a verified WAV file (in memory only).
 """
 
 from __future__ import annotations
@@ -22,6 +26,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
+import hashlib
 import json
 import logging
 import time
@@ -49,6 +54,9 @@ MAX_LINE_BYTES = 64 * 1024
 # PD 120/180 picture (640x496 RGB) is ~1.3 MB as base64 PNG, so the PNG is re-encoded with
 # fewer bits per channel until its base64 fits this budget (leaves room for the JSON frame).
 MAX_PNG_B64 = 900_000
+# Diagnostic dump: upper bound for the WAV the unit streams (180 s at 8 kHz = 2.88 MB).
+MAX_DUMP_BYTES = 4 * 1024 * 1024
+WAV_HEADER_BYTES = 44
 # Bits per channel tried in order (pure noise fits at 5 bits; 2 bits always fits).
 DEPTHS = (8, 6, 5, 4, 3, 2)
 
@@ -67,6 +75,26 @@ class _Picture:
     # until the replay reaches rows we did not have yet; ``verified`` = indices that matched.
     verifying: bool = False
     verified: set[int] = field(default_factory=set)
+
+
+class DumpError(Exception):
+    """A diagnostic dump failed. ``code``: not_running, busy, timeout, bad_dump, too_large."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+@dataclass
+class _Dump:
+    future: asyncio.Future
+    expected: int | None = None  # announced WAV size, None until dump_begin
+    chunks: list[bytes] = field(default_factory=list)
+    size: int = 0
+
+
+def _is_int(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def _valid_start(msg: dict):
@@ -101,6 +129,10 @@ class SstvDecoderPlugin:
         self._closing: dict[int, set[asyncio.Task]] = {}
         # Slots whose decoder is being stopped: the reader's further lines are ignored.
         self._finalizing: set[int] = set()
+        # slot -> writer of the live unit session (diagnostic dump requests go there).
+        self._writers: dict[int, asyncio.StreamWriter] = {}
+        # slot -> diagnostic dump being collected (one at a time per slot).
+        self._dumps: dict[int, _Dump] = {}
 
     def env(self, slot: int, params: dict, rx_node: str) -> dict[str, str]:
         return {
@@ -133,6 +165,7 @@ class SstvDecoderPlugin:
             reader, writer = await self._connect(port)
             got_data = False
             first = True
+            self._writers[slot] = writer
             try:
                 while True:
                     try:
@@ -148,6 +181,10 @@ class SstvDecoderPlugin:
                     await self._handle(slot, line, emit, first)
                     first = False
             finally:
+                if self._writers.get(slot) is writer:
+                    del self._writers[slot]
+                # The session that was streaming a dump is gone: it can never complete.
+                self._fail_dump(slot, "bad_dump")
                 try:
                     writer.close()
                 except Exception:  # noqa: BLE001 - best-effort close
@@ -162,7 +199,7 @@ class SstvDecoderPlugin:
     # -- events -------------------------------------------------------------------
 
     async def _handle(self, slot: int, line: bytes, emit: Emit, first: bool) -> None:
-        if slot in self._finalizing:
+        if slot in self._finalizing and slot not in self._dumps:
             return  # being stopped: no new picture, no rows the final image cannot carry
         try:
             msg = json.loads(line)
@@ -172,6 +209,11 @@ class SstvDecoderPlugin:
         if not isinstance(msg, dict):
             return
         kind = msg.get("t")
+        if isinstance(kind, str) and kind.startswith("dump_"):
+            self._on_dump_line(slot, kind, msg)
+            return
+        if slot in self._finalizing:
+            return
         if kind == "start":
             await self._on_start(slot, msg, emit, replay=first)
         elif kind == "row":
@@ -295,6 +337,91 @@ class SstvDecoderPlugin:
                 "rgb": base64.b64encode(rgb).decode("ascii"),
             },
         )
+
+    # -- diagnostic dump ----------------------------------------------------------------
+
+    def has_session(self, slot: int) -> bool:
+        """A unit session is connected on *slot* (a dump can be requested)."""
+        return slot in self._writers
+
+    async def request_dump(self, slot: int, timeout: float = 20.0) -> bytes:
+        """Ask the unit on *slot* for its buffered raw input; returns the verified WAV.
+
+        Raises :class:`DumpError`. Only one dump per slot at a time (``busy``); a session
+        that ends (reconnect, stop) fails it (``bad_dump``).
+        """
+        writer = self._writers.get(slot)
+        if writer is None or slot in self._finalizing or writer.is_closing():
+            raise DumpError("not_running")
+        if slot in self._dumps:
+            raise DumpError("busy")
+        dump = _Dump(asyncio.get_running_loop().create_future())
+        self._dumps[slot] = dump
+        try:
+            try:
+                writer.write(b'{"t":"dump"}\n')
+                await writer.drain()
+            except (ConnectionError, OSError):
+                raise DumpError("bad_dump") from None
+            try:
+                return await asyncio.wait_for(asyncio.shield(dump.future), timeout)
+            except TimeoutError:
+                raise DumpError("timeout") from None
+        finally:
+            if self._dumps.get(slot) is dump:
+                del self._dumps[slot]
+            if not dump.future.done():
+                dump.future.cancel()
+
+    def _fail_dump(self, slot: int, code: str) -> None:
+        dump = self._dumps.pop(slot, None)
+        if dump is not None and not dump.future.done():
+            dump.future.set_exception(DumpError(code))
+
+    def _on_dump_line(self, slot: int, kind: str, msg: dict) -> None:
+        dump = self._dumps.get(slot)
+        if dump is None:
+            return  # nobody asked (e.g. the tail of a dump that already timed out)
+        if kind == "dump_begin":
+            size = msg.get("bytes")
+            if dump.expected is not None or not _is_int(size) or size < WAV_HEADER_BYTES:
+                self._fail_dump(slot, "bad_dump")
+            elif size > MAX_DUMP_BYTES:
+                self._fail_dump(slot, "too_large")
+            else:
+                dump.expected = size
+            return
+        if dump.expected is None:
+            return  # chunk/end of an earlier dump this request never saw begin of
+        if kind == "dump_chunk":
+            data = msg.get("data")
+            try:
+                if not isinstance(data, str):
+                    raise ValueError
+                chunk = base64.b64decode(data, validate=True)
+            except (binascii.Error, ValueError):
+                self._fail_dump(slot, "bad_dump")
+                return
+            dump.size += len(chunk)
+            if dump.size > MAX_DUMP_BYTES:
+                self._fail_dump(slot, "too_large")
+            elif dump.size > dump.expected:
+                self._fail_dump(slot, "bad_dump")
+            else:
+                dump.chunks.append(chunk)
+        elif kind == "dump_end":
+            wav = b"".join(dump.chunks)
+            if (
+                len(wav) != dump.expected
+                or msg.get("sha256") != hashlib.sha256(wav).hexdigest()
+                or wav[:4] != b"RIFF"
+                or wav[8:12] != b"WAVE"
+            ):
+                self._fail_dump(slot, "bad_dump")
+                return
+            del self._dumps[slot]
+            if not dump.future.done():
+                dump.future.set_result(wav)
 
     # -- final picture ----------------------------------------------------------------
 

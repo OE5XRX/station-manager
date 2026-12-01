@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_gallery
+from . import views, views_diag, views_gallery
 
 app_name = "sstv"
 urlpatterns = [
@@ -19,6 +19,18 @@ urlpatterns = [
         "<int:pk>/sstv/<uuid:image_id>/delete/",
         views_gallery.SstvDeleteView.as_view(),
         name="delete",
+    ),
+    path("<int:pk>/sstv/diag/", views_diag.DiagListView.as_view(), name="diag"),
+    path("<int:pk>/sstv/diag/capture/", views_diag.DiagCaptureView.as_view(), name="diag_capture"),
+    path(
+        "<int:pk>/sstv/diag/<uuid:capture_id>/download/",
+        views_diag.DiagDownloadView.as_view(),
+        name="diag_download",
+    ),
+    path(
+        "<int:pk>/sstv/diag/<uuid:capture_id>/delete/",
+        views_diag.DiagDeleteView.as_view(),
+        name="diag_delete",
     ),
     path("<int:pk>/sstv/preview/", views.PreviewView.as_view(), name="preview"),
     path(

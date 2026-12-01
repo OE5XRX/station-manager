@@ -877,6 +877,16 @@ class StationAgent:
             tx_node=router_backend.tx_sink_node,
         )
 
+        from .sstv_diag import SstvDiagUploader
+
+        # SSTV diagnostic capture (admin): the unit's ring buffer as WAV over the signed
+        # client. No redirects: the signed upload must only ever reach our server.
+        sstv_diag = SstvDiagUploader(
+            http_post=lambda path, body, headers, timeout: http_client.request(
+                "POST", path, data=body, headers=headers, timeout=timeout, allow_redirects=False
+            )
+        )
+
         control_client = ControlClient(
             config,
             virtual_modules=virtual,
@@ -884,6 +894,7 @@ class StationAgent:
             on_rescan=audio.kick,
             decoder_host_factory=_make_decoder_host,
             sstv_tx=sstv_tx,
+            sstv_diag=sstv_diag,
         )
         control_thread = threading.Thread(
             target=control_client.run, name="control-client", daemon=True

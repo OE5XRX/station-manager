@@ -6,6 +6,7 @@ acquire. Callers (consumers) wrap these in database_sync_to_async and
 broadcast lock_status() afterwards.
 """
 
+import logging
 from datetime import timedelta
 
 from django.db import transaction
@@ -15,6 +16,8 @@ from django.utils.translation import gettext_lazy
 from apps.accounts.permissions import can
 
 from .models import ControlLock
+
+logger = logging.getLogger(__name__)
 
 # Refusal text for new control grants while a module firmware update drains the
 # station (Teilbereich D). Consumers send it with code "firmware_update_pending".
@@ -38,6 +41,34 @@ def _counts_as_activity(station):
     from .scan import scan_counts_as_activity
 
     return scan_counts_as_activity(station) or any(check(station) for check in _activity_checks)
+
+
+# "Keep the lock although the holder's browser is gone" checks for the sweep (SSTV RX
+# robustness, user decision 2026-12-01): ``fn(station, holder_id) -> str | None`` (sync,
+# inside the sweep transaction) returns a short reason code (``"sstv_rx"``) or None.
+# Registered by other apps (SSTV) in ``ready()``.
+_away_holds = []
+
+
+def register_away_hold(fn):
+    if fn not in _away_holds:
+        _away_holds.append(fn)
+
+
+def _away_hold(station, holder_id):
+    """The first registered reason to keep an away holder's lock, else None. A failing
+    check counts as "no reason" (today's behaviour: the lapsed grace releases); its
+    savepoint keeps the surrounding sweep transaction usable."""
+    for check in _away_holds:
+        try:
+            with transaction.atomic():
+                reason = check(station, holder_id)
+        except Exception:
+            logger.exception("control: away-hold check %r failed", check)
+            continue
+        if reason:
+            return reason
+    return None
 
 
 class _DrainRefused:
@@ -216,6 +247,8 @@ def touch(station, user, scope="station"):
 
 @transaction.atomic
 def holder_disconnected(station, user, grace_seconds, scope="station"):
+    """Arm the reconnect grace if ``user`` holds the lock. True iff it was armed (the
+    caller broadcasts the lock so viewers see the holder offline)."""
     # KNOWN LIMITATION (D4): the lock is USER-owned and meant to be shared
     # across a user's tabs, but this arms the reconnect-grace on ANY holder
     # tab closing — even if another tab of the same user is still connected.
@@ -228,14 +261,19 @@ def holder_disconnected(station, user, grace_seconds, scope="station"):
     if lock.holder_id == user.id:
         lock.pending_release_at = timezone.now() + timedelta(seconds=grace_seconds)
         lock.save(update_fields=["pending_release_at"])
+        return True
+    return False
 
 
 @transaction.atomic
 def holder_reconnected(station, user, scope="station"):
+    """True iff it cleared a pending release of ``user``'s lock."""
     lock = _locked(station, scope)
     if lock.holder_id == user.id and lock.pending_release_at is not None:
         lock.pending_release_at = None
         lock.save(update_fields=["pending_release_at"])
+        return True
+    return False
 
 
 @transaction.atomic
@@ -248,6 +286,14 @@ def sweep_lock(station, now, idle_seconds, scope="station"):
         lock.last_activity is not None
         and (now - lock.last_activity).total_seconds() > idle_seconds
     )
+    if grace_lapsed and _away_hold(station, lock.holder_id):
+        # The holder's browser is gone, but a session of theirs (SSTV RX) must outlive
+        # it. The grace stays lapsed: once the hold ends, the next sweep releases. The
+        # refresh keeps the idle path from releasing meanwhile and gives a returning
+        # holder a full idle window.
+        lock.last_activity = now
+        lock.save(update_fields=["last_activity"])
+        return False
     if idle_lapsed and lock.pending_release_at is None:
         # A running scan (scanner spec §7.5) or SSTV session counts as activity while
         # the holder is connected: an unattended-but-watched one must not idle out.
@@ -299,7 +345,8 @@ DRAIN_UNSET = object()
 
 
 def status_with_drain(station, scope="station", drain=DRAIN_UNSET):
-    """Lock frame payload plus ``drain`` (``{"since": iso}`` | ``None``).
+    """Lock frame payload plus ``drain`` (``{"since": iso}`` | ``None``) and
+    ``away_hold`` (the reason an offline holder keeps the lock, e.g. ``"sstv_rx"``).
 
     Computed once per status build, so a broadcast evaluates drain once for all
     recipients. A caller that already evaluated the drain for this state (e.g. the
@@ -309,15 +356,28 @@ def status_with_drain(station, scope="station", drain=DRAIN_UNSET):
     )
     status = lock_status(lock_obj)
     status["drain"] = drain_payload(station) if drain is DRAIN_UNSET else drain
+    if status["holder_offline"]:
+        status["away_hold"] = _away_hold(station, lock_obj.holder_id)
     return status
 
 
 def lock_status(lock):
+    """Lock frame payload. ``holder_offline``: the holder's browser left and the
+    reconnect grace is armed (or lapsed under an away hold)."""
     if lock.holder_id is None:
-        return {"state": "free", "holder_id": None, "holder_username": None, "since": None}
+        return {
+            "state": "free",
+            "holder_id": None,
+            "holder_username": None,
+            "since": None,
+            "holder_offline": False,
+            "away_hold": None,
+        }
     return {
         "state": "held",
         "holder_id": lock.holder_id,
         "holder_username": lock.holder.username if lock.holder else None,
         "since": lock.acquired_at.isoformat() if lock.acquired_at else None,
+        "holder_offline": lock.pending_release_at is not None,
+        "away_hold": None,
     }

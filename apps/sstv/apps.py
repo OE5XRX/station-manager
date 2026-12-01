@@ -16,7 +16,9 @@ class SstvConfig(AppConfig):
             signals,  # noqa: F401 — deletes stored files with their rows
         )
 
-        # Every lock change ends SSTV (spec §5.2); a running session keeps the lock busy.
+        # Every lock change ends SSTV (spec §5.2); a running session keeps the lock busy,
+        # and the holder's RX outlives their browser (away hold).
         lock_hooks.register_release_hook(control.on_lock_released)
         lock_hooks.register_acquire_hook(control.on_lock_acquired)
         lock.register_activity_check(control.counts_as_activity)
+        lock.register_away_hold(control.away_hold)

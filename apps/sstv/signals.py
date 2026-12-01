@@ -6,7 +6,7 @@ from django.db import transaction
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 
-from .models import SstvImage, SstvTransmission
+from .models import SstvDiagnosticCapture, SstvImage, SstvTransmission
 
 logger = logging.getLogger(__name__)
 
@@ -38,3 +38,8 @@ def _on_image_delete(sender, instance, **kwargs):
 @receiver(post_delete, sender=SstvTransmission)
 def _on_transmission_delete(sender, instance, **kwargs):
     _delete_files_on_commit(instance.preview, instance.audio)
+
+
+@receiver(post_delete, sender=SstvDiagnosticCapture)
+def _on_diagnostic_capture_delete(sender, instance, **kwargs):
+    _delete_files_on_commit(instance.audio)

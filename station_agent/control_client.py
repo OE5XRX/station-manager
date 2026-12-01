@@ -134,8 +134,11 @@ class ControlClient:
         on_rescan=None,
         decoder_host_factory=None,
         sstv_tx=None,
+        sstv_diag=None,
     ):
         self._config = config
+        # SSTV diagnostic capture uploader (process lifetime, shared by every Broker).
+        self._sstv_diag = sstv_diag
         # Station-side SSTV TX (process lifetime, shared by every connection's Broker so a
         # replayed sstv_tx_start after a reconnect is recognised and never re-keys).
         self._sstv_tx = sstv_tx
@@ -230,6 +233,7 @@ class ControlClient:
                 on_firmware_check=self._on_firmware_check,
                 decoder_host=self._decoder_host,
                 sstv_tx=self._sstv_tx,
+                sstv_diag=self._sstv_diag,
             )
             self._refresh_event = asyncio.Event()
             self._broker = broker

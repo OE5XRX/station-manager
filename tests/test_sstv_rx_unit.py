@@ -457,3 +457,207 @@ def test_slow_reader_still_gets_the_final_lines(monkeypatch):
     assert unit.join() == 0
     assert lines[-1] == {"t": "end", "complete": True, "rows": 240}
     sock.close()
+
+
+# -- diagnostic dump (ring buffer of the raw input, streamed on request) ------------------
+
+import hashlib  # noqa: E402
+import struct  # noqa: E402
+
+
+def _noise(seconds, seed=1):
+    rng = np.random.default_rng(seed)
+    return rng.integers(-3000, 3000, int(seconds * SR), dtype="<i2").tobytes()
+
+
+def _wait_consumed(unit, total, timeout=60.0):
+    deadline = time.monotonic() + timeout
+    while unit.unit.ring_total < total:
+        assert time.monotonic() < deadline, "unit did not consume the input"
+        time.sleep(0.01)
+
+
+class _LineReader:
+    def __init__(self, sock):
+        self.sock = sock
+        self.buf = b""
+        sock.settimeout(20)
+
+    def next(self):
+        while b"\n" not in self.buf:
+            chunk = self.sock.recv(65536)
+            assert chunk, "connection closed"
+            self.buf += chunk
+        line, self.buf = self.buf.split(b"\n", 1)
+        return line
+
+    def until_dump_end(self):
+        """All lines up to and including dump_end (raw bytes, parsed)."""
+        out = []
+        while True:
+            raw = self.next()
+            msg = json.loads(raw)
+            out.append((raw, msg))
+            if msg["t"] == "dump_end":
+                return out
+
+
+def _assemble(lines):
+    msgs = [m for _, m in lines]
+    dump = [m for m in msgs if m["t"].startswith("dump_")]
+    assert dump[0]["t"] == "dump_begin" and dump[-1]["t"] == "dump_end"
+    assert all(m["t"] == "dump_chunk" for m in dump[1:-1])
+    wav = b"".join(base64.b64decode(m["data"]) for m in dump[1:-1])
+    return dump[0], wav, dump[-1]
+
+
+def _parse_wav(wav):
+    assert wav[:4] == b"RIFF" and wav[8:16] == b"WAVEfmt "
+    riff_size = struct.unpack("<I", wav[4:8])[0]
+    assert riff_size == len(wav) - 8
+    fmt_len, fmt, ch, rate, byte_rate, align, bits = struct.unpack("<IHHIIHH", wav[16:36])
+    assert (fmt_len, fmt, ch, bits, align) == (16, 1, 1, 16, 2)
+    assert byte_rate == rate * 2
+    assert wav[36:40] == b"data"
+    size = struct.unpack("<I", wav[40:44])[0]
+    assert size == len(wav) - 44
+    return rate, wav[44:]
+
+
+def test_ring_capacity_defaults_to_180_s():
+    assert rx_unit.RING_SECONDS == 180
+    unit = rx_unit.RxUnit(_free_port(), SR, io.BytesIO(b""))
+    assert unit.ring_capacity == SR * 2 * 180
+
+
+def test_ring_keeps_exactly_the_last_bytes_with_wraparound():
+    unit = rx_unit.RxUnit(_free_port(), SR, io.BytesIO(b""), ring_seconds=1)
+    cap = SR * 2
+    assert unit.ring_capacity == cap
+    assert unit.ring_snapshot() == b""
+    data = _noise(3.3)
+    fed = b""
+    for size in (100, 7000, cap - 3, 2, cap + 10, 12345, 4):
+        piece, data = data[:size], data[size:]
+        unit._ring_append(piece)
+        fed += piece
+        assert unit.ring_snapshot() == fed[-cap:]
+    assert unit.ring_total == len(fed)
+
+
+def test_wav_header():
+    pcm = _noise(0.5)
+    wav = rx_unit.wav_bytes(pcm, SR)
+    rate, data = _parse_wav(wav)
+    assert rate == SR and data == pcm
+
+
+def test_dump_streams_a_wav_of_the_last_seconds(monkeypatch):
+    monkeypatch.setattr(rx_unit, "RING_SECONDS", 2)
+    monkeypatch.setattr(rx_unit, "DUMP_CHUNK_BYTES", 4096)
+    pcm = _noise(5.0)
+    unit = _Unit(_free_port())
+    sock = unit.connect()
+    unit.wait_client()
+    unit.write(pcm)
+    _wait_consumed(unit, len(pcm))
+    sock.sendall(b'{"t":"dump"}\n')
+    lines = _LineReader(sock).until_dump_end()
+    begin, wav, end = _assemble(lines)
+    rate, data = _parse_wav(wav)
+    assert rate == SR
+    assert data == pcm[-2 * SR * 2 :]  # byte-exact, oldest first
+    assert begin == {"t": "dump_begin", "bytes": len(wav), "rate": SR, "seconds": 2.0}
+    assert end == {"t": "dump_end", "sha256": hashlib.sha256(wav).hexdigest()}
+    for raw, msg in lines:
+        if msg["t"] == "dump_chunk":
+            assert len(base64.b64decode(msg["data"])) <= 4096
+    unit.close_stdin()
+    assert unit.join() == 0
+
+
+def test_dump_chunk_lines_fit_the_agent_line_limit():
+    # The agent reads with MAX_LINE_BYTES (64 KiB): a chunk line must fit with margin.
+    raw = 4 * rx_unit.DUMP_CHUNK_BYTES // 3 + 64
+    assert rx_unit.DUMP_CHUNK_BYTES <= 24 * 1024
+    assert raw < 48 * 1024
+
+
+def test_dump_of_a_partly_filled_ring():
+    pcm = _noise(0.7)
+    unit = _Unit(_free_port())
+    sock = unit.connect()
+    unit.wait_client()
+    unit.write(pcm)
+    _wait_consumed(unit, len(pcm))
+    sock.sendall(b'{"t":"dump"}\n')
+    begin, wav, end = _assemble(_LineReader(sock).until_dump_end())
+    _, data = _parse_wav(wav)
+    assert data == pcm
+    assert begin["seconds"] == 0.7
+    unit.close_stdin()
+    assert unit.join() == 0
+
+
+def test_rows_are_still_delivered_during_a_dump(monkeypatch):
+    monkeypatch.setattr(rx_unit, "DUMP_CHUNK_BYTES", 512)
+    m = MODES["robot36"]
+    pcm = _pcm(m, _picture(m))
+    unit = _Unit(_free_port())
+    sock = unit.connect()
+    unit.wait_client()
+    # A multiple of the unit's read size: a partial last chunk waits for more input.
+    step = SR * rx_unit.CHUNK_MS // 1000 * 2
+    half = len(pcm) // 2 // step * step
+    unit.write(pcm[:half])
+    _wait_consumed(unit, half)
+    sock.sendall(b'{"t":"dump"}\n')
+    unit.write(pcm[half:])
+    unit.close_stdin()
+    lines = _read_lines(sock)
+    assert unit.join() == 0
+    kinds = [ln["t"] for ln in lines]
+    assert kinds.count("dump_begin") == 1 and kinds.count("dump_end") == 1
+    rows = [ln["i"] for ln in lines if ln["t"] == "row"]
+    assert rows == list(range(240))
+    assert [ln for ln in lines if ln["t"] == "end"] == [
+        {"t": "end", "complete": True, "rows": 240}
+    ]
+    wav = b"".join(base64.b64decode(ln["data"]) for ln in lines if ln["t"] == "dump_chunk")
+    _, data = _parse_wav(wav)
+    assert len(data) >= half and data == pcm[: len(data)]
+
+
+def test_garbage_commands_are_ignored_and_one_dump_at_a_time():
+    pcm = _noise(0.5)
+    unit = _Unit(_free_port())
+    sock = unit.connect()
+    unit.wait_client()
+    unit.write(pcm)
+    _wait_consumed(unit, len(pcm))
+    sock.sendall(
+        b"garbage\n"
+        b"\xff\xfe\n"
+        b"[1,2]\n"
+        b'{"t":"nope"}\n'
+        b'{"t":"dump","pad":"' + b"x" * 2000 + b'"}\n'  # over-long: ignored as a whole
+        b'{"t":"dump"}\n{"t":"dump"}\n'  # the second one arrives while streaming
+    )
+    unit.close_stdin()
+    lines = _read_lines(sock)
+    assert unit.join() == 0
+    kinds = [ln["t"] for ln in lines]
+    assert kinds.count("dump_begin") == 1 and kinds.count("dump_end") == 1
+    _, data = _parse_wav(
+        b"".join(base64.b64decode(ln["data"]) for ln in lines if ln["t"] == "dump_chunk")
+    )
+    assert data == pcm
+
+
+def test_overlong_command_without_newline_does_not_grow_memory():
+    unit = rx_unit.RxUnit(_free_port(), SR, io.BytesIO(b""))
+    parser = rx_unit._CommandParser()
+    assert parser.feed(b"x" * 5000) == []
+    assert len(parser._buf) <= rx_unit.MAX_COMMAND_BYTES
+    assert parser.feed(b'tail"}\n{"t":"dump"}\n') == [{"t": "dump"}]
+    assert unit.ring_capacity  # unit constructible alongside

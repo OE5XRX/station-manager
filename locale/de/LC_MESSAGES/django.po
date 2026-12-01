@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 16:32+0100\n"
+"POT-Creation-Date: 2026-12-01 22:43+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -622,7 +622,15 @@ msgstr "SSTV-Bilder empfangen und senden"
 msgid "Delete any SSTV picture"
 msgstr "Beliebige SSTV-Bilder löschen"
 
-#: apps/accounts/permissions.py:149
+#: apps/accounts/permissions.py:150
+msgid "SSTV diagnostics"
+msgstr "SSTV-Diagnose"
+
+#: apps/accounts/permissions.py:152
+msgid "Record and download SSTV receive audio"
+msgstr "SSTV-Empfangsaudio aufnehmen und herunterladen"
+
+#: apps/accounts/permissions.py:154
 #: apps/accounts/templates/accounts/user_confirm_soft_delete.html:7
 #: apps/accounts/templates/accounts/user_detail.html:13
 #: apps/accounts/templates/accounts/user_form.html:7
@@ -633,21 +641,21 @@ msgstr "Beliebige SSTV-Bilder löschen"
 msgid "Users"
 msgstr "Benutzer"
 
-#: apps/accounts/permissions.py:149
+#: apps/accounts/permissions.py:154
 msgid "Manage users"
 msgstr "Benutzer verwalten"
 
-#: apps/accounts/permissions.py:150
+#: apps/accounts/permissions.py:155
 #: apps/accounts/templates/accounts/api_token_created.html:11
 #: apps/accounts/templates/accounts/user_detail.html:184
 msgid "API tokens"
 msgstr "API-Tokens"
 
-#: apps/accounts/permissions.py:150
+#: apps/accounts/permissions.py:155
 msgid "Create API tokens"
 msgstr "API-Tokens erstellen"
 
-#: apps/accounts/permissions.py:151
+#: apps/accounts/permissions.py:156
 #: apps/accounts/templates/accounts/user_detail.html:375
 #: apps/audit/templates/audit/audit_list.html:4
 #: apps/audit/templates/audit/audit_list.html:9
@@ -656,32 +664,32 @@ msgstr "API-Tokens erstellen"
 msgid "Audit log"
 msgstr "Audit-Log"
 
-#: apps/accounts/permissions.py:152
+#: apps/accounts/permissions.py:157
 msgid "SSO administration"
 msgstr "SSO-Verwaltung"
 
-#: apps/accounts/permissions.py:155
+#: apps/accounts/permissions.py:160
 msgid "view"
 msgstr "ansehen"
 
-#: apps/accounts/permissions.py:155
+#: apps/accounts/permissions.py:160
 msgid "operate"
 msgstr "bedienen"
 
-#: apps/accounts/permissions.py:155
+#: apps/accounts/permissions.py:160
 msgid "manage"
 msgstr "verwalten"
 
-#: apps/accounts/permissions.py:197
+#: apps/accounts/permissions.py:202
 msgid "nobody"
 msgstr "niemand"
 
-#: apps/accounts/permissions.py:283
+#: apps/accounts/permissions.py:288
 #, python-format
 msgid "Permission denied — %(what)s is not available to anyone."
 msgstr "Keine Berechtigung — %(what)s ist für niemanden freigegeben."
 
-#: apps/accounts/permissions.py:287
+#: apps/accounts/permissions.py:292
 #, python-format
 msgid ""
 "Permission denied — %(what)s requires %(need)s, you are %(have)s. If you "
@@ -690,7 +698,7 @@ msgstr ""
 "Keine Berechtigung — %(what)s erfordert %(need)s, du bist %(have)s. Wenn du "
 "glaubst, dass das falsch ist, wende dich an einen Admin."
 
-#: apps/accounts/permissions.py:577
+#: apps/accounts/permissions.py:582
 msgid "Permission could not be checked."
 msgstr "Berechtigung konnte nicht geprüft werden."
 
@@ -2049,10 +2057,10 @@ msgstr "Audio-Relay"
 #: apps/passive/models.py:160 apps/passive/models.py:198
 #: apps/passive/models.py:250 apps/provisioning/models.py:22
 #: apps/sstv/models.py:55 apps/sstv/models.py:111 apps/sstv/models.py:164
-#: apps/stations/models.py:235 apps/stations/models.py:302
-#: apps/stations/models.py:338 apps/stations/models.py:425
-#: apps/stations/models.py:541 apps/stations/models.py:668
-#: apps/tunnel/models.py:17
+#: apps/sstv/models.py:206 apps/stations/models.py:235
+#: apps/stations/models.py:302 apps/stations/models.py:338
+#: apps/stations/models.py:425 apps/stations/models.py:541
+#: apps/stations/models.py:668 apps/tunnel/models.py:17
 msgid "station"
 msgstr "Station"
 
@@ -2237,79 +2245,79 @@ msgstr "Filter zurücksetzen"
 msgid "Control"
 msgstr "Steuerung"
 
-#: apps/control/consumers.py:92
+#: apps/control/consumers.py:97
 msgid "You do not hold the lock"
 msgstr "Du hältst die Bedien-Sperre nicht"
 
-#: apps/control/consumers.py:93
+#: apps/control/consumers.py:98
 msgid "This station cannot do SSTV yet"
 msgstr "Diese Station kann noch kein SSTV"
 
-#: apps/control/consumers.py:94
+#: apps/control/consumers.py:99
 msgid "No receiver in this slot"
 msgstr "In diesem Steckplatz ist kein Empfänger"
 
-#: apps/control/consumers.py:95
+#: apps/control/consumers.py:100
 msgid "An SSTV transmission is already running"
 msgstr "Es läuft bereits eine SSTV-Aussendung"
 
-#: apps/control/consumers.py:96
+#: apps/control/consumers.py:101
 msgid "Preview not found — create a new preview"
 msgstr "Vorschau nicht gefunden — erstelle eine neue Vorschau"
 
-#: apps/control/consumers.py:97
+#: apps/control/consumers.py:102
 msgid "The preview is older than one hour — create a new preview"
 msgstr "Die Vorschau ist älter als eine Stunde — erstelle eine neue Vorschau"
 
-#: apps/control/consumers.py:98
+#: apps/control/consumers.py:103
 msgid "No callsign on the picture — confirm to send without one"
 msgstr "Kein Rufzeichen im Bild — bestätige, um ohne Rufzeichen zu senden"
 
-#: apps/control/consumers.py:99
+#: apps/control/consumers.py:104
 msgid "The module is offline"
 msgstr "Das Modul ist offline"
 
-#: apps/control/consumers.py:100
+#: apps/control/consumers.py:105
 msgid "The TX frequency of the module is unknown"
 msgstr "Die Sendefrequenz des Moduls ist unbekannt"
 
-#: apps/control/consumers.py:101
+#: apps/control/consumers.py:106
 msgid "The TX frequency is outside the module's TX range"
 msgstr "Die Sendefrequenz liegt außerhalb des Sendebereichs des Moduls"
 
-#: apps/control/consumers.py:102
+#: apps/control/consumers.py:107
 msgid "The transmission was aborted"
 msgstr "Die Aussendung wurde abgebrochen"
 
-#: apps/control/consumers.py:103
+#: apps/control/consumers.py:108
 msgid "Stop the scanner before sending a picture"
 msgstr "Stoppe den Scanner, bevor du ein Bild sendest"
 
-#: apps/control/consumers.py:104
+#: apps/control/consumers.py:109
 msgid "Release PTT before sending a picture"
 msgstr "Lass PTT los, bevor du ein Bild sendest"
 
-#: apps/control/consumers.py:105
+#: apps/control/consumers.py:110
 msgid "No SSTV session is running"
 msgstr "Es läuft kein SSTV-Betrieb"
 
-#: apps/control/consumers.py:106
+#: apps/control/consumers.py:111
 msgid "SSTV could not be started"
 msgstr "SSTV konnte nicht gestartet werden"
 
-#: apps/control/consumers.py:1304
+#: apps/control/consumers.py:1316
 msgid "Repeater cannot be applied here"
 msgstr "Repeater kann hier nicht angewendet werden"
 
-#: apps/control/consumers.py:1330
+#: apps/control/consumers.py:1342
 msgid "Repeater could not be authorized"
 msgstr "Repeater konnte nicht autorisiert werden"
 
-#: apps/control/consumers.py:1574
+#: apps/control/consumers.py:1586
 msgid "Command could not be authorized"
 msgstr "Befehl konnte nicht autorisiert werden"
 
-#: apps/control/consumers.py:1765
+#: apps/control/consumers.py:1777
 #, python-format
 msgid ""
 "Permission denied — taking over control requires %(manage)s or a Station-"
@@ -2318,7 +2326,7 @@ msgstr ""
 "Keine Berechtigung — Bedienung übernehmen erfordert %(manage)s oder eine "
 "Station-Admin-/Region-Manager-Zuweisung (mit Bedienrecht)."
 
-#: apps/control/lock.py:22
+#: apps/control/lock.py:25
 msgid ""
 "Firmware update pending — new control is blocked until the update has "
 "finished."
@@ -2455,7 +2463,7 @@ msgstr "gespeicherte Capabilities"
 msgid "control"
 msgstr "Steuerung"
 
-#: apps/control/models.py:173 apps/sstv/models.py:126
+#: apps/control/models.py:173 apps/sstv/models.py:126 apps/sstv/models.py:222
 msgid "audio"
 msgstr "Audio"
 
@@ -2521,6 +2529,7 @@ msgstr "Haltezeit (s)"
 
 #: apps/control/models.py:269 apps/module_firmware/models.py:481
 #: apps/passive/models.py:167 apps/sstv/models.py:133 apps/sstv/models.py:176
+#: apps/sstv/models.py:218
 msgid "state"
 msgstr "Zustand"
 
@@ -2839,45 +2848,49 @@ msgstr "Bedienung ist frei"
 msgid "You have control"
 msgstr "Du hast die Bedienung"
 
-#: apps/control/templates/control/_lock_banner.html:48
+#: apps/control/templates/control/_lock_banner.html:41
+msgid "(offline)"
+msgstr "(offline)"
+
+#: apps/control/templates/control/_lock_banner.html:52
 msgid "Take control"
 msgstr "Bedienung übernehmen"
 
-#: apps/control/templates/control/_lock_banner.html:53
+#: apps/control/templates/control/_lock_banner.html:57
 msgid "Release control"
 msgstr "Bedienung freigeben"
 
-#: apps/control/templates/control/_lock_banner.html:58
+#: apps/control/templates/control/_lock_banner.html:62
 msgid "Request control"
 msgstr "Bedienung anfordern"
 
-#: apps/control/templates/control/_lock_banner.html:63
+#: apps/control/templates/control/_lock_banner.html:67
 msgid "Override"
 msgstr "Erzwingen"
 
-#: apps/control/templates/control/_lock_banner.html:70
+#: apps/control/templates/control/_lock_banner.html:74
 #, python-format
 msgid "You can watch and listen. Operating the station requires %(level)s."
 msgstr ""
 "Du kannst zusehen und mithören. Die Bedienung der Station erfordert "
 "%(level)s."
 
-#: apps/control/templates/control/_lock_banner.html:102
+#: apps/control/templates/control/_lock_banner.html:106
 #: apps/sso/templates/sso/_app_grants_card.html:46
 #: apps/sso/templates/sso/application_detail.html:177
 msgid "Grant"
 msgstr "Gewähren"
 
-#: apps/control/templates/control/_lock_banner.html:104
+#: apps/control/templates/control/_lock_banner.html:108
 #: templates/includes/messages.html:7
 msgid "Dismiss"
 msgstr "Schließen"
 
-#: apps/control/templates/control/_lock_banner.html:118
+#: apps/control/templates/control/_lock_banner.html:122
 msgid "You no longer have control"
 msgstr "Du hast die Bedienung nicht mehr"
 
-#: apps/control/templates/control/_lock_banner.html:137
+#: apps/control/templates/control/_lock_banner.html:141
 msgid "Station agent offline — showing last known state"
 msgstr "Stations-Agent offline — letzter bekannter Zustand wird angezeigt"
 
@@ -3175,11 +3188,15 @@ msgstr ""
 msgid "Loading pictures…"
 msgstr "Bilder werden geladen …"
 
-#: apps/control/templates/control/_sstv_panel.html:200
+#: apps/control/templates/control/_sstv_panel.html:204
+msgid "Loading recordings…"
+msgstr "Mitschnitte werden geladen …"
+
+#: apps/control/templates/control/_sstv_panel.html:211
 msgid "Send without a callsign?"
 msgstr "Ohne Rufzeichen senden?"
 
-#: apps/control/templates/control/_sstv_panel.html:201
+#: apps/control/templates/control/_sstv_panel.html:212
 msgid ""
 "Neither your callsign nor the station callsign is on the picture. Every "
 "transmission has to identify the station."
@@ -3187,14 +3204,14 @@ msgstr ""
 "Weder dein Rufzeichen noch das Stationsrufzeichen ist auf dem Bild. Jede "
 "Aussendung muss die Station kennzeichnen."
 
-#: apps/control/templates/control/_sstv_panel.html:203
+#: apps/control/templates/control/_sstv_panel.html:214
 #: apps/module_firmware/templates/module_firmware/type_confirm_delete.html:29
 #: apps/stations/templates/stations/group_confirm_delete.html:45
 #: templates/403.html:26
 msgid "Back"
 msgstr "Zurück"
 
-#: apps/control/templates/control/_sstv_panel.html:204
+#: apps/control/templates/control/_sstv_panel.html:215
 msgid "Send without callsign"
 msgstr "Ohne Rufzeichen senden"
 
@@ -3538,7 +3555,7 @@ msgstr "Gestaffelt"
 
 #: apps/deployments/models.py:24 apps/deployments/models.py:134
 #: apps/images/models.py:199 apps/module_firmware/models.py:270
-#: apps/provisioning/models.py:10
+#: apps/provisioning/models.py:10 apps/sstv/models.py:197
 msgid "Pending"
 msgstr "Ausstehend"
 
@@ -3555,7 +3572,7 @@ msgstr "Abgeschlossen"
 #: apps/deployments/models.py:27 apps/deployments/models.py:140
 #: apps/images/models.py:202 apps/module_firmware/models.py:68
 #: apps/module_firmware/models.py:273 apps/module_firmware/models.py:451
-#: apps/provisioning/models.py:15
+#: apps/provisioning/models.py:15 apps/sstv/models.py:199
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
@@ -4178,7 +4195,7 @@ msgid "mark as latest"
 msgstr "als neuestes markieren"
 
 #: apps/images/models.py:225 apps/module_firmware/models.py:301
-#: apps/provisioning/models.py:48
+#: apps/provisioning/models.py:48 apps/sstv/models.py:215
 msgid "requested by"
 msgstr "angefordert von"
 
@@ -5660,6 +5677,7 @@ msgstr ""
 #: apps/module_firmware/templates/module_firmware/type_confirm_delete.html:27
 #: apps/module_firmware/templates/module_firmware/type_list.html:71
 #: apps/monitoring/templates/monitoring/_threshold_rule_fields.html:54
+#: apps/sstv/templates/sstv/_diag.html:63
 #: apps/sstv/templates/sstv/_gallery.html:46
 #: apps/stations/templates/stations/group_confirm_delete.html:9
 #: apps/stations/templates/stations/group_list.html:64
@@ -5862,6 +5880,7 @@ msgid "Update pending"
 msgstr "Update ausstehend"
 
 #: apps/module_firmware/update_status.py:124
+#: apps/sstv/templates/sstv/_diag.html:58
 #: apps/sstv/templates/sstv/_gallery.html:40
 msgid "Download"
 msgstr "Herunterladen"
@@ -8870,7 +8889,7 @@ msgstr "vollständig"
 msgid "picture"
 msgstr "Bild"
 
-#: apps/sstv/models.py:73 apps/sstv/models.py:135
+#: apps/sstv/models.py:73 apps/sstv/models.py:135 apps/sstv/models.py:208
 msgid "created"
 msgstr "erstellt"
 
@@ -8906,11 +8925,11 @@ msgstr "Abgebrochen"
 msgid "preview"
 msgstr "Vorschau"
 
-#: apps/sstv/models.py:128
+#: apps/sstv/models.py:128 apps/sstv/models.py:223
 msgid "size (bytes)"
 msgstr "Größe (Bytes)"
 
-#: apps/sstv/models.py:129
+#: apps/sstv/models.py:129 apps/sstv/models.py:224
 msgid "duration (s)"
 msgstr "Dauer (s)"
 
@@ -8950,6 +8969,26 @@ msgstr "laufender SSTV-Empfang"
 msgid "active SSTV receive sessions"
 msgstr "laufende SSTV-Empfänge"
 
+#: apps/sstv/models.py:198
+msgid "Saved"
+msgstr "Gesichert"
+
+#: apps/sstv/models.py:221
+msgid "error"
+msgstr "Fehler"
+
+#: apps/sstv/models.py:225
+msgid "note"
+msgstr "Notiz"
+
+#: apps/sstv/models.py:228
+msgid "SSTV diagnostic recording"
+msgstr "SSTV-Diagnose-Mitschnitt"
+
+#: apps/sstv/models.py:229
+msgid "SSTV diagnostic recordings"
+msgstr "SSTV-Diagnose-Mitschnitte"
+
 #: apps/sstv/render.py:58
 msgid "The file is not a JPEG, PNG, WebP or GIF picture."
 msgstr "Die Datei ist kein JPEG-, PNG-, WebP- oder GIF-Bild."
@@ -8963,6 +9002,67 @@ msgstr "Die Datei ist größer als %(mb)d MB."
 #, python-format
 msgid "The picture has too many pixels (at most %(mpx)d megapixels)."
 msgstr "Das Bild hat zu viele Pixel (höchstens %(mpx)d Megapixel)."
+
+#: apps/sstv/templates/sstv/_diag.html:12
+msgid "Diagnostic recordings"
+msgstr "Diagnose-Mitschnitte"
+
+#: apps/sstv/templates/sstv/_diag.html:14
+msgid "Admins only"
+msgstr "Nur Admins"
+
+#: apps/sstv/templates/sstv/_diag.html:17
+#, python-format
+msgid ""
+"Saves the last 3 minutes the receiver heard as a WAV file, to analyse "
+"reception problems. Recordings are deleted after %(days)s day."
+msgid_plural ""
+"Saves the last 3 minutes the receiver heard as a WAV file, to analyse "
+"reception problems. Recordings are deleted after %(days)s days."
+msgstr[0] ""
+"Sichert die letzten 3 Minuten, die der Empfänger gehört hat, als WAV-Datei – "
+"zum Analysieren von Empfangsproblemen. Mitschnitte werden nach %(days)s Tag "
+"gelöscht."
+msgstr[1] ""
+"Sichert die letzten 3 Minuten, die der Empfänger gehört hat, als WAV-Datei – "
+"zum Analysieren von Empfangsproblemen. Mitschnitte werden nach %(days)s "
+"Tagen gelöscht."
+
+#: apps/sstv/templates/sstv/_diag.html:25
+msgid "Note (optional), e.g. what went wrong"
+msgstr "Notiz (optional), z. B. was schiefging"
+
+#: apps/sstv/templates/sstv/_diag.html:26
+msgid "Note for this recording"
+msgstr "Notiz zu diesem Mitschnitt"
+
+#: apps/sstv/templates/sstv/_diag.html:28
+msgid "Save diagnostic recording (last 3 min)"
+msgstr "Diagnose-Mitschnitt sichern (letzte 3 min)"
+
+#: apps/sstv/templates/sstv/_diag.html:31
+msgid "Available while SSTV reception is running."
+msgstr "Verfügbar, solange der SSTV-Empfang läuft."
+
+#: apps/sstv/templates/sstv/_diag.html:38
+msgid "Saved recordings"
+msgstr "Gesicherte Mitschnitte"
+
+#: apps/sstv/templates/sstv/_diag.html:44
+msgid "No answer"
+msgstr "Keine Antwort"
+
+#: apps/sstv/templates/sstv/_diag.html:48
+msgid "Error code from the station"
+msgstr "Fehlercode der Station"
+
+#: apps/sstv/templates/sstv/_diag.html:63
+msgid "Delete this recording? This cannot be undone."
+msgstr "Diesen Mitschnitt löschen? Das lässt sich nicht rückgängig machen."
+
+#: apps/sstv/templates/sstv/_diag.html:69
+msgid "No recordings yet."
+msgstr "Noch keine Mitschnitte."
 
 #: apps/sstv/templates/sstv/_gallery.html:12
 msgid "No pictures yet. Received and sent pictures appear here."
@@ -9014,6 +9114,23 @@ msgstr "Kein Modul dieser Station kann senden."
 #: apps/sstv/views.py:38
 msgid "You do not hold the lock."
 msgstr "Du hältst die Bedien-Sperre nicht."
+
+#: apps/sstv/views_diag.py:24
+msgid "No SSTV reception is running. Start receiving first."
+msgstr "Es läuft kein SSTV-Empfang. Starte zuerst den Empfang."
+
+#: apps/sstv/views_diag.py:25
+msgid "The station is offline."
+msgstr "Die Station ist offline."
+
+#: apps/sstv/views_diag.py:26
+msgid "A recording is already on its way. Try again in a minute."
+msgstr ""
+"Ein Mitschnitt ist bereits unterwegs. Versuch es in einer Minute noch einmal."
+
+#: apps/sstv/views_diag.py:77
+msgid "Recording requested. It appears here in a few seconds."
+msgstr "Mitschnitt angefordert. Er erscheint in ein paar Sekunden hier."
 
 #: apps/stations/admin.py:68
 msgid "Hardware"

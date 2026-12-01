@@ -33,6 +33,7 @@ SPEC_MATRIX = {
     "repeaters": ("A", None, "S"),
     "passive_services": ("A", None, "Ad"),
     "sstv": ("A", "M", "S"),
+    "sstv_diagnostics": (None, None, "Ad"),
     "users": ("M", None, "Ad"),
     "api_tokens": (None, "M", None),
     "audit": ("Ad", None, None),

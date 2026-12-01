@@ -72,6 +72,19 @@
   font-weight: 400;
 }
 
+/* Holder offline (browser gone) and, below it, why the lock is still held
+   (e.g. SSTV reception keeps running). Muted so the holder name stays primary. */
+.cp-lock-offline {
+  margin-left: 6px;
+  color: var(--ink-2);
+}
+.cp-lock-away-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
 /* Connection sub-indicator reuses pill/dot vocabulary */
 .cp-lock-banner .pill {
   flex-shrink: 0;
@@ -1641,6 +1654,56 @@
 .sv-controls .rp-hint { margin: 0; padding: 0; }
 .sv-controls .rp-hint.is-error { color: var(--danger); }
 .sv-gallery { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+/* Admin diagnostic recordings: a service hatch under the gallery, set apart by a dashed rule. */
+.sv-diag { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--line-bright); }
+.sd { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.sd-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sd-head .sv-group-title { display: inline-flex; align-items: center; gap: 8px; }
+.sd-rec {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}
+.sd-tag {
+  padding: 1px 8px;
+  border: 1px solid var(--line-bright);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.sd .rp-hint, .sd .rp-notice { margin: 0; }
+.sd-lede { max-width: 62ch; }
+.sd-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sd-note { flex: 1 1 16rem; min-width: 0; max-width: 28rem; }
+.sd-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.sd-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 7px 0 7px 12px;
+  border-left: 3px solid var(--line);
+  font-size: 12.5px;
+}
+.sd-row + .sd-row { border-top: 1px solid var(--line); }
+.sd-row.is-done { border-left-color: var(--signal); }
+.sd-row.is-failed { border-left-color: var(--danger); }
+.sd-row.is-pending { border-left-color: var(--cyan); }
+.sd-time, .sd-num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.sd-time { color: var(--ink-1); }
+.sd-num { color: var(--ink-2); }
+.sd-state .pill { font-size: 10.5px; padding: 1px 8px; }
+.sd-state code { font-size: inherit; color: inherit; }
+.sd-who { color: var(--ink-2); overflow-wrap: anywhere; }
+.sd-memo { flex-basis: 100%; color: var(--ink-1); font-style: italic; overflow-wrap: anywhere; }
+.sd-actions { display: inline-flex; gap: 6px; margin-left: auto; }
+.sd-del:hover { color: var(--danger); }
+.sd-empty { padding: 6px 0; }
 .sv-unavailable-text { margin: 0; font-size: 12.5px; color: var(--ink-2); text-align: right; }
 .sv-dialog {
   max-width: 26rem;

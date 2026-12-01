@@ -62,6 +62,7 @@
     sstv_line: true,
     sstv_image: true,
     sstv_tx_state: true,
+    sstv_diag: true,
   };
   // The SSTV section announces a transmission on the air ({active}); voice PTT is
   // blocked meanwhile (the server refuses it too, this keeps the button honest).
@@ -99,6 +100,7 @@
       // lock
       lockState: "free", // 'free' | 'held' | 'other'
       lockHolder: null,
+      lockAway: { offline: false, note: "" }, // holder offline / away hold (viewers only)
       youHold: false,
       pendingRequest: null, // {id, username}
       lossNotice: false,
@@ -544,6 +546,7 @@
         this.youHold = !!msg.you_hold;
         this.lockState = L.deriveLockState(msg.state, this.youHold);
         this.lockHolder = msg.holder_username || null;
+        this.lockAway = L.lockAway(this.lockState, msg.holder_offline, msg.away_hold);
         this.drainSince = (msg.drain && msg.drain.since) || null;
         // Lock-loss while operating: if we were keyed and no longer hold,
         // force unkey everywhere and surface a transient notice.

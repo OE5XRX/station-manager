@@ -69,7 +69,7 @@ Follows APRS spec §4 and the existing lock hooks (`apps/control/lock_hooks.py`)
 - A frequency change by the holder during RX is allowed; the decoder continues on the new frequency (call). During TX, setting changes are refused.
 - Passive APRS cannot run while the lock is held, so no extra rule is needed there.
 - **Running SSTV RX or TX counts as lock activity** for the idle sweep (`apps/control/lock.py`, like `scan_counts_as_activity`), so watching a 30-min RX without clicking does not lose the lock after 300 s (call; otherwise the ISS scenario breaks).
-- **Holder's browser gone** (user): the existing rule stays, the lock is released after `RECONNECT_GRACE_SECONDS` without the holder's browser. The release hook then **ends RX** (partial picture saved as `complete:false`) and **aborts TX immediately** (unkey). SSTV never keeps a station for an absent operator. "TX needs no browser keepalive" means only that no per-second PTT keepalives are needed during a transmission.
+- **Holder's browser gone** (user decision 2026-12-01, RX only): the holder's browser leaving arms the reconnect grace (`RECONNECT_GRACE_SECONDS`) as before, and the other viewers see the holder as offline right away (lock frame `holder_offline`). When the grace lapses, the sweep does **not** release the lock while an SSTV **RX** session of the holder runs (`ActiveSstvRx` running/paused within `RX_MAX_S`, or starting within `START_GRACE_S`, owned by the holder) **and** no SSTV transmission is on the air — an unattended ISS pass keeps receiving into the gallery (lock frame `away_hold: "sstv_rx"`, banner "SSTV reception running — holder offline"). Mechanism: `lock.register_away_hold(apps.sstv.control.away_hold)`; the sweep refreshes `last_activity` and keeps the lapsed `pending_release_at`, so the first sweep after the hold ends (RX stopped, max runtime, error, TX started) releases the lock and the release hook runs as usual. A reconnecting holder clears the pending release (viewers see them back). Preempt by another user still ends RX (acquire hook). **TX keeps the old rule:** a transmission on the air never holds the lock — after the grace the lock is released and the release hook **aborts TX immediately** (unkey) and ends RX (partial picture saved as `complete:false`). "TX needs no browser keepalive" means only that no per-second PTT keepalives are needed during a transmission.
 - **Agent link drop during RX** (call): the agent stops the SSTV decoder itself on control-WS loss, finalises the partial picture as `sstv_image{complete:false}` into the reliable spool, and delivers it after reconnect. The user restarts RX afterwards. This deliberately differs from APRS ("decoders survive WS outages"), because the server force-frees the lock on agent disconnect and SSTV must never run on a station nobody holds.
 
 ### 5.3 RX flow
@@ -132,9 +132,48 @@ New area in `apps/accounts/permissions.py` (call): **`sstv`**: view = Applicant,
 - Retention setting: admin (as with APRS settings).
 - URL-walk guard and matrix test cover the new views and WS frames.
 
-### 5.8 Privacy
+### 5.8 Diagnostic capture (admin)
 
-Stored data contains callsigns (personal data) and user photos. Pictures fall under the 90-day retention. The privacy policy (`OE5XRX.github.io/docs/datenschutz.md`) gets a paragraph on SSTV pictures (what is stored, for how long, who sees them), and `PRIVACY_POLICY_VERSION` is bumped so users acknowledge it at next login. The policy text change is a separate PR in OE5XRX.github.io, deployed together with this feature.
+(user, 2026-12-01) To analyse reception problems ("the picture tore at row 120") an admin can save
+what the receiver actually heard: the **last 3 minutes of RX audio** of a running session as a WAV.
+
+- **Station:** the SSTV decoder unit keeps a ring buffer of the last `RING_SECONDS = 180` s of its raw
+  input (s16le, 2.88 MB at 8 kHz) in memory — nothing is written to disk. On a `{"t":"dump"}` command
+  line it streams the ring as a complete WAV (PCM 16-bit mono) over its existing localhost socket
+  (`dump_begin` / base64 `dump_chunk`s / `dump_end{sha256}`), interleaved with the normal event lines.
+  The agent plugin collects and verifies it (size ≤ 4 MiB, sha256, RIFF/WAVE header).
+- **Frames:** server → agent `sstv_rx_dump{request_id, capture_id, slot}`, `request_id` with the
+  server-internal prefix `sstv-diag-` (browsers can never send it; the reserved-prefix rule applies).
+  The agent answers `result{request_id, ok}`; a refusal carries one of `not_running`, `busy`,
+  `timeout`, `bad_dump`, `too_large`, `upload_failed`, `unsupported`, `bad_request` and marks the
+  capture `failed` with that code.
+- **Upload:** `POST /api/v1/stations/sstv/diag/<capture_id>/audio/`, DeviceKey-signed (the signature
+  covers the body hash), `Content-Type: audio/wav`, raw body ≤ 4 MiB (the view reads it itself —
+  Django's 2.5 MiB `DATA_UPLOAD_MAX_MEMORY_SIZE` would refuse 3 min). 413 above the limit, 403 unless
+  the capture belongs to the device's station, is `pending` and younger than 5 min, 400 unless it is a
+  PCM 16-bit mono WAV. Stored like the gallery (default storage, `sstv/diagnostics/`), file deleted
+  with the row.
+- **Server:** `SstvDiagnosticCapture(station, created_by, created_at, state pending|done|failed,
+  error, audio, size, duration_s, note)`. A request needs `sstv_diagnostics.manage` (**admin only**),
+  an RX session in state `running` (else `no_active_sstv`), a connected SSTV agent (`agent_offline`)
+  and no other pending capture of the station younger than 60 s (`busy`, HTTP 429). It does **not**
+  need the lock: the admin diagnoses someone else's reception without touching the radio. Request and
+  save are audited ("… requested an SSTV diagnostic capture (slot N)", "SSTV diagnostic capture saved
+  (N s)"); the admin's free-text note never goes into the audit log. A small `sstv_diag{id, state}`
+  frame (no user, no note) tells the control pages to reload the admin list.
+- **UI:** admins only, at the bottom of the SSTV section: "Diagnose-Mitschnitt sichern (letzte 3 min)"
+  with an optional note (enabled while RX is running) and the station's last 20 recordings (time,
+  requester, duration, size, state/error code, download, delete). A pending capture older than 5 min
+  shows as "no answer".
+- **Retention:** `enforce_retention` step `sstv_diagnostic_captures` deletes recordings after
+  `SSTV_DIAG_RETENTION_DAYS` (env, default 14, `< 1` counts as 1) and pending/failed rows after 1 h;
+  `RETENTION_ENFORCE`/`--dry-run` and the legal hold (`created_by`) apply.
+
+### 5.9 Privacy
+
+Stored data contains callsigns (personal data) and user photos. Pictures fall under the 90-day retention.
+Diagnostic recordings (§5.8) can contain voices and callsigns heard on the frequency; they are admin-only and
+deleted after 14 days — the privacy policy paragraph on SSTV mentions them. The privacy policy (`OE5XRX.github.io/docs/datenschutz.md`) gets a paragraph on SSTV pictures (what is stored, for how long, who sees them), and `PRIVACY_POLICY_VERSION` is bumped so users acknowledge it at next login. The policy text change is a separate PR in OE5XRX.github.io, deployed together with this feature.
 
 ## 6. Delivery
 

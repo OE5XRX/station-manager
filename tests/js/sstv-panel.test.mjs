@@ -217,6 +217,24 @@ await ok("final picture refreshes the gallery", () => {
   c.destroy();
 });
 
+await ok("diagnostic recording: update frame reloads the admin list, button needs running RX", () => {
+  const c = panel();
+  assert.equal(c.rxRunning, false);
+  c._onRxState({ state: "starting", slot: 1, ends_at: null });
+  assert.equal(c.rxRunning, false, "the server refuses a capture until RX runs");
+  c._onRxState({ state: "running", slot: 1, ends_at: null });
+  assert.equal(c.rxRunning, true);
+  c._onRxState({ state: "paused", slot: 1, ends_at: null });
+  assert.equal(c.rxRunning, false);
+  bodyEvents.length = 0;
+  window.dispatchEvent(new CustomEvent("control:sstv_diag", { detail: { type: "sstv_diag", id: "u", state: "done" } }));
+  assert.deepEqual(bodyEvents, ["sstv-diag-refresh"]);
+  c.destroy();
+  bodyEvents.length = 0;
+  window.dispatchEvent(new CustomEvent("control:sstv_diag", { detail: { type: "sstv_diag", id: "u", state: "done" } }));
+  assert.deepEqual(bodyEvents, [], "listener removed on destroy");
+});
+
 // -- send ---------------------------------------------------------------------------
 function fakeFetch(status, body) {
   const calls = [];
@@ -720,7 +738,10 @@ await ok("control panel bridges the SSTV frames and re-emits the server's", () =
     cp._onSendEvent({ detail: { type: t, request_id: t } });
   }
   assert.deepEqual(sent.map((f) => f.type), ["sstv_rx_start", "sstv_rx_stop", "sstv_tx_start", "sstv_tx_stop"]);
-  for (const t of ["sstv_state", "sstv_start", "sstv_line", "sstv_image", "sstv_tx_state"]) {
+  // The diagnostic dump is server-only: a page can never send it.
+  cp._onSendEvent({ detail: { type: "sstv_rx_dump", request_id: "x", capture_id: "c", slot: 1 } });
+  assert.equal(sent.length, 4);
+  for (const t of ["sstv_state", "sstv_start", "sstv_line", "sstv_image", "sstv_tx_state", "sstv_diag"]) {
     const cap = capture("control:" + t);
     cp._route({ type: t });
     cap.stop();

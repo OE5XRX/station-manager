@@ -685,6 +685,8 @@ def test_lock_release_from_browser_stops_rx(control_agent_auth):
 
 
 def test_holder_disconnect_grace_expiry_stops_rx(control_agent_auth, monkeypatch):
+    # A live RX session outlives the holder's browser (away hold, see
+    # tests/test_sstv_rx_away_hold.py); one past its max runtime does not.
     from apps.control import constants
 
     monkeypatch.setattr(constants, "LOCK_SWEEP_INTERVAL_SECONDS", 0.05)
@@ -694,6 +696,7 @@ def test_holder_disconnect_grace_expiry_stops_rx(control_agent_auth, monkeypatch
     async def go():
         agent, browser = await connect(station, user)
         await started(agent, browser)
+        await backdate_session(station, seconds=sstv_control.RX_MAX_S + 1)
         await browser.disconnect()  # holder's browser gone -> grace -> sweep release
         await until(agent, is_decoder("decoder_stop"), tries=200)
         await agent.disconnect()

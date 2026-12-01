@@ -191,6 +191,16 @@ is the sstv:gallery partial, reloaded on the body event "sstv-gallery-refresh".
            hx-swap="innerHTML">
         <p class="rp-hint">{% trans "Loading pictures…" %}</p>
       </div>
+
+      {% if can.sstv_diagnostics.manage %}
+      {% comment %}Admins only: diagnostic recordings of the RX audio (sstv:diag partial).{% endcomment %}
+      <div class="sv-diag"
+           hx-get="{% url 'sstv:diag' station.pk %}"
+           hx-trigger="load, sstv-diag-refresh from:body"
+           hx-swap="innerHTML">
+        <p class="rp-hint">{% trans "Loading recordings…" %}</p>
+      </div>
+      {% endif %}
     </div>
 
     {% if can.sstv.use %}

@@ -72,8 +72,12 @@ class Broker:
         scan_poll_s: float = 0.1,
         decoder_host=None,
         sstv_tx=None,
+        sstv_diag=None,
     ):
         self._send = send
+        # SSTV diagnostic capture uploader (process-lifetime, owned by ControlClient).
+        # None => sstv_rx_dump frames are unsupported.
+        self._sstv_diag = sstv_diag
         # Station-side SSTV TX sessions (process-lifetime SstvTxManager, shared across
         # connections like the decoder host). None => sstv_tx_* frames are unsupported.
         self._sstv_tx = sstv_tx
@@ -225,6 +229,8 @@ class Broker:
             await self.handle_decoder_ack(msg)
         elif mtype == "sstv_tx_start":
             await self.handle_sstv_tx_start(msg)
+        elif mtype == "sstv_rx_dump":
+            await self.handle_sstv_rx_dump(msg)
         elif mtype == "sstv_tx_stop":
             if self._sstv_tx is not None:
                 await self._sstv_tx.handle_stop(msg)
@@ -1019,6 +1025,19 @@ class Broker:
                 result.get("error"),
             )
         await self._send(proto.build_event(slot, module, "ptt_auto_unkey", {"reason": reason}))
+
+    # --- SSTV diagnostic capture ---------------------------------------------------
+    async def handle_sstv_rx_dump(self, msg: dict) -> None:
+        rid = msg.get("request_id")
+        if not self._valid_rid(rid):
+            logger.warning("broker: dropping sstv_rx_dump without request_id")
+            return
+        if self._sstv_diag is None:
+            await self._send(proto.build_result(rid, False, error=("unsupported", "")))
+            return
+        # Own task: the dump (up to 20 s) and the upload (up to 60 s) must not stall the
+        # control receive loop.
+        self._spawn_decoder_task(self._sstv_diag.handle(self._send, self._decoder_host, msg))
 
     # --- SSTV TX (station-owned PTT) -------------------------------------------
     async def handle_sstv_tx_start(self, msg: dict) -> None:

@@ -20,6 +20,7 @@ from apps.accounts.permissions import (
 from apps.passive import status as passive_status
 from apps.passive.supervisor import WILDCARD_TOUCH
 from apps.sstv import control as sstv_control
+from apps.sstv import diag as sstv_diag
 from apps.sstv import ingest as sstv_ingest
 from apps.sstv import tx as sstv_tx
 
@@ -396,6 +397,7 @@ class AgentControlConsumer(AsyncWebsocketConsumer):
     def _sstv_result(station, msg):
         sstv_control.on_rx_result(station, msg)
         sstv_tx.on_result(station, msg)
+        sstv_diag.on_result(station, msg)
 
     async def _sstv_agent_gone(self, station):
         try:
@@ -1054,7 +1056,9 @@ class ControlConsumer(AreaConsumerMixin, AsyncWebsocketConsumer):
         # operate (connect itself needs only control.view). A holder demoted while
         # disconnected loses the lock here instead of getting it back.
         if await self._fresh_can_use():
-            await self._holder_reconnected(station)
+            if await self._holder_reconnected(station):
+                # Viewers saw the holder offline: tell them it is back.
+                await self._broadcast_lock(station)
         else:
             await self._revoke_if_holder(station)
         # Initial snapshot + lock status to just this browser, as TWO frames.
@@ -1154,7 +1158,9 @@ class ControlConsumer(AreaConsumerMixin, AsyncWebsocketConsumer):
         self._persist_pending.clear()
         station = await self._cached_station()
         if station is not None and self.user and not self.user.is_anonymous:
-            await self._holder_disconnected(station)
+            if await self._holder_disconnected(station):
+                # Others see "holder offline" right away (not only when the grace lapses).
+                await self._broadcast_lock_safe(station)
             await self._telemetry_drop_channel(station)
         await self.channel_layer.group_discard(self.group_name, self.channel_name)
 
@@ -1803,6 +1809,13 @@ class ControlConsumer(AreaConsumerMixin, AsyncWebsocketConsumer):
     async def _broadcast_lock(self, station):
         await self._group_send_lock(await self._lock_status(station))
 
+    async def _broadcast_lock_safe(self, station):
+        """``_broadcast_lock`` for teardown paths: a failure must not skip the rest."""
+        try:
+            await self._broadcast_lock(station)
+        except Exception:
+            logger.exception("control: lock broadcast failed")
+
     async def _group_send_lock(self, status):
         await self.channel_layer.group_send(
             self.group_name, {"type": "control.lock", "lock": status}
@@ -2018,11 +2031,11 @@ class ControlConsumer(AreaConsumerMixin, AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def _holder_disconnected(self, station):
-        lock.holder_disconnected(station, self.user, constants.RECONNECT_GRACE_SECONDS)
+        return lock.holder_disconnected(station, self.user, constants.RECONNECT_GRACE_SECONDS)
 
     @database_sync_to_async
     def _holder_reconnected(self, station):
-        lock.holder_reconnected(station, self.user)
+        return lock.holder_reconnected(station, self.user)
 
     @database_sync_to_async
     def _lock_status(self, station):

@@ -149,6 +149,28 @@ ok("deriveLockState held+other", () => {
   assert.equal(L.deriveLockState("held", false), "other");
 });
 
+// --- holder offline / away hold (SSTV RX robustness) ------------------------
+ok("lockAway: free or own lock shows nothing", () => {
+  assert.deepEqual(L.lockAway("free", true, "sstv_rx"), { offline: false, note: "" });
+  assert.deepEqual(L.lockAway("held", true, "sstv_rx"), { offline: false, note: "" });
+});
+ok("lockAway: online holder shows nothing", () => {
+  assert.deepEqual(L.lockAway("other", false, null), { offline: false, note: "" });
+  assert.deepEqual(L.lockAway("other", undefined, undefined), { offline: false, note: "" });
+});
+ok("lockAway: offline holder without a hold", () => {
+  assert.deepEqual(L.lockAway("other", true, null), { offline: true, note: "" });
+});
+ok("lockAway: offline holder kept by SSTV reception", () => {
+  assert.deepEqual(L.lockAway("other", true, "sstv_rx"), {
+    offline: true,
+    note: "SSTV reception running — holder offline",
+  });
+});
+ok("lockAway: unknown hold reason shows only offline", () => {
+  assert.deepEqual(L.lockAway("other", true, "mystery"), { offline: true, note: "" });
+});
+
 // --- error mapping ----------------------------------------------------------
 ok("errorMessage maps known codes", () => {
   assert.equal(L.errorMessage("out_of_range"), "Out of range");

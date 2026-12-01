@@ -27,6 +27,7 @@ Ein nicht definiertes niedrigeres Verb erbt die Stufe des nächsthöheren.
 | `repeaters` | Repeater | A | S | S |
 | `passive_services` | Passive Dienste | A | Ad | Ad |
 | `sstv` | SSTV | A | M | S |
+| `sstv_diagnostics` | SSTV-Diagnose | Ad | Ad | Ad |
 | `users` | Benutzer | M | Ad | Ad |
 | `api_tokens` | API-Tokens | M | M | – |
 | `audit` | Audit-Log | Ad | – | – |

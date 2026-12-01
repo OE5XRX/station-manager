@@ -1,0 +1,71 @@
+{% load i18n l10n %}
+{% comment %}
+Admin-only diagnostic recordings of the SSTV receive audio (sstv:diag, SSTV spec §5.8).
+Loaded into the SSTV section of the control page (inside the sstvPanel Alpine scope:
+the button follows rxRunning) and reloaded on the body event "sstv-diag-refresh"
+(an sstv_diag frame). The request form and delete buttons swap this whole partial.
+The note is the admin's own free text: shown here, never written to the audit log.
+{% endcomment %}
+<section id="sstv-diag" class="sd" aria-labelledby="sd-title">
+  <header class="sd-head">
+    <h3 id="sd-title" class="sv-group-title">
+      <span class="sd-rec" aria-hidden="true"></span>{% trans "Diagnostic recordings" %}
+    </h3>
+    <span class="sd-tag">{% trans "Admins only" %}</span>
+  </header>
+  <p class="rp-hint sd-lede">
+    {% blocktrans count days=retention_days %}Saves the last 3 minutes the receiver heard as a WAV file, to analyse reception problems. Recordings are deleted after {{ days }} day.{% plural %}Saves the last 3 minutes the receiver heard as a WAV file, to analyse reception problems. Recordings are deleted after {{ days }} days.{% endblocktrans %}
+  </p>
+
+  <form class="sd-form" hx-post="{% url 'sstv:diag_capture' station.pk %}"
+        hx-target="#sstv-diag" hx-swap="outerHTML">
+    {% csrf_token %}
+    <input type="text" name="note" maxlength="{{ note_max|unlocalize }}" autocomplete="off"
+           class="form-control form-control-sm sd-note"
+           placeholder="{% trans 'Note (optional), e.g. what went wrong' %}"
+           aria-label="{% trans 'Note for this recording' %}">
+    <button type="submit" class="btn btn-sm btn-ghost sd-save" :disabled="!rxRunning">
+      {% trans "Save diagnostic recording (last 3 min)" %}
+    </button>
+  </form>
+  <p class="rp-hint sd-wait" x-show="!rxRunning">{% trans "Available while SSTV reception is running." %}</p>
+
+  {% if notice %}
+    <div class="rp-notice {% if notice_ok %}is-ok{% else %}is-error{% endif %}" role="status" aria-live="polite">{{ notice }}</div>
+  {% endif %}
+
+  {% if captures %}
+    <ol class="sd-list" aria-label="{% trans 'Saved recordings' %}">
+      {% for cap in captures %}
+        <li class="sd-row is-{% if cap.expired %}expired{% else %}{{ cap.state }}{% endif %}">
+          <time class="sd-time" datetime="{{ cap.created_at|date:'c' }}">{{ cap.created_at|date:"SHORT_DATETIME_FORMAT" }}</time>
+          <span class="sd-state">
+            {% if cap.expired %}
+              <span class="pill pill-muted">{% trans "No answer" %}</span>
+            {% elif cap.state == "done" %}
+              <span class="pill pill-online">{{ cap.get_state_display }}</span>
+            {% elif cap.state == "failed" %}
+              <span class="pill pill-error" title="{% trans 'Error code from the station' %}">{{ cap.get_state_display }} · <code>{{ cap.error|default:"error" }}</code></span>
+            {% else %}
+              <span class="pill pill-updating">{{ cap.get_state_display }}</span>
+            {% endif %}
+          </span>
+          <span class="sd-num">{% if cap.state == "done" %}{{ cap.duration_s|floatformat:0 }} s · {{ cap.size|filesizeformat }}{% endif %}</span>
+          <span class="sd-who">{% if cap.created_by %}{{ cap.created_by.username }}{% endif %}</span>
+          {% if cap.note %}<span class="sd-memo">{{ cap.note }}</span>{% endif %}
+          <span class="sd-actions">
+            {% if cap.state == "done" %}
+              <a class="btn btn-ghost btn-sm" href="{% url 'sstv:diag_download' station.pk cap.pk %}" download>{% trans "Download" %}</a>
+            {% endif %}
+            <button type="button" class="btn btn-ghost btn-sm sd-del"
+                    hx-post="{% url 'sstv:diag_delete' station.pk cap.pk %}"
+                    hx-target="#sstv-diag" hx-swap="outerHTML"
+                    hx-confirm="{% trans 'Delete this recording? This cannot be undone.' %}">{% trans "Delete" %}</button>
+          </span>
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <p class="sg-empty sd-empty">{% trans "No recordings yet." %}</p>
+  {% endif %}
+</section>

@@ -186,3 +186,51 @@ class ActiveSstvRx(models.Model):
 
     def __str__(self):
         return f"{self.station} slot {self.slot} {self.state}"
+
+
+class SstvDiagnosticCapture(models.Model):
+    """An admin's recording of the last minutes of a station's SSTV receive audio
+    (SSTV spec §5.8): requested here (pending), uploaded by the agent (done) or refused
+    by it (failed). The WAV lives in ``default_storage`` and goes with the row."""
+
+    class State(models.TextChoices):
+        PENDING = "pending", _("Pending")
+        DONE = "done", _("Saved")
+        FAILED = "failed", _("Failed")
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    station = models.ForeignKey(
+        "stations.Station",
+        on_delete=models.CASCADE,
+        related_name="sstv_diagnostic_captures",
+        verbose_name=_("station"),
+    )
+    created_at = models.DateTimeField(_("created"), auto_now_add=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("requested by"),
+    )
+    state = models.CharField(
+        _("state"), max_length=8, choices=State.choices, default=State.PENDING, db_index=True
+    )
+    # Agent error code of a failed capture (``timeout``, ``not_running`` …), never free text.
+    error = models.CharField(_("error"), max_length=64, blank=True)
+    audio = models.FileField(_("audio"), upload_to="sstv/diagnostics/", null=True, blank=True)
+    size = models.PositiveBigIntegerField(_("size (bytes)"), default=0)
+    duration_s = models.FloatField(_("duration (s)"), default=0.0)
+    note = models.CharField(_("note"), max_length=200, blank=True)
+
+    class Meta:
+        verbose_name = _("SSTV diagnostic recording")
+        verbose_name_plural = _("SSTV diagnostic recordings")
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["station", "-created_at"], name="sstv_diag_station_created")
+        ]
+
+    def __str__(self):
+        return f"{self.station} {self.state} {self.created_at:%Y-%m-%d %H:%M}"

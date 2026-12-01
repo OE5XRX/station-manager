@@ -89,6 +89,8 @@ UI = {
     ("sstv", "use"): ("POST", "sstv:delete", "sstv_missing", {}),
     # Someone else's received picture: only manage may delete it.
     ("sstv", "manage"): ("POST", "sstv:delete", "sstv_rx", {}),
+    # Admin only: the station's diagnostic recordings (list partial).
+    ("sstv_diagnostics", "manage"): ("GET", "sstv:diag", "station", None),
 }
 # control.use / control.manage live on the WS channel (WS table below).
 UI_NOT_APPLICABLE = {
