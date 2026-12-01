@@ -85,7 +85,7 @@
       preview: null, // {id, url, duration_s, mode, slot, module, noCallsign}
       previewBusy: false,
       maxUploadBytes: 0,
-      tx: null, // {id, state, progress, duration_s, mode, keyedAt, startedAt}
+      tx: null, // {id, state, progress, duration_s, mode, audioAt, startedAt}
 
       pending: false,
       notice: null,
@@ -380,8 +380,8 @@
       txPercent: function () {
         if (!this.tx) return 0;
         var p = this.tx.progress || 0;
-        if (this.tx.state === "keyed" && this.tx.keyedAt && this.tx.duration_s > 0) {
-          p = Math.max(p, (this.now - this.tx.keyedAt) / 1000 / this.tx.duration_s);
+        if (this.tx.state === "keyed" && this.tx.audioAt && this.tx.duration_s > 0) {
+          p = Math.max(p, (this.now - this.tx.audioAt) / 1000 / this.tx.duration_s);
         }
         return Math.round(Math.min(1, Math.max(0, p)) * 100);
       },
@@ -795,14 +795,22 @@
         this._settle("sstv_tx");
         var prev = this.tx && this.tx.id === msg.id ? this.tx : null;
         if (LIVE_TX[msg.state]) {
+          var progress = Number(msg.progress) || 0;
+          var duration = Number(msg.duration_s) || 0;
+          // The agent counts progress from the audio start, after a carrier-only TX lead:
+          // anchor the interpolation on its first non-zero frame, never on the key.
+          var audioAt = prev && prev.audioAt ? prev.audioAt : null;
+          if (!audioAt && msg.state === "keyed" && progress > 0 && duration > 0) {
+            audioAt = Date.now() - progress * duration * 1000;
+          }
           this._setTx({
             id: msg.id,
             state: msg.state,
-            progress: Number(msg.progress) || 0,
-            duration_s: Number(msg.duration_s) || 0,
+            progress: progress,
+            duration_s: duration,
             mode: msg.mode,
             startedAt: prev ? prev.startedAt : Date.now(),
-            keyedAt: prev && prev.keyedAt ? prev.keyedAt : msg.state === "keyed" ? Date.now() : null,
+            audioAt: audioAt,
           });
           return;
         }
