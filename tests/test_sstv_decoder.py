@@ -1,7 +1,8 @@
 """SSTV streaming decoder (station_agent/sstv/decoder.py).
 
-All signals are synthetic: ``encode()`` of a deterministic test picture, with
-white noise, resampling and truncation applied before decoding.
+Signals are synthetic: ``encode()`` of a deterministic test picture, with
+white noise, resampling and truncation applied before decoding. Exception: the
+off-air recordings in ``fixtures/sstv/``.
 """
 
 import lzma
@@ -261,14 +262,15 @@ def test_bare_vis_confirmed_by_the_syncs_starts(key, cut_ms):
     _assert_complete(_run(_awgn(audio, 20, rng)), key, 12)
 
 
-@pytest.mark.parametrize("key", ["pd120", "martin1", "robot36"])
-def test_bare_vis_without_its_syncs_rejected(key):
+@pytest.mark.parametrize(
+    ("key", "other"), [("pd120", "pd90"), ("martin1", "scottie1"), ("robot36", "robot72")]
+)
+def test_bare_vis_without_its_syncs_rejected(key, other):
     # Without a leader the VIS alone is not enough: the syncs of the mode it
-    # announces must follow. Here: noise, or a picture of another mode.
+    # announces must follow. Here: noise, or a picture of a similar mode.
     rng = np.random.default_rng(16)
     vis = slice(int(_VIS_AT_S * SR), int(0.91 * SR))
     _, pcm = _clean(key)
-    other = "scottie1" if key != "scottie1" else "martin1"
     _, body = _clean(other)
     for tail in (_noise(5.0, rng, 300), body[int(0.91 * SR) :]):
         audio = np.concatenate([_noise(0.5, rng, 300), pcm[vis], tail, _noise(1.0, rng, 300)])
@@ -277,6 +279,44 @@ def test_bare_vis_without_its_syncs_rejected(key):
     # ...while the same bare VIS with its own picture is accepted.
     audio = np.concatenate([_noise(0.5, rng, 300), pcm[vis.start :], _noise(1.0, rng, 300)])
     assert [e.mode.key for e in _run(_awgn(audio, 20, rng)) if isinstance(e, Start)] == [key]
+
+
+def test_vis_after_a_short_leader_at_stream_start():
+    _, pcm = _clean("pd120")
+    audio = np.concatenate([pcm[int((_VIS_AT_S - 0.06) * SR) :], np.zeros(SR)])
+    _assert_complete(_run(audio), "pd120", 12)
+
+
+@pytest.mark.parametrize("leader_ms", [0, 60])
+@pytest.mark.parametrize(("first", "second"), [("robot36", "pd120"), ("martin1", "robot36")])
+def test_cut_header_vis_ends_a_running_picture(first, second, leader_ms):
+    # A new picture with a cut header interrupts a running one: the old one
+    # ends incomplete with all its rows up to the new header, the new one is
+    # decoded completely.
+    rng = np.random.default_rng(17)
+    m = MODES[first]
+    _, a = _clean(first)
+    _, b = _clean(second)
+    line = m.line_ms * SR / 1000
+    cut = int(0.91 * SR + m.start_ms * SR / 1000 + 100.5 * line)  # mid line 100
+    audio = np.concatenate(
+        [
+            _noise(0.5, rng, 300),
+            a[:cut],
+            b[int((_VIS_AT_S - leader_ms / 1000) * SR) :],
+            _noise(1.0, rng, 300),
+        ]
+    )
+    events = _run(_awgn(audio, 20, rng))
+    summary = [
+        (type(e).__name__, e.mode.key if isinstance(e, Start) else None)
+        for e in events
+        if not isinstance(e, Row)
+    ]
+    assert summary == [("Start", first), ("End", None), ("Start", second), ("End", None)]
+    ends = [e for e in events if isinstance(e, End)]
+    assert ends[0] == End(complete=False, rows=100 * m.rows_per_line)
+    assert ends[1] == End(complete=True, rows=MODES[second].height)
 
 
 # Real off-air recordings (8 kHz, int8 = s16 scaled to the peak, xz):
