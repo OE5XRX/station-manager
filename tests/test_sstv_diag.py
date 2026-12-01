@@ -378,6 +378,26 @@ def test_store_upload_failure_deletes_the_written_file(monkeypatch):
 
 
 @pytest.mark.django_db
+def test_upload_signature_may_be_up_to_300_s_old(client, monkeypatch):
+    # Review #241 r2: ~2.9 MB over a slow uplink takes longer than the generic 60 s.
+    import time as time_mod
+
+    _broadcasts(monkeypatch)
+    station = _station()
+    key = _keyed(station)
+    body = _wav()
+    headers = device_auth_headers(key, station.pk, body)
+    real = time_mod.time
+    for age, expected in ((240, 201), (320, 401)):
+        cap = _capture(station)
+        monkeypatch.setattr(time_mod, "time", lambda age=age: real() + age)
+        url = reverse("sstv_api:diag_audio", args=[cap.pk])
+        resp = client.post(url, data=body, content_type="audio/wav", **headers)
+        monkeypatch.setattr(time_mod, "time", real)
+        assert resp.status_code in ((expected,) if expected == 201 else (401, 403)), resp.content
+
+
+@pytest.mark.django_db
 def test_upload_too_large_by_content_length(client):
     station = _station()
     key = _keyed(station)

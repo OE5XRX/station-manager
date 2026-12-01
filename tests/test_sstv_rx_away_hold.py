@@ -165,6 +165,21 @@ def test_away_hold_refresh_is_throttled():
     assert _lock_row(station).last_activity == recent  # no write within the minute
 
 
+def test_holder_deactivated_or_demoted_while_away_gets_no_hold():
+    # Review #241 r2: a holder who lost access while away must not keep the station.
+    station, user = setup_station("ah-demote")
+    _held_away(station, user)
+    _rx(station, user)
+    User.objects.filter(pk=user.pk).update(is_active=False)
+    assert _sweep(station) is True
+
+    station2, user2 = setup_station("ah-demote2")
+    _held_away(station2, user2)
+    _rx(station2, user2)
+    User.objects.filter(pk=user2.pk).update(membership_level=User.MembershipLevel.APPLICANT)
+    assert _sweep(station2) is True
+
+
 def test_rx_of_another_user_does_not_hold():
     station, user = setup_station("ah-other")
     other = User.objects.create(username="ah-other-o", membership_level="member")

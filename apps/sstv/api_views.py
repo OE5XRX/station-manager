@@ -48,6 +48,15 @@ def _too_large():
     return JsonResponse({"detail": "Recording too large."}, status=413)
 
 
+class _SlowUploadDeviceKeyAuthentication(DeviceKeyAuthentication):
+    """DeviceKey auth whose timestamp may be up to 300 s old: the signature is made before
+    a ~2.9 MB body goes over a possibly slow station uplink and checked only after it has
+    arrived. A replay gains nothing — a capture accepts exactly one upload (pending → done)
+    within its 5-min upload window."""
+
+    TIMESTAMP_TOLERANCE = 300
+
+
 @method_decorator(login_not_required, name="dispatch")
 class DiagAudioView(APIView):
     """The agent uploads the WAV of a diagnostic capture (SSTV spec §5.8): raw body,
@@ -59,7 +68,7 @@ class DiagAudioView(APIView):
     device's station and is still pending and fresh, 400 unless it is a PCM 16-bit mono
     WAV."""
 
-    authentication_classes = [DeviceKeyAuthentication]
+    authentication_classes = [_SlowUploadDeviceKeyAuthentication]
     permission_classes = [IsDevice]
     permission_exempt = "device-key"
 

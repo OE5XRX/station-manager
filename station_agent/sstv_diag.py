@@ -24,8 +24,10 @@ from station_agent.decoders.sstv import DumpError
 
 logger = logging.getLogger(__name__)
 
-UPLOAD_TIMEOUT_S = 60
-UPLOAD_GRACE_S = 5.0  # on top of the HTTP timeout before the upload is given up
+UPLOAD_TIMEOUT_S = 60  # per HTTP operation (connect / each read), as requests applies it
+# Whole upload: ~2.9 MB must also get through a slow uplink (~100 kbit/s). The server
+# accepts this upload's signature for 300 s and keeps the capture uploadable for 5 min.
+UPLOAD_TOTAL_S = 240.0
 DUMP_TIMEOUT_S = 20.0
 REQUEST_PREFIX = "sstv-"
 BAD_REQUEST = "bad_request"
@@ -106,9 +108,9 @@ class SstvDiagUploader:
         path = upload_path(capture_id)
         fut = loop.run_in_executor(self._executor, self._post, path, wav)
         try:
-            # The HTTP timeout bounds the thread; this one bounds our wait (a stuck thread
-            # is abandoned, its late result discarded).
-            return await asyncio.wait_for(asyncio.shield(fut), UPLOAD_TIMEOUT_S + UPLOAD_GRACE_S)
+            # The HTTP timeout bounds each operation of the thread; this one bounds our
+            # wait (a stuck thread is abandoned, its late result discarded).
+            return await asyncio.wait_for(asyncio.shield(fut), UPLOAD_TOTAL_S)
         except TimeoutError:
             logger.warning("sstv diag %s: upload timed out", capture_id)
             fut.add_done_callback(_retrieve)

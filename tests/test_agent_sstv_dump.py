@@ -505,7 +505,7 @@ def test_upload_timeout(monkeypatch):
     from station_agent import sstv_diag
 
     monkeypatch.setattr(sstv_diag, "UPLOAD_TIMEOUT_S", 0.2)
-    monkeypatch.setattr(sstv_diag, "UPLOAD_GRACE_S", 0.0)
+    monkeypatch.setattr(sstv_diag, "UPLOAD_TOTAL_S", 0.2)
     release = threading.Event()
 
     def slow(path, body, headers, timeout):

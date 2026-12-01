@@ -21,6 +21,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.accounts.permissions import can
 from apps.control import agent_presence, constants, scan
 from apps.control.models import ControlLock, StationModule
 
@@ -466,6 +467,13 @@ def away_hold(station, holder_id):
     outlives their browser, so a lapsed reconnect grace does not release the lock while it
     runs. Never while a transmission is on the air — TX releases after the grace (unkey)."""
     if holder_id is None or not _busy_rx(station).filter(user_id=holder_id).exists():
+        return None
+    # A holder deactivated or demoted while away gets no hold (the reconnect path would
+    # revoke their lock too).
+    from apps.accounts.models import User
+
+    holder = User.objects.filter(pk=holder_id, is_active=True).first()
+    if holder is None or not can(holder, "sstv", "use"):
         return None
     if sending_transmissions(station).exists():
         return None

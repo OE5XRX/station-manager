@@ -64,7 +64,9 @@ class DeviceKeyAuthentication(BaseAuthentication):
         if timestamp > now + 5:  # max 5s clock skew into future
             raise AuthenticationFailed("Timestamp is in the future.")
         if now - timestamp > self.TIMESTAMP_TOLERANCE:
-            raise AuthenticationFailed("Timestamp expired. Request must be within 60 seconds.")
+            raise AuthenticationFailed(
+                f"Timestamp expired. Request must be within {self.TIMESTAMP_TOLERANCE} seconds."
+            )
 
         # Reconstruct signed data
         body_hash = hashlib.sha256(request.body).hexdigest()
