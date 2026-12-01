@@ -179,8 +179,11 @@ Modi: Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180 — nichts ande
   Der TX-Ceiling-Gain steckt **in den Samples** (`scale_pcm_file`, vor dem Keyen), pw-play läuft mit `--volume 1.0` —
   nie per `--volume` regeln: pw-cat setzt die Lautstärke erst im STREAMING-Callback, die ersten Buffer gingen
   ungedämpft (Übermodulation) raus.
-  Die `SstvTxSession` unkeyt auf **jedem** Pfad: Ende der Wiedergabe, Hard-Stop bei `duration_s + 5` s
-  (unabhängig vom Server), `sstv_tx_stop` (Lock-Verlust, Operator-Stop), WS-Verlust, Player-Crash,
+  **TX-Lead:** pw-play startet erst `TX_LEAD_S` (2,5 s, User-Entscheid: Kette sicher oben) nach dem
+  bestätigten Key (nur Träger) — sonst verschlucken SA818-Sendeanlauf + Empfänger-Squelch den VIS-Leader
+  (gemessen ~530 ms fehlten, Empfänger erkannten den Modus nicht). Stop/Abbruch/WS-Verlust während des Leads unkeyen sofort; Fortschritt = 0.
+  Die `SstvTxSession` unkeyt auf **jedem** Pfad: Ende der Wiedergabe, Hard-Stop bei Lead + `duration_s + 5` s
+  nach dem Key (unabhängig vom Server), `sstv_tx_stop` (Lock-Verlust, Operator-Stop), WS-Verlust, Player-Crash,
   Agent-Shutdown; ein unbestätigtes Unkey endet als `error`/`unkey_unconfirmed`. Kein Browser-Dead-Man
   während der Session — der Hard-Stop ersetzt ihn.
 - **Kein Re-Key nach Reconnect:** Der Server markiert eine `sending`-Transmission beim Agent-Disconnect als

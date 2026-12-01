@@ -285,7 +285,7 @@ def start_sending(station, tx, audio):
         row.frequency_hz = hz
         row.sha256 = hashlib.sha256(audio).hexdigest()
         row.size = len(audio)
-        row.duration_s = len(audio) / 2 / 8000  # exact: the agent hard-stops 5 s after it
+        row.duration_s = len(audio) / 2 / 8000  # exact: the agent hard-stops lead + it + 5 s
         row.audio.save(f"{uuid.uuid4().hex}.raw", ContentFile(audio), save=False)
         row.save(
             update_fields=["sha256", "size", "duration_s", "frequency_hz", "audio", "updated_at"]
