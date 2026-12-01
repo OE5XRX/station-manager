@@ -512,16 +512,21 @@ class StreamDecoder:
         first = p + (VIS_BITS * VIS_BIT_MS + mode.start_ms + sync_offset_ms(mode)) * spm
         sync_len = max(2, round(mode.sync_ms * spm))
         guard = max(2, sync_len // 2)
-        window = self._ms(_WIDE_SYNC_WINDOW_MS)
-        if self._end < round(first + _CONFIRM_LINES * line) + window + sync_len + guard + 1:
+
+        # The same clock drift as the acquisition allows.
+        def window(k: int) -> int:
+            return self._ms(_WIDE_SYNC_WINDOW_MS) + math.ceil(_ACQUIRE_DRIFT * k * line)
+
+        last = _CONFIRM_LINES
+        if self._end < round(first + last * line) + window(last) + sync_len + guard + 1:
             return None
         pos = []
-        for k in range(1, _CONFIRM_LINES + 1):
-            x, quality = self._sync_score(first + k * line, window, sync_len, guard, offset)
+        for k in range(1, last + 1):
+            x, quality = self._sync_score(first + k * line, window(k), sync_len, guard, offset)
             if quality < _SYNC_MIN_QUALITY:
                 return False
             pos.append(x)
-        tol = max(self._ms(2), 0.005 * line)
+        tol = max(self._ms(2), _ACQUIRE_DRIFT * line)
         return all(abs(x - pos[0] - k * line) <= tol for k, x in enumerate(pos))
 
     # -- picture ------------------------------------------------------------
@@ -658,7 +663,9 @@ class StreamDecoder:
         # on from a low tone before it and only its trailing edge is left
         # (searched within the drift of line 1's sync).
         e0, d = round(pos - line) + s, drift[1]
-        if e0 - d - s - window - 2 * g - 2 >= self._f0:  # line 0's sync search fits
+        # Only if line 0's sync search fits in the kept audio, and never back
+        # before the VIS's own line 0 (e.g. onto the stop bit's edge).
+        if e0 - d - s - window - 2 * g - 2 >= self._f0 and e0 - s >= pred0 - window:
             lw = self._seg(e0 - d - g, e0 + d + g) - self._offset < _SYNC_THRESHOLD_HZ
             cl = np.concatenate([[0], np.cumsum(lw)])
             at = np.arange(g, g + 2 * d + 1)  # edge candidates in lw

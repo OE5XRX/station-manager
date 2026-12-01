@@ -386,6 +386,34 @@ def test_weak_first_syncs_keep_the_vis_line_grid(key, seed):
     assert err < 60, f"{key}: {err:.0f}"
 
 
+def test_leader_tone_gap_after_the_vis_is_not_a_line():
+    # A 1900 Hz gap after the VIS: the stop bit's edge must not be taken for
+    # line 0's sync (the picture would start inside the VIS).
+    rng = np.random.default_rng(26)
+    _, pcm = _clean("pd90")
+    vis = int(0.91 * SR)
+    audio = np.concatenate(
+        [_noise(0.5, rng, 300), pcm[:vis], _tone(1900, 683.04), pcm[vis:], _noise(1.0, rng, 300)]
+    )
+    _assert_complete(_run(_awgn(audio, 20, rng)), "pd90", 12)
+
+
+@pytest.mark.parametrize(
+    ("key", "factor"),
+    [("martin1", 0.992), ("martin1", 1.008), ("pd90", 0.995), ("pd90", 1.005)],
+)
+def test_bare_vis_with_a_sample_rate_offset(key, factor):
+    # The sync confirmation of a bare VIS allows the same clock drift as the
+    # acquisition (PD 90's line tracking itself ends near 0.8 %).
+    rng = np.random.default_rng(27)
+    _, pcm = _clean(key)
+    cut = _resample(pcm[int(_VIS_AT_S * SR) :], factor)
+    audio = np.concatenate([_noise(0.5, rng, 300), cut, _noise(1.0, rng, 300)])
+    events = _run(_awgn(audio, 20, rng))
+    assert [e.mode.key for e in events if isinstance(e, Start)] == [key]
+    assert events[-1].rows >= MODES[key].height - 4
+
+
 def test_two_pictures_in_one_chunk():
     # Everything arrives in one feed(): the first picture's acquisition must
     # not be cut off by the second VIS that the same scan already found.
