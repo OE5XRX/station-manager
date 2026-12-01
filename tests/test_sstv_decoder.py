@@ -1,8 +1,13 @@
 """SSTV streaming decoder (station_agent/sstv/decoder.py).
 
-All signals are synthetic: ``encode()`` of a deterministic test picture, with
-white noise, resampling and truncation applied before decoding.
+Signals are synthetic: ``encode()`` of a deterministic test picture, with
+white noise, resampling and truncation applied before decoding. Exception: the
+off-air recordings in ``fixtures/sstv/``.
 """
+
+import lzma
+import time
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -121,6 +126,22 @@ def test_sample_rate_offset_tolerated(key):
     _assert_complete(_run(_awgn(audio, 20, rng)), key, 20)
 
 
+@pytest.mark.parametrize(
+    ("key", "factor"),
+    [(k, f) for k in ("martin1", "scottie1", "pd90", "robot36") for f in (0.995, 1.005)]
+    + [("martin1", 1.01), ("scottie1", 1.01), ("robot36", 1.01)],
+)
+def test_large_sample_rate_offset_tolerated(key, factor):
+    # A sender whose sound card is off by up to 1 %: the sync train must
+    # still be acquired (its spacing is not the nominal line length).
+    rng = np.random.default_rng(23)
+    _, pcm = _clean(key)
+    audio = np.concatenate([_noise(0.5, rng, 300), _resample(pcm, factor), _noise(1.0, rng, 300)])
+    events = _run(_awgn(audio, 20, rng))
+    assert [e.mode.key for e in events if isinstance(e, Start)] == [key]
+    assert events[-1].rows >= MODES[key].height - 4
+
+
 def test_sample_rate_offset_negative_tolerated():
     rng = np.random.default_rng(3)
     _, pcm = _clean("scottiedx")
@@ -231,13 +252,349 @@ def test_bad_vis_parity_rejected():
     assert [e for e in _run(_awgn(good, 30, rng)) if isinstance(e, Start)]
 
 
-def test_missing_first_leader_half_rejected():
+# The VIS header of encode(): leader 300 ms, break 10 ms, leader 300 ms, then
+# the start bit at 610 ms. On air the first part is regularly missing: the
+# sender keys and plays at the same time, transmitter and receiver squelch
+# swallow ~0.3-0.6 s.
+_VIS_AT_S = 0.61
+
+
+@pytest.mark.parametrize("key", sorted(MODES))
+@pytest.mark.parametrize("leader_ms", [300, 60])
+def test_vis_after_a_partial_leader_starts(key, leader_ms):
     rng = np.random.default_rng(8)
-    _, pcm = _clean("robot36")
-    cut = pcm.copy()
-    cut[: int(0.3 * SR)] = _noise(0.3, rng)
-    events = _run(np.concatenate([_noise(0.5, rng), cut]))
-    assert not [e for e in events if isinstance(e, Start)]
+    _, pcm = _clean(key)
+    cut = pcm[int((_VIS_AT_S - leader_ms / 1000) * SR) :]
+    audio = np.concatenate([_noise(0.5, rng, 300), cut, _noise(1.0, rng, 300)])
+    _assert_complete(_run(_awgn(audio, 20, rng)), key, 12)
+
+
+@pytest.mark.parametrize("key", sorted(MODES))
+@pytest.mark.parametrize("cut_ms", [0, 10])  # no leader at all / start bit cut, too
+def test_bare_vis_confirmed_by_the_syncs_starts(key, cut_ms):
+    rng = np.random.default_rng(15)
+    _, pcm = _clean(key)
+    cut = pcm[int(_VIS_AT_S * SR) + int(cut_ms * SR / 1000) :]
+    audio = np.concatenate([_noise(0.5, rng, 300), cut, _noise(1.0, rng, 300)])
+    _assert_complete(_run(_awgn(audio, 20, rng)), key, 12)
+
+
+@pytest.mark.parametrize(
+    ("key", "other"), [("pd120", "pd90"), ("martin1", "scottie1"), ("robot36", "robot72")]
+)
+def test_bare_vis_without_its_syncs_rejected(key, other):
+    # Without a leader the VIS alone is not enough: the syncs of the mode it
+    # announces must follow. Here: noise, or a picture of a similar mode.
+    rng = np.random.default_rng(16)
+    vis = slice(int(_VIS_AT_S * SR), int(0.91 * SR))
+    _, pcm = _clean(key)
+    _, body = _clean(other)
+    for tail in (_noise(5.0, rng, 300), body[int(0.91 * SR) :]):
+        audio = np.concatenate([_noise(0.5, rng, 300), pcm[vis], tail, _noise(1.0, rng, 300)])
+        events = _run(_awgn(audio, 20, rng))
+        assert not [e for e in events if isinstance(e, Start)]
+    # ...while the same bare VIS with its own picture is accepted.
+    audio = np.concatenate([_noise(0.5, rng, 300), pcm[vis.start :], _noise(1.0, rng, 300)])
+    assert [e.mode.key for e in _run(_awgn(audio, 20, rng)) if isinstance(e, Start)] == [key]
+
+
+def _iphone_preamble():
+    """What an iPhone SSTV app sends before the VIS: ~2 s of 600 Hz, then one
+    ~600 ms 1900 Hz leader without a break."""
+    return np.concatenate([_tone(600, 2000), _tone(1900, 600)])
+
+
+def test_vis_after_an_iphone_app_preamble_starts():
+    rng = np.random.default_rng(18)
+    _, pcm = _clean("pd120")
+    body = pcm[int(_VIS_AT_S * SR) :]
+    audio = np.concatenate(
+        [_noise(0.5, rng, 300), _iphone_preamble(), body, _noise(1.0, rng, 300)]
+    )
+    _assert_complete(_run(_awgn(audio, 20, rng)), "pd120", 12)
+
+
+def _extra_tones(last_hz):
+    """What the same app sends between the VIS and line 0 (as heard on air):
+    ~3 s of 1500/1900 Hz alternation, then ~1.3 s of one tone (340 Hz)."""
+    alternation = np.concatenate([_tone(1500 if i % 2 else 1900, 100) for i in range(30)])
+    return np.concatenate([alternation, _tone(last_hz, 1300)])
+
+
+@pytest.mark.parametrize("key", ["pd90", "pd120", "martin1", "scottie1", "robot36"])
+@pytest.mark.parametrize("last_hz", [340, 1200])  # 1200: line 0's sync runs on from it
+def test_picture_after_extra_tones_decodes(key, last_hz):
+    # The picture is not on the VIS's line grid: the sync train must be
+    # acquired where it really starts.
+    rng = np.random.default_rng(19)
+    _, pcm = _clean(key)
+    audio = np.concatenate(
+        [
+            _noise(0.5, rng, 300),
+            _iphone_preamble(),
+            pcm[int(_VIS_AT_S * SR) : int(0.91 * SR)],
+            _extra_tones(last_hz),
+            pcm[int(0.91 * SR) :],
+            _noise(1.0, rng, 300),
+        ]
+    )
+    _assert_complete(_run(_awgn(audio, 20, rng)), key, 12)
+
+
+@pytest.mark.parametrize("key", ["pd90", "robot36", "martin1"])
+@pytest.mark.parametrize("lines", [2, 6])  # exactly 1 line: indistinguishable from a weak line 0
+@pytest.mark.parametrize("shift_ms", [-3, 0, 3])
+def test_picture_delayed_by_whole_lines_decodes(key, lines, shift_ms):
+    # A delay of (about) whole lines puts the picture back on the VIS's line
+    # grid: it must still start at its real line 0, not at the VIS's.
+    rng = np.random.default_rng(24)
+    m = MODES[key]
+    _, pcm = _clean(key)
+    gap = _noise(lines * m.line_ms / 1000 + shift_ms / 1000, rng, 300)
+    vis = int(0.91 * SR)
+    audio = np.concatenate([_noise(0.5, rng, 300), pcm[:vis], gap, pcm[vis:], _noise(1.0, rng)])
+    _assert_complete(_run(_awgn(audio, 20, rng)), key, 12)
+
+
+@pytest.mark.parametrize("shift_ms", [-9, -7, 7])
+def test_picture_delayed_just_off_whole_lines_decodes(shift_ms):
+    # The train extended back to the VIS's line 0 lands at the edge of the
+    # kept audio: must not read outside it (and lose the picture).
+    rng = np.random.default_rng(25)
+    m = MODES["pd90"]
+    _, pcm = _clean("pd90")
+    gap = _noise(12 * m.line_ms / 1000 + shift_ms / 1000, rng, 300)
+    vis = int(0.91 * SR)
+    audio = np.concatenate([_noise(0.5, rng, 300), pcm[:vis], gap, pcm[vis:], _noise(1.0, rng)])
+    _assert_complete(_run(_awgn(audio, 20, rng)), "pd90", 12)
+
+
+@pytest.mark.parametrize("key", ["robot36", "martin1", "pd90"])
+@pytest.mark.parametrize("seed", [1, 5])
+def test_weak_first_syncs_keep_the_vis_line_grid(key, seed):
+    # At 3 dB the first syncs are often too weak for the sync train: the
+    # picture must still start at the VIS's line 0 (Robot 36: a one-line
+    # shift swaps the chroma lines -> mean error ~90).
+    rng = np.random.default_rng(seed)
+    m = MODES[key]
+    pic, pcm = _clean(key)
+    audio = np.concatenate([_noise(0.5, rng, 300), pcm, _noise(1.0, rng, 300)])
+    events = _run(_awgn(audio, 3, rng))
+    rows, got = _rows(events, m)
+    assert len(rows) >= m.height - 4
+    err = np.abs(got.astype(int) - pic[[r.index for r in rows]].astype(int)).mean()
+    assert err < 60, f"{key}: {err:.0f}"
+
+
+def test_leader_tone_gap_after_the_vis_is_not_a_line():
+    # A 1900 Hz gap after the VIS: the stop bit's edge must not be taken for
+    # line 0's sync (the picture would start inside the VIS).
+    rng = np.random.default_rng(26)
+    _, pcm = _clean("pd90")
+    vis = int(0.91 * SR)
+    audio = np.concatenate(
+        [_noise(0.5, rng, 300), pcm[:vis], _tone(1900, 683.04), pcm[vis:], _noise(1.0, rng, 300)]
+    )
+    _assert_complete(_run(_awgn(audio, 20, rng)), "pd90", 12)
+
+
+@pytest.mark.parametrize(
+    ("key", "factor"),
+    [("martin1", 0.992), ("martin1", 1.008), ("pd90", 0.995), ("pd90", 1.005)],
+)
+def test_bare_vis_with_a_sample_rate_offset(key, factor):
+    # The sync confirmation of a bare VIS allows the same clock drift as the
+    # acquisition (PD 90's line tracking itself ends near 0.8 %).
+    rng = np.random.default_rng(27)
+    _, pcm = _clean(key)
+    cut = _resample(pcm[int(_VIS_AT_S * SR) :], factor)
+    audio = np.concatenate([_noise(0.5, rng, 300), cut, _noise(1.0, rng, 300)])
+    events = _run(_awgn(audio, 20, rng))
+    assert [e.mode.key for e in events if isinstance(e, Start)] == [key]
+    assert events[-1].rows >= MODES[key].height - 4
+
+
+def test_two_pictures_in_one_chunk():
+    # Everything arrives in one feed(): the first picture's acquisition must
+    # not be cut off by the second VIS that the same scan already found.
+    _, a = _clean("pd90")
+    _, b = _clean("robot36")
+    gap = np.concatenate([_extra_tones(340)])
+    vis = int(0.91 * SR)
+    audio = np.concatenate([a[:vis], gap, a[vis:], b, np.zeros(SR)])
+    events = _run(audio, chunk=len(audio))
+    assert [e for e in events if isinstance(e, End)] == [
+        End(complete=True, rows=256),
+        End(complete=True, rows=240),
+    ]
+
+
+@pytest.mark.parametrize("key", ["pd120", "martin1"])
+def test_bare_vis_at_stream_start(key):
+    _, pcm = _clean(key)
+    audio = np.concatenate([pcm[int(_VIS_AT_S * SR) :], np.zeros(SR)])
+    _assert_complete(_run(audio), key, 12)
+
+
+def test_vis_without_a_picture_gives_up():
+    rng = np.random.default_rng(21)
+    _, pcm = _clean("pd90")
+    audio = np.concatenate([_noise(0.5, rng, 300), pcm[: int(0.91 * SR)], _noise(20.0, rng)])
+    dec = StreamDecoder(SR)
+    events = []
+    audio = _to_i16(audio)
+    for i in range(0, len(audio), CHUNK):
+        events += dec.feed(audio[i : i + CHUNK])
+    # Ended while the stream still runs (~10 s after the VIS), nothing decoded.
+    assert events == [Start(MODES["pd90"]), End(complete=False, rows=0)]
+
+
+def _cpu_ratio(audio):
+    """Decoder CPU time / audio duration (process time, so a busy runner only
+    slows the wall clock)."""
+    dec = StreamDecoder(SR)
+    audio = _to_i16(audio)
+    t = time.process_time()
+    for i in range(0, len(audio), CHUNK):
+        dec.feed(audio[i : i + CHUNK])
+    dec.flush()
+    return (time.process_time() - t) / (len(audio) / SR)
+
+
+def test_cpu_stays_low_on_hard_signals():
+    # The station runs the decoder with a CPU quota on a CM4 (~10-20x slower
+    # than a CI runner): sync loss, relocks, acquisition and garbage must stay
+    # far below real time. Typical here: ~0.005.
+    rng = np.random.default_rng(22)
+    _, pd = _clean("pd90")
+    _, m1 = _clean("martin1")
+    vis = int(0.91 * SR)
+    jumpy = np.concatenate([m1[i : i + 18360] for i in range(0, len(m1), 18400)])
+    bursts = pd.copy()
+    for at in range(2 * SR, len(bursts), int(2.5 * SR)):  # 400 ms noise every 2.5 s
+        bursts[at : at + int(0.4 * SR)] = _noise(0.4, rng)
+    signals = {
+        "vis then noise": np.concatenate([pd[:vis], _noise(20.0, rng)]),
+        "lost mid picture": np.concatenate([pd[: len(pd) // 3], _noise(30.0, rng)]),
+        "timing jumps": jumpy,
+        "noise bursts": bursts,
+        "extra tones": np.concatenate([pd[:vis], _extra_tones(340), pd[vis:]]),
+        "voice": _speech_like(60.0, rng),
+    }
+    for name, sig in signals.items():
+        ratio = _cpu_ratio(_awgn(np.concatenate([_noise(0.5, rng, 300), sig]), 20, rng))
+        assert ratio < 0.05, f"{name}: {ratio:.3f} x real time"
+
+
+def test_vis_after_a_short_leader_at_stream_start():
+    _, pcm = _clean("pd120")
+    audio = np.concatenate([pcm[int((_VIS_AT_S - 0.06) * SR) :], np.zeros(SR)])
+    _assert_complete(_run(audio), "pd120", 12)
+
+
+@pytest.mark.parametrize("leader_ms", [0, 60, 300, 320, 610])
+@pytest.mark.parametrize(("first", "second"), [("robot36", "pd120"), ("martin1", "robot36")])
+def test_cut_header_vis_ends_a_running_picture(first, second, leader_ms):
+    # A new picture with a cut header interrupts a running one: the old one
+    # ends incomplete with all its rows up to the new header, the new one is
+    # decoded completely.
+    rng = np.random.default_rng(17)
+    m = MODES[first]
+    _, a = _clean(first)
+    _, b = _clean(second)
+    line = m.line_ms * SR / 1000
+    cut = int(0.91 * SR + m.start_ms * SR / 1000 + 100.5 * line)  # mid line 100
+    audio = np.concatenate(
+        [
+            _noise(0.5, rng, 300),
+            a[:cut],
+            b[int((_VIS_AT_S - leader_ms / 1000) * SR) :],
+            _noise(1.0, rng, 300),
+        ]
+    )
+    events = _run(_awgn(audio, 20, rng))
+    summary = [
+        (type(e).__name__, e.mode.key if isinstance(e, Start) else None)
+        for e in events
+        if not isinstance(e, Row)
+    ]
+    assert summary == [("Start", first), ("End", None), ("Start", second), ("End", None)]
+    ends = [e for e in events if isinstance(e, End)]
+    assert ends[0] == End(complete=False, rows=100 * m.rows_per_line)
+    assert ends[1] == End(complete=True, rows=MODES[second].height)
+
+
+@pytest.mark.parametrize("leader_ms", [0, 60, 300])
+@pytest.mark.parametrize(("first", "second"), [("robot36", "pd120"), ("martin1", "robot36")])
+def test_cut_header_vis_right_after_a_complete_picture(first, second, leader_ms):
+    # Back to back: the first picture's last line ends right where the new
+    # (cut) header begins. It must stay complete with all its rows.
+    rng = np.random.default_rng(20)
+    _, a = _clean(first)
+    _, b = _clean(second)
+    audio = np.concatenate(
+        [
+            _noise(0.5, rng, 300),
+            a,
+            b[int((_VIS_AT_S - leader_ms / 1000) * SR) :],
+            _noise(1.0, rng, 300),
+        ]
+    )
+    events = _run(_awgn(audio, 20, rng))
+    assert [e for e in events if isinstance(e, End)] == [
+        End(complete=True, rows=MODES[first].height),
+        End(complete=True, rows=MODES[second].height),
+    ]
+
+
+# Real off-air recordings (8 kHz, int8 = s16 scaled to the peak, xz):
+# rec6: station -> handheld, PD 120 with the full header from 0.819 s (VIS at
+# ~1.427 s), the whole picture. rec5: a real cut header, only ~70 ms of the
+# second leader before the VIS (~2.03 s), the first ~20 s of the picture (72 rows).
+# rxcap_pd90_iphone: PD 90 from an iPhone app received on the station, 100 s.
+# rxcap_pd120_iphone_low_level: two PD 120 sends from an iPhone app received on
+# the station at a low level (~-46 dBFS), 169 s; both cut short by the sender.
+_FIXTURES = Path(__file__).parent / "fixtures" / "sstv"
+_REC6_HEADER_S = 0.819
+
+
+def _recording(name):
+    q = np.frombuffer(lzma.decompress((_FIXTURES / name).read_bytes()), dtype=np.int8)
+    return q.astype(np.float64) * 256
+
+
+@pytest.mark.parametrize("mute_ms", [0, 300, 450, 550, 620])
+def test_recording_with_a_cut_header_starts(mute_ms):
+    audio = _recording("rec6_pd120.s8.xz")
+    a = int(_REC6_HEADER_S * SR)
+    audio[a : a + int(mute_ms * SR / 1000)] = 0.0
+    events = _run(audio)
+    assert [e.mode.key for e in events if isinstance(e, Start)] == ["pd120"]
+    rows = [e for e in events if isinstance(e, Row)]
+    assert len(rows) >= 480
+    if mute_ms == 0:
+        assert events[-1] == End(complete=True, rows=496)
+
+
+def test_recording_of_an_iphone_app_decodes():
+    # Off-air PD 90 from an iPhone SSTV app on the station (preamble of
+    # 600 Hz + one leader, extra tones after the VIS).
+    events = _run(_recording("rxcap_pd90_iphone.s8.xz"))
+    assert [e.mode.key for e in events if isinstance(e, Start)] == ["pd90"]
+    assert events[-1] == End(complete=True, rows=256)
+
+
+def test_recording_at_a_low_level_starts_both_pictures():
+    events = _run(_recording("rxcap_pd120_iphone_low_level.s8.xz"))
+    assert [e.mode.key for e in events if isinstance(e, Start)] == ["pd120", "pd120"]
+    ends = [e for e in events if isinstance(e, End)]
+    assert len(ends) == 2 and ends[0].rows >= 100 and ends[1].rows >= 60
+
+
+def test_recording_with_a_short_leader_starts():
+    events = _run(_recording("rec5_pd120_cut_header.s8.xz"))
+    assert [e.mode.key for e in events if isinstance(e, Start)] == ["pd120"]
+    assert len([e for e in events if isinstance(e, Row)]) >= 60
 
 
 @pytest.mark.parametrize("chunk", [7, 4099])
