@@ -157,9 +157,12 @@
         });
         // A diagnostic recording was saved or refused (only admins render the list).
         this._on("control:sstv_diag", function () {
-          if (typeof document !== "undefined" && document.body) {
-            document.body.dispatchEvent(new CustomEvent(DIAG_EVENT));
-          }
+          if (typeof document === "undefined" || !document.body) return;
+          // The reload replaces the form: never while an admin is typing a note (the
+          // list refreshes with their own submit anyway).
+          var note = document.getElementById && document.getElementById("sd-note");
+          if (note && (note.value || note === document.activeElement)) return;
+          document.body.dispatchEvent(new CustomEvent(DIAG_EVENT));
         });
         this._on("control:sstv_tx_state", function (e) {
           self._onTxState(e.detail);

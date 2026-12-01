@@ -229,6 +229,20 @@ await ok("diagnostic recording: update frame reloads the admin list, button need
   bodyEvents.length = 0;
   window.dispatchEvent(new CustomEvent("control:sstv_diag", { detail: { type: "sstv_diag", id: "u", state: "done" } }));
   assert.deepEqual(bodyEvents, ["sstv-diag-refresh"]);
+  // Never while the admin is typing a note: the reload would replace the form.
+  bodyEvents.length = 0;
+  const note = { value: "" };
+  document.getElementById = (id) => (id === "sd-note" ? note : null);
+  document.activeElement = note;
+  window.dispatchEvent(new CustomEvent("control:sstv_diag", { detail: { type: "sstv_diag", id: "u", state: "done" } }));
+  document.activeElement = null;
+  note.value = "squelch";
+  window.dispatchEvent(new CustomEvent("control:sstv_diag", { detail: { type: "sstv_diag", id: "u", state: "done" } }));
+  assert.deepEqual(bodyEvents, []);
+  note.value = "";
+  window.dispatchEvent(new CustomEvent("control:sstv_diag", { detail: { type: "sstv_diag", id: "u", state: "done" } }));
+  assert.deepEqual(bodyEvents, ["sstv-diag-refresh"]);
+  document.getElementById = () => null;
   c.destroy();
   bodyEvents.length = 0;
   window.dispatchEvent(new CustomEvent("control:sstv_diag", { detail: { type: "sstv_diag", id: "u", state: "done" } }));

@@ -20,7 +20,7 @@ The note is the admin's own free text: shown here, never written to the audit lo
   <form class="sd-form" hx-post="{% url 'sstv:diag_capture' station.pk %}"
         hx-target="#sstv-diag" hx-swap="outerHTML">
     {% csrf_token %}
-    <input type="text" name="note" maxlength="{{ note_max|unlocalize }}" autocomplete="off"
+    <input type="text" id="sd-note" name="note" maxlength="{{ note_max|unlocalize }}" autocomplete="off"
            class="form-control form-control-sm sd-note"
            placeholder="{% trans 'Note (optional), e.g. what went wrong' %}"
            aria-label="{% trans 'Note for this recording' %}">
