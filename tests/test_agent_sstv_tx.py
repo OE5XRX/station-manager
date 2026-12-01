@@ -373,9 +373,27 @@ def test_player_starts_only_after_the_tx_lead(fw, tmp_path):
     asyncio.run(scenario())
     assert col.states()[-1] == ("done", None)
     assert player.spawned_at - keyed_at[0] >= 0.3
-    # The lead counts as 0 %: the keyed frame sent before the audio started says 0.
-    keyed = [m for m in col.sent if m["type"] == "sstv_tx_state" and m["state"] == "keyed"]
-    assert keyed[0]["progress"] == 0.0
+    _assert_low(fw)
+
+
+def test_progress_counts_from_the_audio_start_not_the_key(fw, tmp_path):
+    # Lead 0.5 s, then 0.2 s of a 1 s picture: ~20 %, not the ~70 % a key-based clock says.
+    player = TimedPlayer("hang")
+    mgr = _manager(tmp_path, player=player, tx_lead_s=0.5)
+    b, col = _broker(fw, mgr)
+
+    async def scenario():
+        await b.handle(_start(duration_s=1.0))
+        while not player.argvs:
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(0.2)
+        await b.handle({"v": 1, "type": "sstv_tx_stop", "tx_id": "t1"})
+        await mgr.wait_idle()
+
+    asyncio.run(scenario())
+    assert col.states()[-1] == ("aborted", "stopped")
+    final = [m for m in col.sent if m["type"] == "sstv_tx_state"][-1]
+    assert 0.1 <= final["progress"] < 0.5
     _assert_low(fw)
 
 
@@ -422,8 +440,10 @@ def test_abort_during_tx_lead_unkeys_without_playing(fw, tmp_path, how):
 def test_hard_stop_deadline_includes_the_tx_lead(fw, tmp_path):
     # Audio that plays its full duration after the lead must not be cut by the hard stop
     # (PD180/Scottie DX would lose their last lines otherwise).
+    # Player ends ~0.9 s after the key: past the lead-less deadline (0.3 + 0.5), well
+    # inside the real one (0.5 + 0.3 + 0.5).
     player = FakePlayer("ok", 0.4)  # duration 0.3 + a little player overhead
-    mgr = _manager(tmp_path, player=player, tx_lead_s=0.5, hard_stop_margin_s=0.2)
+    mgr = _manager(tmp_path, player=player, tx_lead_s=0.5, hard_stop_margin_s=0.5)
     b, col = _broker(fw, mgr)
 
     async def scenario():
