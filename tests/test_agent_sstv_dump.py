@@ -519,6 +519,43 @@ def test_upload_timeout(monkeypatch):
     assert _results(sent)[0]["error"]["code"] == "upload_failed"
 
 
+def test_abandoned_upload_does_not_block_the_next_capture(monkeypatch):
+    # Copilot #241: a stalled upload thread must not make later captures queue behind it.
+    import threading
+
+    from station_agent import sstv_diag
+
+    monkeypatch.setattr(sstv_diag, "UPLOAD_TOTAL_S", 0.3)
+    release = threading.Event()
+    calls = []
+
+    def http(path, body, headers, timeout):
+        calls.append(path)
+        if len(calls) == 1:
+            release.wait(5)  # first upload stalls past the deadline
+        return FakeResponse(201)
+
+    async def go():
+        sent = []
+
+        async def send(msg):
+            sent.append(msg)
+
+        uploader = SstvDiagUploader(http)
+        host = FakeHost(FakePlugin())
+        await uploader.handle(send, host, _frame(request_id="sstv-diag-a"))
+        await uploader.handle(send, host, _frame(request_id="sstv-diag-b"))
+        return sent
+
+    try:
+        sent = run(go())
+    finally:
+        release.set()
+    by_rid = {m["request_id"]: m for m in _results(sent)}
+    assert by_rid["sstv-diag-a"]["ok"] is False
+    assert by_rid["sstv-diag-b"]["ok"] is True
+
+
 def test_concurrent_dump_is_busy():
     async def go():
         gate = asyncio.Event()

@@ -28,6 +28,7 @@ UPLOAD_TIMEOUT_S = 60  # per HTTP operation (connect / each read), as requests a
 # Whole upload: ~2.9 MB must also get through a slow uplink (~100 kbit/s). The server
 # accepts this upload's signature for 300 s and keeps the capture uploadable for 5 min.
 UPLOAD_TOTAL_S = 240.0
+UPLOAD_WORKERS = 3
 DUMP_TIMEOUT_S = 20.0
 REQUEST_PREFIX = "sstv-"
 BAD_REQUEST = "bad_request"
@@ -63,7 +64,12 @@ class SstvDiagUploader:
 
     def __init__(self, http_post: HttpPost):
         self._http_post = http_post
-        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="sstv-diag")
+        # A few workers: an upload abandoned after UPLOAD_TOTAL_S keeps its thread until the
+        # socket times out; the next capture must not queue behind it (server allows one
+        # capture per minute, so this stays bounded).
+        self._executor = ThreadPoolExecutor(
+            max_workers=UPLOAD_WORKERS, thread_name_prefix="sstv-diag"
+        )
 
     @staticmethod
     def parse(msg: dict) -> tuple[str, int] | None:
