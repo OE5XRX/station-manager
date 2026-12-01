@@ -63,9 +63,15 @@ class DeviceKeyAuthentication(BaseAuthentication):
         now = time.time()
         if timestamp > now + 5:  # max 5s clock skew into future
             raise AuthenticationFailed("Timestamp is in the future.")
-        if now - timestamp > self.TIMESTAMP_TOLERANCE:
+        # A view may widen the window (``device_key_timestamp_tolerance``), e.g. a large
+        # upload whose signature is made before the body crosses a slow uplink.
+        view = (getattr(request, "parser_context", None) or {}).get("view")
+        tolerance = (
+            getattr(view, "device_key_timestamp_tolerance", None) or self.TIMESTAMP_TOLERANCE
+        )
+        if now - timestamp > tolerance:
             raise AuthenticationFailed(
-                f"Timestamp expired. Request must be within {self.TIMESTAMP_TOLERANCE} seconds."
+                f"Timestamp expired. Request must be within {tolerance} seconds."
             )
 
         # Reconstruct signed data
