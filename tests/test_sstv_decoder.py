@@ -341,6 +341,43 @@ def test_picture_after_extra_tones_decodes(key, last_hz):
     _assert_complete(_run(_awgn(audio, 20, rng)), key, 12)
 
 
+@pytest.mark.parametrize("key", ["pd90", "robot36", "martin1"])
+@pytest.mark.parametrize("lines", [1, 2, 6])
+@pytest.mark.parametrize("shift_ms", [-3, 0, 3])
+def test_picture_delayed_by_whole_lines_decodes(key, lines, shift_ms):
+    # A delay of (about) whole lines puts the picture back on the VIS's line
+    # grid: it must still start at its real line 0, not at the VIS's.
+    rng = np.random.default_rng(24)
+    m = MODES[key]
+    _, pcm = _clean(key)
+    gap = _noise(lines * m.line_ms / 1000 + shift_ms / 1000, rng, 300)
+    vis = int(0.91 * SR)
+    audio = np.concatenate([_noise(0.5, rng, 300), pcm[:vis], gap, pcm[vis:], _noise(1.0, rng)])
+    _assert_complete(_run(_awgn(audio, 20, rng)), key, 12)
+
+
+def test_two_pictures_in_one_chunk():
+    # Everything arrives in one feed(): the first picture's acquisition must
+    # not be cut off by the second VIS that the same scan already found.
+    _, a = _clean("pd90")
+    _, b = _clean("robot36")
+    gap = np.concatenate([_extra_tones(340)])
+    vis = int(0.91 * SR)
+    audio = np.concatenate([a[:vis], gap, a[vis:], b, np.zeros(SR)])
+    events = _run(audio, chunk=len(audio))
+    assert [e for e in events if isinstance(e, End)] == [
+        End(complete=True, rows=256),
+        End(complete=True, rows=240),
+    ]
+
+
+@pytest.mark.parametrize("key", ["pd120", "martin1"])
+def test_bare_vis_at_stream_start(key):
+    _, pcm = _clean(key)
+    audio = np.concatenate([pcm[int(_VIS_AT_S * SR) :], np.zeros(SR)])
+    _assert_complete(_run(audio), key, 12)
+
+
 def test_vis_without_a_picture_gives_up():
     rng = np.random.default_rng(21)
     _, pcm = _clean("pd90")
@@ -457,6 +494,8 @@ def test_cut_header_vis_right_after_a_complete_picture(first, second, leader_ms)
 # ~1.427 s), the whole picture. rec5: a real cut header, only ~70 ms of the
 # second leader before the VIS (~2.03 s), the first ~20 s of the picture (72 rows).
 # rxcap_pd90_iphone: PD 90 from an iPhone app received on the station, 100 s.
+# rxcap_pd120_iphone_low_level: two PD 120 sends from an iPhone app received on
+# the station at a low level (~-46 dBFS), 169 s; both cut short by the sender.
 _FIXTURES = Path(__file__).parent / "fixtures" / "sstv"
 _REC6_HEADER_S = 0.819
 
@@ -485,6 +524,13 @@ def test_recording_of_an_iphone_app_decodes():
     events = _run(_recording("rxcap_pd90_iphone.s8.xz"))
     assert [e.mode.key for e in events if isinstance(e, Start)] == ["pd90"]
     assert events[-1] == End(complete=True, rows=256)
+
+
+def test_recording_at_a_low_level_starts_both_pictures():
+    events = _run(_recording("rxcap_pd120_iphone_low_level.s8.xz"))
+    assert [e.mode.key for e in events if isinstance(e, Start)] == ["pd120", "pd120"]
+    ends = [e for e in events if isinstance(e, End)]
+    assert len(ends) == 2 and ends[0].rows >= 100 and ends[1].rows >= 60
 
 
 def test_recording_with_a_short_leader_starts():

@@ -307,9 +307,9 @@ class StreamDecoder:
         """Search the not yet scanned audio for a VIS -> (mode, p, offset,
         header in front of p) or None."""
         h, pre, post = self._vis_span()
-        # A candidate needs only the minimum leader in front of it (stream
-        # start); the leader before that is read where the buffer has it.
-        p_lo = max(self._f0 + self._ms(_MIN_LEADER_MS) + h, self._vis_cursor)
+        # At stream start a candidate may come right away (a bare VIS at
+        # sample 0); every look-back is clamped to the buffer.
+        p_lo = max(self._f0 + h + 1, self._vis_cursor)
         p_hi = self._end - post - h
         if p_hi <= p_lo:
             return None
@@ -325,10 +325,15 @@ class StreamDecoder:
         lead_a, lead_b = self._ms(_MIN_LEADER_MS), self._ms(5)
         after = self._ms(10)
         crossing = (fs[j - 1] >= mid) & (fs[j] < mid)
-        leader = (ind[j - lead_b] - ind[j - lead_a]) / (lead_a - lead_b) >= _LEADER_MIN_FRAC
+        back = np.maximum(j - lead_a, 0)  # stream start: only a whole window counts
+        leader = (j >= lead_a) & (
+            (ind[j - lead_b] - ind[back]) / (lead_a - lead_b) >= _LEADER_MIN_FRAC
+        )
         # Without a leader the VIS may follow anything, e.g. black picture content.
         low = _SYNC_THRESHOLD_HZ
         crossing_low = (fs[j - 1] >= low) & (fs[j] < low)
+        # The stream may start inside a start bit: nothing above to cross from.
+        crossing_low |= (base + j == -((_LP_TAPS - 1) // 2) + h + 1) & (fs[j] < low)
         tone_after = (near[j + after] - near[j]) / after >= _LEADER_MIN_FRAC
         for jj in j[(crossing & leader) | (crossing_low & tone_after)]:
             jj = int(jj)
@@ -398,7 +403,7 @@ class StreamDecoder:
         offset, header), ``_DEFER`` (audio for that not there yet) or None."""
         ms = self._ms
         # Place the bit grid: the start bit begins up to one bit before the edge.
-        ks = np.arange(j - ms(VIS_BIT_MS), j + ms(3) + 1)
+        ks = np.arange(max(0, j - ms(VIS_BIT_MS)), j + ms(5) + 1)
         c = np.concatenate([[0.0], np.cumsum(fs)])
 
         def mean(a_ms: float, b_ms: float) -> np.ndarray:
@@ -592,20 +597,24 @@ class StreamDecoder:
         """Find the picture's sync train after the VIS: the first position
         with good syncs ``_ACQUIRE_LINES`` lines in a row, searched one line
         length at a time. The k-th sync may drift by ``_ACQUIRE_DRIFT`` of
-        its distance (the sender's sound card is not exact). On the VIS's own
-        line grid nothing changes; elsewhere line 0 moves there. Gives up
-        after ``_ACQUIRE_MS``."""
+        its distance (the sender's sound card is not exact). Line 0 moves
+        there. Gives up after ``_ACQUIRE_MS``."""
         line, s, g = self._line_len, self._sync_len, self._guard
         lo = round(self._acq_from)
         span = math.ceil(line)
         drift = [math.ceil(_ACQUIRE_DRIFT * k * line) + 1 for k in range(_ACQUIRE_LINES)]
         last = lo + span + (_ACQUIRE_LINES - 1) * line + drift[-1]
         need = math.ceil(last) + s + 2 * g + 2
-        if self._barrier is not None or (self._final_end is not None and need > self._final_end):
-            # A new VIS or the end of the stream before the picture was found.
-            self._finish(events, complete_ok=False)
-            return True
-        if self._end < need or need + self._ms(2 * LEADER_MS + BREAK_MS) > self._vis_cursor:
+        limit = self._barrier if self._barrier is not None else self._final_end
+        if limit is not None:
+            # Draining before a new VIS / at the end of the stream: search only
+            # the audio before it, no need to wait for the VIS scan.
+            if need > limit:
+                self._finish(events, complete_ok=False)
+                return True
+            if self._end < need:
+                return False
+        elif self._end < need or need + self._ms(2 * LEADER_MS + BREAK_MS) > self._vis_cursor:
             return False
         f = self._seg(lo - g, need)
         low = (f - self._offset < _SYNC_THRESHOLD_HZ).astype(np.float64)
@@ -624,20 +633,25 @@ class StreamDecoder:
             if self._acq_from > self._acq_until:
                 self._finish(events, complete_ok=False)
             return True
+        # Line 0 is here, or one line earlier if its sync ran on from a low
+        # tone before it (PD/Robot: the stop bit) and only its trailing edge is
+        # left. Always the measured position, never the VIS's grid: a delay of
+        # whole lines would land on that grid, too.
         pos = lo + best
-        pred0 = self._t0 + self._sync_off
-        n = round((pos - pred0) / line)
-        if n < 0 or abs(pos - (pred0 + n * line)) > self._ms(_WIDE_SYNC_WINDOW_MS):
-            # Off the VIS's grid: the picture starts here, or one line earlier
-            # if line 0's sync ran on from a low tone before it (only its
-            # trailing edge is left).
-            c0 = round(pos - line)
-            if c0 - g >= self._f0:
-                edge = self._seg(c0 + s - g, c0 + s + g) - self._offset < _SYNC_THRESHOLD_HZ
-                if edge[:g].mean() >= 0.8 and edge[g:].mean() <= 0.2:
-                    pos -= line
-            self._t0 = pos - self._sync_off
-            self._keep_from = self._t0 - self._ms(_WIDE_SYNC_WINDOW_MS) - 2 * g
+        # Line 0's trailing edge, within the same drift as line 1's sync.
+        e0, d = round(pos - line) + s, drift[1]
+        if e0 - d - g >= self._f0:
+            lw = self._seg(e0 - d - g, e0 + d + g) - self._offset < _SYNC_THRESHOLD_HZ
+            cl = np.concatenate([[0], np.cumsum(lw)])
+            at = np.arange(g, g + 2 * d + 1)  # edge candidates in lw
+            before = (cl[at] - cl[at - g]) / g
+            after = (cl[at + g] - cl[at]) / g
+            ok = (before >= 0.8) & (after <= 0.2)
+            if ok.any():
+                best_edge = int(at[ok][np.argmax((before - after)[ok])])
+                pos = e0 - d - g + best_edge - s
+        self._t0 = pos - self._sync_off
+        self._keep_from = self._t0 - self._ms(_WIDE_SYNC_WINDOW_MS) - 2 * g
         self._acquiring = False
         return True
 
