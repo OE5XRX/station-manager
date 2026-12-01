@@ -473,7 +473,7 @@ def away_hold(station, holder_id):
     from apps.accounts.models import User
 
     holder = User.objects.filter(pk=holder_id, is_active=True).first()
-    if holder is None or not can(holder, "sstv", "use"):
+    if holder is None or not (can(holder, "control", "use") and can(holder, "sstv", "use")):
         return None
     if sending_transmissions(station).exists():
         return None
