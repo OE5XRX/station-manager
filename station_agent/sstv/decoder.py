@@ -11,11 +11,13 @@ Pipeline, per block of audio:
    seven data bits with correct even parity of a known mode, all at the
    nominal 30 ms bit timing. On air the start of the header is regularly
    missing (the sender keys and plays at once, squelch swallows ~0.3-0.6 s),
-   so the first leader half and the break are not required: a VIS right
-   after at least 60 ms of 1900 Hz leader is accepted at once, the leader
-   yields the receiver's frequency offset, which is removed from everything
-   that follows. A VIS without that leader (its start bit may be cut, too)
-   counts only once the syncs of lines 1 and 2 of its mode follow on time.
+   so the first leader half and the break are not required: from idle, a VIS
+   right after at least 60 ms of 1900 Hz leader is accepted at once (while a
+   picture runs, a VIS after less than a whole leader half needs the sync
+   confirmation below). The leader yields the receiver's frequency offset,
+   which is removed from everything that follows. A VIS without that leader
+   (its start bit may be cut, too) counts only once the syncs of lines 1 and
+   2 of its mode follow on time.
 3. **Line decoding** (picture). Each line's 1200 Hz sync pulse is searched in
    a small window around its predicted position (matched filter on "below
    1350 Hz"). A linear regression over the recent good syncs predicts the next
@@ -374,20 +376,17 @@ class StreamDecoder:
         mode = self._read_vis(p, offset, (5, VIS_BIT_MS - 5))
         if mode is None:
             return None
-        if full:
-            # Assume the whole header (the break would look like a sync).
-            return mode, p, offset, ms(2 * LEADER_MS + BREAK_MS)
-        if self._mode is not None:
+        if self._mode is not None and not full:
             confirmed = self._syncs_follow(mode, p, offset)
             if not confirmed:
                 return _DEFER if confirmed is None else None
-        return mode, p, offset, p - (base + start) + ms(10)
+        return mode, p, offset, self._header_extent(p, offset)
 
     def _check_bare_vis(self, j: int, base: int, fs: np.ndarray):
         """A VIS without (enough) leader in front: its start bit may be cut, too.
 
         Accepted only once the first lines' syncs confirm it -> (mode, p,
-        offset, 0), ``_DEFER`` (audio for that not there yet) or None."""
+        offset, header), ``_DEFER`` (audio for that not there yet) or None."""
         ms = self._ms
         # Place the bit grid: the start bit begins up to one bit before the edge.
         ks = np.arange(j - ms(VIS_BIT_MS), j + ms(3) + 1)
@@ -417,7 +416,30 @@ class StreamDecoder:
         confirmed = self._syncs_follow(mode, p, offset)
         if confirmed is None:
             return _DEFER
-        return (mode, p, offset, 0) if confirmed else None
+        return (mode, p, offset, self._header_extent(p, offset)) if confirmed else None
+
+    def _header_extent(self, p: int, offset: float) -> int:
+        """How far the header (leader, break, leader) in front of ``p`` reaches,
+        as far as it is there: the running picture's audio ends before it."""
+        ms, step = self._ms, self._ms(10)
+
+        def tone(a: int, b: int) -> float:
+            return float(np.median(self._seg(a, b))) - offset
+
+        def leader_from(end: int) -> int:  # walk 10 ms leader blocks back from ``end``
+            a = end
+            while a - step >= max(self._f0, end - ms(LEADER_MS)):
+                if abs(tone(a - step, a) - LEADER_HZ) >= _LEADER_TOL_HZ:
+                    break
+                a -= step
+            return a
+
+        start = leader_from(p - ms(5))
+        brk = (p - ms(LEADER_MS + BREAK_MS) + 2, p - ms(LEADER_MS) - 2)
+        if p - start >= ms(LEADER_MS - 15) and brk[0] >= self._f0:
+            if abs(tone(*brk) - SYNC_HZ) < _BIT_TOL_HZ:
+                start = leader_from(p - ms(LEADER_MS + BREAK_MS))
+        return min(p - start + step, ms(2 * LEADER_MS + BREAK_MS))
 
     def _read_vis(self, p: int, offset: float, start_bit: tuple[float, float]) -> Mode | None:
         """The mode of the VIS whose start bit begins at ``p``, if it is valid."""

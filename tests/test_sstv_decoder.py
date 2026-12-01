@@ -287,7 +287,7 @@ def test_vis_after_a_short_leader_at_stream_start():
     _assert_complete(_run(audio), "pd120", 12)
 
 
-@pytest.mark.parametrize("leader_ms", [0, 60])
+@pytest.mark.parametrize("leader_ms", [0, 60, 300, 320, 610])
 @pytest.mark.parametrize(("first", "second"), [("robot36", "pd120"), ("martin1", "robot36")])
 def test_cut_header_vis_ends_a_running_picture(first, second, leader_ms):
     # A new picture with a cut header interrupts a running one: the old one
