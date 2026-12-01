@@ -119,6 +119,7 @@ class SstvDiagUploader:
             return await asyncio.wait_for(asyncio.shield(fut), UPLOAD_TOTAL_S)
         except TimeoutError:
             logger.warning("sstv diag %s: upload timed out", capture_id)
+            fut.cancel()  # still queued behind stalled uploads: never send it late
             fut.add_done_callback(_retrieve)
             return False
 

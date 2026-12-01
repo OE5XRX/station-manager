@@ -31,6 +31,7 @@
   var GALLERY_EVENT = "sstv-gallery-refresh";
   // Admins' diagnostic-recording list (sstv:diag partial) reloads on this body event.
   var DIAG_EVENT = "sstv-diag-refresh";
+  var DIAG_RETRY_MS = 2000;
   var ISS_MHZ = 145.8;
   var NOTICE_MS = 9000;
   var PENDING_GIVEUP_MS = 15000;
@@ -157,12 +158,7 @@
         });
         // A diagnostic recording was saved or refused (only admins render the list).
         this._on("control:sstv_diag", function () {
-          if (typeof document === "undefined" || !document.body) return;
-          // The reload replaces the form: never while an admin is typing a note (the
-          // list refreshes with their own submit anyway).
-          var note = document.getElementById && document.getElementById("sd-note");
-          if (note && (note.value || note === document.activeElement)) return;
-          document.body.dispatchEvent(new CustomEvent(DIAG_EVENT));
+          self._refreshDiag();
         });
         this._on("control:sstv_tx_state", function (e) {
           self._onTxState(e.detail);
@@ -175,7 +171,25 @@
         });
       },
 
+      // Reload the admin's recording list. The reload replaces the form: while an admin
+      // is typing a note it is deferred (re-checked every DIAG_RETRY_MS), not dropped.
+      _refreshDiag: function () {
+        var self = this;
+        clearTimeout(this._diagTimer);
+        this._diagTimer = null;
+        if (typeof document === "undefined" || !document.body) return;
+        var note = document.getElementById && document.getElementById("sd-note");
+        if (note && (note.value || note === document.activeElement)) {
+          this._diagTimer = setTimeout(function () {
+            self._refreshDiag();
+          }, DIAG_RETRY_MS);
+          return;
+        }
+        document.body.dispatchEvent(new CustomEvent(DIAG_EVENT));
+      },
+
       destroy: function () {
+        clearTimeout(this._diagTimer);
         for (var i = 0; i < this._listeners.length; i++) {
           window.removeEventListener(this._listeners[i].type, this._listeners[i].handler);
         }

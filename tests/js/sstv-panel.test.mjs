@@ -239,9 +239,13 @@ await ok("diagnostic recording: update frame reloads the admin list, button need
   note.value = "squelch";
   window.dispatchEvent(new CustomEvent("control:sstv_diag", { detail: { type: "sstv_diag", id: "u", state: "done" } }));
   assert.deepEqual(bodyEvents, []);
+  assert.ok(c._diagTimer, "deferred, not dropped");
+  c._refreshDiag(); // the retry while still typing: deferred again
+  assert.deepEqual(bodyEvents, []);
   note.value = "";
-  window.dispatchEvent(new CustomEvent("control:sstv_diag", { detail: { type: "sstv_diag", id: "u", state: "done" } }));
+  c._refreshDiag(); // the retry once the note is gone
   assert.deepEqual(bodyEvents, ["sstv-diag-refresh"]);
+  assert.equal(c._diagTimer, null);
   document.getElementById = () => null;
   c.destroy();
   bodyEvents.length = 0;

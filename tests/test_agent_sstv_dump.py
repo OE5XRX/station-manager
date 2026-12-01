@@ -556,6 +556,46 @@ def test_abandoned_upload_does_not_block_the_next_capture(monkeypatch):
     assert by_rid["sstv-diag-b"]["ok"] is True
 
 
+def test_timed_out_queued_upload_is_never_sent_late(monkeypatch):
+    # Verify pass #241: an upload still queued behind stalled ones when its wait ends
+    # must be cancelled, not sent minutes later.
+    import threading
+    import time
+
+    from station_agent import sstv_diag
+
+    monkeypatch.setattr(sstv_diag, "UPLOAD_TOTAL_S", 0.2)
+    monkeypatch.setattr(sstv_diag, "UPLOAD_WORKERS", 1)
+    release = threading.Event()
+    calls = []
+
+    def http(path, body, headers, timeout):
+        calls.append(path)
+        release.wait(5)
+        return FakeResponse(201)
+
+    async def go():
+        sent = []
+
+        async def send(msg):
+            sent.append(msg)
+
+        uploader = SstvDiagUploader(http)
+        host = FakeHost(FakePlugin())
+        await uploader.handle(send, host, _frame(request_id="sstv-diag-a"))
+        await uploader.handle(send, host, _frame(request_id="sstv-diag-b"))
+        return uploader, sent
+
+    try:
+        uploader, sent = run(go())
+    finally:
+        release.set()
+    uploader._executor.shutdown(wait=True)
+    time.sleep(0.05)
+    assert len(calls) == 1  # only the first (stalled) upload ever ran
+    assert all(m["ok"] is False for m in _results(sent))
+
+
 def test_concurrent_dump_is_busy():
     async def go():
         gate = asyncio.Event()
