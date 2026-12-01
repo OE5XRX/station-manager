@@ -30,6 +30,10 @@ FIRMWARE_DRAIN_MESSAGE = gettext_lazy(
 # (sync, inside the sweep transaction). Registered by other apps (SSTV) in ``ready()``.
 _activity_checks = []
 
+# An away hold refreshes ``last_activity`` at most this often (one write per minute, not
+# per sweep tick); far below any idle window.
+AWAY_HOLD_REFRESH_S = 60
+
 
 def register_activity_check(fn):
     if fn not in _activity_checks:
@@ -286,13 +290,19 @@ def sweep_lock(station, now, idle_seconds, scope="station"):
         lock.last_activity is not None
         and (now - lock.last_activity).total_seconds() > idle_seconds
     )
-    if grace_lapsed and _away_hold(station, lock.holder_id):
+    away = lock.pending_release_at is not None
+    if away and (grace_lapsed or idle_lapsed) and _away_hold(station, lock.holder_id):
         # The holder's browser is gone, but a session of theirs (SSTV RX) must outlive
-        # it. The grace stays lapsed: once the hold ends, the next sweep releases. The
-        # refresh keeps the idle path from releasing meanwhile and gives a returning
-        # holder a full idle window.
-        lock.last_activity = now
-        lock.save(update_fields=["last_activity"])
+        # it — also when the idle window runs out while the grace is still pending.
+        # The grace stays lapsed: once the hold ends, the next sweep releases. The
+        # (throttled) refresh keeps the idle path from releasing meanwhile and gives a
+        # returning holder a full idle window.
+        if (
+            lock.last_activity is None
+            or (now - lock.last_activity).total_seconds() >= AWAY_HOLD_REFRESH_S
+        ):
+            lock.last_activity = now
+            lock.save(update_fields=["last_activity"])
         return False
     if idle_lapsed and lock.pending_release_at is None:
         # A running scan (scanner spec §7.5) or SSTV session counts as activity while

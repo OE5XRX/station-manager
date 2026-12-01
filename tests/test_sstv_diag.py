@@ -323,6 +323,61 @@ def test_upload_needs_device_auth(client):
 
 
 @pytest.mark.django_db
+def test_upload_unsigned_or_for_unknown_capture_is_refused_unread(client, monkeypatch):
+    station = _station()
+    key = _keyed(station)
+    cap = _capture(station)
+    url = reverse("sstv_api:diag_audio", args=[cap.pk])
+    reads = []
+    from django.core.handlers.wsgi import WSGIRequest
+
+    orig = WSGIRequest.read
+    monkeypatch.setattr(WSGIRequest, "read", lambda self, *a: reads.append(a) or orig(self, *a))
+    assert client.post(url, data=_wav(), content_type="audio/wav").status_code == 403
+    import uuid
+
+    body = _wav()
+    other = reverse("sstv_api:diag_audio", args=[uuid.uuid4()])
+    resp = client.post(
+        other, data=body, content_type="audio/wav", **device_auth_headers(key, station.pk, body)
+    )
+    assert resp.status_code == 403
+    assert reads == []
+
+
+def test_wav_duration_counts_only_present_frames():
+    body = _wav(seconds=1.0)
+    # Declare 10x the frames in the data chunk header; the body still holds 1 s.
+    lying = body[:40] + (len(body) - 44).__mul__(10).to_bytes(4, "little") + body[44:]
+    assert diag.wav_duration(lying) == pytest.approx(1.0)
+
+
+@pytest.mark.django_db
+def test_store_upload_failure_deletes_the_written_file(monkeypatch):
+    station = _station()
+    cap = _capture(station)
+    saved = []
+    orig_save = default_storage.save
+
+    def save(name, content, *a, **kw):
+        stored = orig_save(name, content, *a, **kw)
+        saved.append(stored)
+        return stored
+
+    monkeypatch.setattr(default_storage, "save", save)
+
+    def boom(*a, **kw):
+        raise RuntimeError("audit down")
+
+    monkeypatch.setattr(sstv_control, "_audit", boom)
+    with pytest.raises(RuntimeError):
+        diag.store_upload(cap.pk, station, _wav(), 2.0)
+    assert saved and not default_storage.exists(saved[0])
+    cap.refresh_from_db()
+    assert cap.state == Cap.PENDING
+
+
+@pytest.mark.django_db
 def test_upload_too_large_by_content_length(client):
     station = _station()
     key = _keyed(station)

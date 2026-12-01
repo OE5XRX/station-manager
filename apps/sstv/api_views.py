@@ -71,6 +71,16 @@ class DiagAudioView(APIView):
                 length = 0
             if length > diag.MAX_AUDIO_BYTES:
                 return _too_large()
+            # Cheap gate before reading up to 4 MiB: unsigned requests and unknown or
+            # finished captures are refused unread (the capture id is an unguessable UUID).
+            if not (
+                request.META.get("HTTP_X_DEVICE_SIGNATURE")
+                and request.META.get("HTTP_X_DEVICE_TIMESTAMP")
+                and SstvDiagnosticCapture.objects.filter(
+                    pk=kwargs.get("capture_id"), state=SstvDiagnosticCapture.State.PENDING
+                ).exists()
+            ):
+                return JsonResponse({"detail": "Not available."}, status=403)
             body = request.read(diag.MAX_AUDIO_BYTES + 1)
             if len(body) > diag.MAX_AUDIO_BYTES:
                 return _too_large()

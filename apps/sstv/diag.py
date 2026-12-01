@@ -123,7 +123,10 @@ def wav_duration(body):
         with wave.open(io.BytesIO(body), "rb") as w:
             if w.getnchannels() != 1 or w.getsampwidth() != 2 or w.getframerate() <= 0:
                 return None
-            return w.getnframes() / w.getframerate()
+            # The data chunk may declare more frames than the body carries: count only
+            # the frames that are really there.
+            frames = min(w.getnframes(), (len(body) - 44) // 2)
+            return frames / w.getframerate()
     except (wave.Error, EOFError, ValueError):
         return None
 
@@ -146,11 +149,18 @@ def store_upload(capture_id, station, body, duration_s):
         if not uploadable(capture, station):
             return False
         capture.audio.save(f"{capture.pk.hex}.wav", ContentFile(body), save=False)
-        capture.size = len(body)
-        capture.duration_s = duration_s
-        capture.state = State.DONE
-        capture.save(update_fields=["audio", "size", "duration_s", "state"])
-        control._audit(station, None, f"SSTV diagnostic capture saved ({round(duration_s)} s)")
+        stored = capture.audio.name
+        try:
+            capture.size = len(body)
+            capture.duration_s = duration_s
+            capture.state = State.DONE
+            capture.save(update_fields=["audio", "size", "duration_s", "state"])
+            control._audit(station, None, f"SSTV diagnostic capture saved ({round(duration_s)} s)")
+        except Exception:
+            # The row rolls back; without this the file would be orphaned (retention
+            # only deletes files of rows).
+            capture.audio.storage.delete(stored)
+            raise
         control.broadcast(station.pk, update_frame(capture.pk, State.DONE))
     return True
 

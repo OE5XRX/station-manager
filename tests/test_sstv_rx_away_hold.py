@@ -129,6 +129,42 @@ def test_grace_not_lapsed_is_unaffected():
     assert _lock_row(station).holder_id == user.pk
 
 
+def test_idle_window_running_out_inside_the_grace_does_not_kill_rx():
+    # Review #241 r1: last_activity 301 s old + grace armed but not lapsed — the idle
+    # path must consult the hold as well, or RX ends before the grace even lapses.
+    station, user = setup_station("ah-idle-grace")
+    lock.acquire(station, user)
+    lock.holder_disconnected(station, user, grace_seconds=60)
+    ControlLock.objects.filter(station=station).update(
+        last_activity=timezone.now() - timedelta(seconds=301)
+    )
+    _rx(station, user)
+    assert _sweep(station) is False
+    row = _lock_row(station)
+    assert row.holder_id == user.pk and row.pending_release_at is not None
+    assert ActiveSstvRx.objects.get(station=station).state == State.RUNNING
+
+
+def test_idle_inside_the_grace_without_rx_still_releases():
+    station, user = setup_station("ah-idle-norx")
+    lock.acquire(station, user)
+    lock.holder_disconnected(station, user, grace_seconds=60)
+    ControlLock.objects.filter(station=station).update(
+        last_activity=timezone.now() - timedelta(seconds=301)
+    )
+    assert _sweep(station) is True
+
+
+def test_away_hold_refresh_is_throttled():
+    station, user = setup_station("ah-throttle")
+    _held_away(station, user)
+    recent = timezone.now() - timedelta(seconds=10)
+    ControlLock.objects.filter(station=station).update(last_activity=recent)
+    _rx(station, user)
+    assert _sweep(station) is False
+    assert _lock_row(station).last_activity == recent  # no write within the minute
+
+
 def test_rx_of_another_user_does_not_hold():
     station, user = setup_station("ah-other")
     other = User.objects.create(username="ah-other-o", membership_level="member")
