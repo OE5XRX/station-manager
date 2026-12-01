@@ -281,6 +281,45 @@ def test_bare_vis_without_its_syncs_rejected(key, other):
     assert [e.mode.key for e in _run(_awgn(audio, 20, rng)) if isinstance(e, Start)] == [key]
 
 
+def _iphone_preamble():
+    """What an iPhone SSTV app sends before the VIS: ~2 s of 600 Hz, then one
+    ~600 ms 1900 Hz leader without a break."""
+    return np.concatenate([_tone(600, 2000), _tone(1900, 600)])
+
+
+def test_vis_after_an_iphone_app_preamble_starts():
+    rng = np.random.default_rng(18)
+    _, pcm = _clean("pd120")
+    body = pcm[int(_VIS_AT_S * SR) :]
+    audio = np.concatenate(
+        [_noise(0.5, rng, 300), _iphone_preamble(), body, _noise(1.0, rng, 300)]
+    )
+    _assert_complete(_run(_awgn(audio, 20, rng)), "pd120", 12)
+
+
+def test_vis_followed_by_extra_tones_still_starts():
+    # The same app, as heard on air: ~3 s of 1500/1900 Hz alternation and
+    # ~1.3 s of 340 Hz after the VIS. The VIS must start a picture; a picture
+    # that only begins after such a gap is not on the VIS's line grid (that
+    # needs a re-acquisition, out of scope here).
+    rng = np.random.default_rng(19)
+    _, pcm = _clean("pd120")
+    alternation = np.concatenate([_tone(1500 if i % 2 else 1900, 100) for i in range(30)])
+    audio = np.concatenate(
+        [
+            _noise(0.5, rng, 300),
+            _iphone_preamble(),
+            pcm[int(_VIS_AT_S * SR) : int(0.91 * SR)],
+            alternation,
+            _tone(340, 1300),
+            pcm[int(0.91 * SR) :],
+            _noise(1.0, rng, 300),
+        ]
+    )
+    events = _run(_awgn(audio, 20, rng))
+    assert [e.mode.key for e in events if isinstance(e, Start)] == ["pd120"]
+
+
 def test_vis_after_a_short_leader_at_stream_start():
     _, pcm = _clean("pd120")
     audio = np.concatenate([pcm[int((_VIS_AT_S - 0.06) * SR) :], np.zeros(SR)])
