@@ -356,6 +356,19 @@ def test_picture_delayed_by_whole_lines_decodes(key, lines, shift_ms):
     _assert_complete(_run(_awgn(audio, 20, rng)), key, 12)
 
 
+@pytest.mark.parametrize("shift_ms", [-9, -7, 7])
+def test_picture_delayed_just_off_whole_lines_decodes(shift_ms):
+    # The train extended back to the VIS's line 0 lands at the edge of the
+    # kept audio: must not read outside it (and lose the picture).
+    rng = np.random.default_rng(25)
+    m = MODES["pd90"]
+    _, pcm = _clean("pd90")
+    gap = _noise(12 * m.line_ms / 1000 + shift_ms / 1000, rng, 300)
+    vis = int(0.91 * SR)
+    audio = np.concatenate([_noise(0.5, rng, 300), pcm[:vis], gap, pcm[vis:], _noise(1.0, rng)])
+    _assert_complete(_run(_awgn(audio, 20, rng)), "pd90", 12)
+
+
 @pytest.mark.parametrize("key", ["robot36", "martin1", "pd90"])
 @pytest.mark.parametrize("seed", [1, 5])
 def test_weak_first_syncs_keep_the_vis_line_grid(key, seed):

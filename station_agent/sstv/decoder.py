@@ -687,7 +687,9 @@ class StreamDecoder:
             return True
         s, g, w = self._sync_len, self._guard, self._ms(2)
         q = [
-            self._sync_score(pos - j * spacing, w, s, g, self._offset)[1] for j in range(1, n + 1)
+            # Before the kept audio (earlier than the VIS's line 0): no evidence.
+            self._sync_score(x, w, s, g, self._offset)[1] if round(x) - w - g >= self._f0 else 0.0
+            for x in (pos - j * spacing for j in range(1, n + 1))
         ]
         return float(np.mean(q)) >= _GRID_MIN_QUALITY
 
