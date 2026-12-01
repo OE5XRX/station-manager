@@ -7,11 +7,15 @@ Pipeline, per block of audio:
    consecutive samples is the instantaneous frequency. Output is aligned to
    the input sample index (FIR group delay removed).
 2. **Leader/VIS detection** — always running, also during a picture (a new
-   VIS ends the running picture). A VIS is accepted only with *both*
-   300 ms 1900 Hz leader halves, the 1200 Hz break between them, a 1200 Hz
-   start and stop bit and seven data bits with correct even parity, all at
-   the nominal 30 ms bit timing. The leader also yields the receiver's
-   frequency offset, which is removed from everything that follows.
+   VIS ends the running picture). A VIS = a 1200 Hz start and stop bit and
+   seven data bits with correct even parity of a known mode, all at the
+   nominal 30 ms bit timing. On air the start of the header is regularly
+   missing (the sender keys and plays at once, squelch swallows ~0.3-0.6 s),
+   so the first leader half and the break are not required: a VIS right
+   after at least 60 ms of 1900 Hz leader is accepted at once, the leader
+   yields the receiver's frequency offset, which is removed from everything
+   that follows. A VIS without that leader (its start bit may be cut, too)
+   counts only once the syncs of lines 1 and 2 of its mode follow on time.
 3. **Line decoding** (picture). Each line's 1200 Hz sync pulse is searched in
    a small window around its predicted position (matched filter on "below
    1350 Hz"). A linear regression over the recent good syncs predicts the next
@@ -38,6 +42,8 @@ from .modes import (
     SYNC_HZ,
     VIS_BIT_MS,
     VIS_BITS,
+    VIS_ONE_HZ,
+    VIS_ZERO_HZ,
     WHITE_HZ,
     Mode,
     line_segments,
@@ -86,6 +92,12 @@ _BIT_TOL_HZ = 60.0  # start/stop bit
 _BIT_MIN_SPLIT_HZ = 25.0  # data bit: at least this far from 1200 Hz ...
 _BIT_MAX_SPLIT_HZ = 160.0  # ... and no further than this
 _MAX_OFFSET_HZ = 100.0
+_MIN_LEADER_MS = 60.0  # leader needed right before a VIS (else: syncs must confirm it)
+_NEAR_SYNC_HZ = 150.0  # a bare VIS candidate: start or data bit right after the edge
+_BARE_START_MS = (18.0, VIS_BIT_MS - 3)  # the start bit's tail: its head may be cut
+_BARE_MAX_OFFSET_HZ = 50.0
+_CONFIRM_LINES = 2
+_DEFER = object()
 
 _SYNC_THRESHOLD_HZ = (SYNC_HZ + BLACK_HZ) / 2  # 1350
 _SYNC_MIN_QUALITY = 0.7  # a one-sided frequency step scores only ~0.5
@@ -276,8 +288,8 @@ class StreamDecoder:
 
     def _vis_span(self) -> tuple[int, int, int]:
         h = self._smooth // 2
-        pre = self._ms(2 * LEADER_MS + BREAK_MS - 5)  # p - pre .. p: leaders + break
-        post = self._ms(VIS_BITS * VIS_BIT_MS + 5)  # p .. p + post: the VIS bits
+        pre = self._ms(LEADER_MS)  # p - pre .. p: the leader before the VIS
+        post = self._ms(VIS_BITS * VIS_BIT_MS + 10)  # p .. p + post: the VIS bits
         return h, pre, post
 
     def _scan_vis(self):
@@ -292,20 +304,28 @@ class StreamDecoder:
         c = np.concatenate([[0.0], np.cumsum(f)])
         fs = (c[self._smooth :] - c[: -self._smooth]) / self._smooth
         ind = np.concatenate([[0], np.cumsum(np.abs(fs - LEADER_HZ) < _LEADER_TOL_HZ)])
-
-        def frac(a: int, b: int) -> float:  # leader fraction over fs[a:b]
-            return (ind[b] - ind[a]) / (b - a)
+        near = np.concatenate([[0], np.cumsum(np.abs(fs - SYNC_HZ) < _NEAR_SYNC_HZ)])
 
         j = np.arange(pre, p_hi - base)
         mid = (LEADER_HZ + SYNC_HZ) / 2
-        lead_a, lead_b = self._ms(LEADER_MS - 5), self._ms(5)
+        lead_a, lead_b = self._ms(_MIN_LEADER_MS), self._ms(5)
+        after = self._ms(10)
         crossing = (fs[j - 1] >= mid) & (fs[j] < mid)
-        leader2 = (ind[j - lead_b] - ind[j - lead_a]) / (lead_a - lead_b) >= _LEADER_MIN_FRAC
-        for jj in j[crossing & leader2]:
-            found = self._check_vis(int(jj), base, fs, frac)
+        leader = (ind[j - lead_b] - ind[j - lead_a]) / (lead_a - lead_b) >= _LEADER_MIN_FRAC
+        tone_after = (near[j + after] - near[j]) / after >= _LEADER_MIN_FRAC
+        for jj in j[crossing & (leader | tone_after)]:
+            jj = int(jj)
+            if leader[jj - pre]:
+                found = self._check_vis(jj, base, fs, ind)
+            else:
+                found = self._check_bare_vis(jj, base, fs)
+                if found is _DEFER:
+                    # Not enough audio yet to confirm it: scan from here again.
+                    self._vis_cursor = base + jj
+                    return None
             if found is not None:
                 # Past both the candidate and the refined edge: never re-detect it.
-                self._vis_cursor = max(base + int(jj), found[1]) + 1
+                self._vis_cursor = max(base + jj, found[1]) + 1
                 return found
         self._vis_cursor = p_hi
         return None
@@ -318,18 +338,20 @@ class StreamDecoder:
             keep = min(keep, math.floor(self._keep_from) - 4)
         self._trim(keep)
 
-    def _check_vis(self, j: int, base: int, fs: np.ndarray, frac):
-        """Validate a candidate start-bit edge at fs index ``j``."""
+    def _check_vis(self, j: int, base: int, fs: np.ndarray, ind: np.ndarray):
+        """Validate a candidate start-bit edge at fs index ``j`` after a leader.
+
+        Only the last ``_MIN_LEADER_MS`` of the leader are required: squelch
+        and transmitter keying regularly swallow the first leader and the break."""
         ms = self._ms
-        leader2 = fs[j - ms(LEADER_MS - 10) : j - ms(10)]
-        offset = float(np.median(leader2)) - LEADER_HZ
+        # The leader as far back as it reaches (at most one leader half).
+        step, start = ms(10), j - ms(_MIN_LEADER_MS)
+        while start - step >= j - ms(LEADER_MS - 5):
+            if ind[start] - ind[start - step] < _LEADER_MIN_FRAC * step:
+                break
+            start -= step
+        offset = float(np.median(fs[start : j - ms(10)])) - LEADER_HZ
         if abs(offset) > _MAX_OFFSET_HZ:
-            return None
-        l1_end = j - ms(LEADER_MS + BREAK_MS + 5)
-        l1_start = j - ms(2 * LEADER_MS + BREAK_MS - 5)
-        if frac(l1_start, l1_end) < _LEADER_MIN_FRAC:
-            return None
-        if abs(float(np.median(fs[l1_start:l1_end])) - LEADER_HZ - offset) > _LEADER_TOL_HZ / 2:
             return None
         # Refine the edge with the offset-corrected midpoint, then read raw medians.
         mid = (LEADER_HZ + SYNC_HZ) / 2 + offset
@@ -339,13 +361,56 @@ class StreamDecoder:
         while k < j + 8 and fs[k] >= mid:
             k += 1
         p = base + k
+        mode = self._read_vis(p, offset, (5, VIS_BIT_MS - 5))
+        if mode is None:
+            return None
+        return mode, p, offset
+
+    def _check_bare_vis(self, j: int, base: int, fs: np.ndarray):
+        """A VIS without (enough) leader in front: its start bit may be cut, too.
+
+        Accepted only once the first lines' syncs confirm it -> (mode, p,
+        offset), ``_DEFER`` (audio for that not there yet) or None."""
+        ms = self._ms
+        # Place the bit grid: the start bit begins up to one bit before the edge.
+        ks = np.arange(j - ms(VIS_BIT_MS), j + ms(3) + 1)
+        c = np.concatenate([[0.0], np.cumsum(fs)])
+
+        def mean(a_ms: float, b_ms: float) -> np.ndarray:
+            a, b = ks + ms(a_ms), ks + ms(b_ms)
+            return (c[b] - c[a]) / (b - a)
+
+        score = np.abs(mean(*_BARE_START_MS) - SYNC_HZ)
+        score += np.abs(mean(9 * VIS_BIT_MS + 5, 10 * VIS_BIT_MS - 5) - SYNC_HZ)
+        for i in range(1, VIS_BITS - 1):
+            hz = mean(i * VIS_BIT_MS + 5, (i + 1) * VIS_BIT_MS - 5)
+            score += np.minimum(np.abs(hz - VIS_ONE_HZ), np.abs(hz - VIS_ZERO_HZ))
+        p = base + int(ks[np.argmin(score)])
+
+        def raw(a_ms: float, b_ms: float) -> float:
+            return float(np.median(self._seg(p + ms(a_ms), p + ms(b_ms))))
+
+        stop = (9 * VIS_BIT_MS + 5, 10 * VIS_BIT_MS - 5)
+        offset = (raw(*_BARE_START_MS) + raw(*stop)) / 2 - SYNC_HZ
+        if abs(offset) > _BARE_MAX_OFFSET_HZ:
+            return None
+        mode = self._read_vis(p, offset, _BARE_START_MS)
+        if mode is None:
+            return None
+        confirmed = self._syncs_follow(mode, p, offset)
+        if confirmed is None:
+            return _DEFER
+        return (mode, p, offset) if confirmed else None
+
+    def _read_vis(self, p: int, offset: float, start_bit: tuple[float, float]) -> Mode | None:
+        """The mode of the VIS whose start bit begins at ``p``, if it is valid."""
+        ms = self._ms
 
         def tone(a_ms: float, b_ms: float) -> float:
             return float(np.median(self._seg(p + ms(a_ms), p + ms(b_ms)))) - offset
 
-        if abs(tone(-LEADER_MS - BREAK_MS + 2, -LEADER_MS - 2) - SYNC_HZ) > _BREAK_TOL_HZ:
-            return None
-        bits = [tone(i * VIS_BIT_MS + 5, (i + 1) * VIS_BIT_MS - 5) for i in range(VIS_BITS)]
+        bits = [tone(*start_bit)]
+        bits += [tone(i * VIS_BIT_MS + 5, (i + 1) * VIS_BIT_MS - 5) for i in range(1, VIS_BITS)]
         if abs(bits[0] - SYNC_HZ) > _BIT_TOL_HZ or abs(bits[-1] - SYNC_HZ) > _BIT_TOL_HZ:
             return None
         # Data bits by side of 1200 Hz: in weak signals the discriminator pulls
@@ -357,10 +422,28 @@ class StreamDecoder:
             data.append(1 if hz < SYNC_HZ else 0)
         if sum(data) % 2:
             return None
-        mode = BY_VIS.get(sum(bit << i for i, bit in enumerate(data[:7])))
-        if mode is None:
+        return BY_VIS.get(sum(bit << i for i, bit in enumerate(data[:7])))
+
+    def _syncs_follow(self, mode: Mode, p: int, offset: float) -> bool | None:
+        """Do the syncs of lines 1.._CONFIRM_LINES of ``mode`` follow a VIS at
+        ``p``? None: the audio is not there yet. (Line 0 does not count: in
+        PD/Robot its sync runs on from the stop bit, so it is no clean pulse.)"""
+        spm = self._spm
+        line = mode.line_ms * spm
+        first = p + (VIS_BITS * VIS_BIT_MS + mode.start_ms + sync_offset_ms(mode)) * spm
+        sync_len = max(2, round(mode.sync_ms * spm))
+        guard = max(2, sync_len // 2)
+        window = self._ms(_WIDE_SYNC_WINDOW_MS)
+        if self._end < round(first + _CONFIRM_LINES * line) + window + sync_len + guard + 1:
             return None
-        return mode, p, offset
+        pos = []
+        for k in range(1, _CONFIRM_LINES + 1):
+            x, quality = self._sync_score(first + k * line, window, sync_len, guard, offset)
+            if quality < _SYNC_MIN_QUALITY:
+                return False
+            pos.append(x)
+        tol = max(self._ms(2), 0.005 * line)
+        return all(abs(x - pos[0] - k * line) <= tol for k, x in enumerate(pos))
 
     # -- picture ------------------------------------------------------------
 
@@ -417,10 +500,14 @@ class StreamDecoder:
 
     def _find_sync(self, pred: float, window: int) -> tuple[float, float]:
         """Matched filter for the sync pulse around ``pred`` -> (position, quality)."""
-        s, g = self._sync_len, self._guard
+        return self._sync_score(pred, window, self._sync_len, self._guard, self._offset)
+
+    def _sync_score(
+        self, pred: float, window: int, s: int, g: int, offset: float
+    ) -> tuple[float, float]:
         lo = round(pred) - window
         f = self._seg(lo - g, round(pred) + window + s + g + 1)
-        low = (f - self._offset < _SYNC_THRESHOLD_HZ).astype(np.float64)
+        low = (f - offset < _SYNC_THRESHOLD_HZ).astype(np.float64)
         c = np.concatenate([[0.0], np.cumsum(low)])
         x = np.arange(g, len(low) - s - g + 1)
         score = 2 * c[x + s] - 2 * c[x] - (c[x + s + g] - c[x - g])

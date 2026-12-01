@@ -4,6 +4,9 @@ All signals are synthetic: ``encode()`` of a deterministic test picture, with
 white noise, resampling and truncation applied before decoding.
 """
 
+import lzma
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -231,13 +234,81 @@ def test_bad_vis_parity_rejected():
     assert [e for e in _run(_awgn(good, 30, rng)) if isinstance(e, Start)]
 
 
-def test_missing_first_leader_half_rejected():
+# The VIS header of encode(): leader 300 ms, break 10 ms, leader 300 ms, then
+# the start bit at 610 ms. On air the first part is regularly missing: the
+# sender keys and plays at the same time, transmitter and receiver squelch
+# swallow ~0.3-0.6 s.
+_VIS_AT_S = 0.61
+
+
+@pytest.mark.parametrize("key", sorted(MODES))
+@pytest.mark.parametrize("leader_ms", [300, 60])
+def test_vis_after_a_partial_leader_starts(key, leader_ms):
     rng = np.random.default_rng(8)
-    _, pcm = _clean("robot36")
-    cut = pcm.copy()
-    cut[: int(0.3 * SR)] = _noise(0.3, rng)
-    events = _run(np.concatenate([_noise(0.5, rng), cut]))
-    assert not [e for e in events if isinstance(e, Start)]
+    _, pcm = _clean(key)
+    cut = pcm[int((_VIS_AT_S - leader_ms / 1000) * SR) :]
+    audio = np.concatenate([_noise(0.5, rng, 300), cut, _noise(1.0, rng, 300)])
+    _assert_complete(_run(_awgn(audio, 20, rng)), key, 12)
+
+
+@pytest.mark.parametrize("key", sorted(MODES))
+@pytest.mark.parametrize("cut_ms", [0, 10])  # no leader at all / start bit cut, too
+def test_bare_vis_confirmed_by_the_syncs_starts(key, cut_ms):
+    rng = np.random.default_rng(15)
+    _, pcm = _clean(key)
+    cut = pcm[int(_VIS_AT_S * SR) + int(cut_ms * SR / 1000) :]
+    audio = np.concatenate([_noise(0.5, rng, 300), cut, _noise(1.0, rng, 300)])
+    _assert_complete(_run(_awgn(audio, 20, rng)), key, 12)
+
+
+@pytest.mark.parametrize("key", ["pd120", "martin1", "robot36"])
+def test_bare_vis_without_its_syncs_rejected(key):
+    # Without a leader the VIS alone is not enough: the syncs of the mode it
+    # announces must follow. Here: noise, or a picture of another mode.
+    rng = np.random.default_rng(16)
+    vis = slice(int(_VIS_AT_S * SR), int(0.91 * SR))
+    _, pcm = _clean(key)
+    other = "scottie1" if key != "scottie1" else "martin1"
+    _, body = _clean(other)
+    for tail in (_noise(5.0, rng, 300), body[int(0.91 * SR) :]):
+        audio = np.concatenate([_noise(0.5, rng, 300), pcm[vis], tail, _noise(1.0, rng, 300)])
+        events = _run(_awgn(audio, 20, rng))
+        assert not [e for e in events if isinstance(e, Start)]
+    # ...while the same bare VIS with its own picture is accepted.
+    audio = np.concatenate([_noise(0.5, rng, 300), pcm[vis.start :], _noise(1.0, rng, 300)])
+    assert [e.mode.key for e in _run(_awgn(audio, 20, rng)) if isinstance(e, Start)] == [key]
+
+
+# Real off-air recordings (8 kHz, int8 = s16 scaled to the peak, xz):
+# rec6: station -> handheld, PD 120 with the full header from 0.819 s (VIS at
+# ~1.427 s), the whole picture. rec5: a real cut header, only ~70 ms of the
+# second leader before the VIS (~2.03 s), the first ~20 s of the picture (72 rows).
+_FIXTURES = Path(__file__).parent / "fixtures" / "sstv"
+_REC6_HEADER_S = 0.819
+
+
+def _recording(name):
+    q = np.frombuffer(lzma.decompress((_FIXTURES / name).read_bytes()), dtype=np.int8)
+    return q.astype(np.float64) * 256
+
+
+@pytest.mark.parametrize("mute_ms", [0, 300, 450, 550, 620])
+def test_recording_with_a_cut_header_starts(mute_ms):
+    audio = _recording("rec6_pd120.s8.xz")
+    a = int(_REC6_HEADER_S * SR)
+    audio[a : a + int(mute_ms * SR / 1000)] = 0.0
+    events = _run(audio)
+    assert [e.mode.key for e in events if isinstance(e, Start)] == ["pd120"]
+    rows = [e for e in events if isinstance(e, Row)]
+    assert len(rows) >= 480
+    if mute_ms == 0:
+        assert events[-1] == End(complete=True, rows=496)
+
+
+def test_recording_with_a_short_leader_starts():
+    events = _run(_recording("rec5_pd120_cut_header.s8.xz"))
+    assert [e.mode.key for e in events if isinstance(e, Start)] == ["pd120"]
+    assert len([e for e in events if isinstance(e, Row)]) >= 60
 
 
 @pytest.mark.parametrize("chunk", [7, 4099])
