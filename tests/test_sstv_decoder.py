@@ -6,6 +6,7 @@ off-air recordings in ``fixtures/sstv/``.
 """
 
 import lzma
+import time
 from pathlib import Path
 
 import numpy as np
@@ -297,27 +298,81 @@ def test_vis_after_an_iphone_app_preamble_starts():
     _assert_complete(_run(_awgn(audio, 20, rng)), "pd120", 12)
 
 
-def test_vis_followed_by_extra_tones_still_starts():
-    # The same app, as heard on air: ~3 s of 1500/1900 Hz alternation and
-    # ~1.3 s of 340 Hz after the VIS. The VIS must start a picture; a picture
-    # that only begins after such a gap is not on the VIS's line grid (that
-    # needs a re-acquisition, out of scope here).
-    rng = np.random.default_rng(19)
-    _, pcm = _clean("pd120")
+def _extra_tones(last_hz):
+    """What the same app sends between the VIS and line 0 (as heard on air):
+    ~3 s of 1500/1900 Hz alternation, then ~1.3 s of one tone (340 Hz)."""
     alternation = np.concatenate([_tone(1500 if i % 2 else 1900, 100) for i in range(30)])
+    return np.concatenate([alternation, _tone(last_hz, 1300)])
+
+
+@pytest.mark.parametrize("key", ["pd90", "pd120", "martin1", "scottie1", "robot36"])
+@pytest.mark.parametrize("last_hz", [340, 1200])  # 1200: line 0's sync runs on from it
+def test_picture_after_extra_tones_decodes(key, last_hz):
+    # The picture is not on the VIS's line grid: the sync train must be
+    # acquired where it really starts.
+    rng = np.random.default_rng(19)
+    _, pcm = _clean(key)
     audio = np.concatenate(
         [
             _noise(0.5, rng, 300),
             _iphone_preamble(),
             pcm[int(_VIS_AT_S * SR) : int(0.91 * SR)],
-            alternation,
-            _tone(340, 1300),
+            _extra_tones(last_hz),
             pcm[int(0.91 * SR) :],
             _noise(1.0, rng, 300),
         ]
     )
-    events = _run(_awgn(audio, 20, rng))
-    assert [e.mode.key for e in events if isinstance(e, Start)] == ["pd120"]
+    _assert_complete(_run(_awgn(audio, 20, rng)), key, 12)
+
+
+def test_vis_without_a_picture_gives_up():
+    rng = np.random.default_rng(21)
+    _, pcm = _clean("pd90")
+    audio = np.concatenate([_noise(0.5, rng, 300), pcm[: int(0.91 * SR)], _noise(20.0, rng)])
+    dec = StreamDecoder(SR)
+    events = []
+    audio = _to_i16(audio)
+    for i in range(0, len(audio), CHUNK):
+        events += dec.feed(audio[i : i + CHUNK])
+    # Ended while the stream still runs (~10 s after the VIS), nothing decoded.
+    assert events == [Start(MODES["pd90"]), End(complete=False, rows=0)]
+
+
+def _cpu_ratio(audio):
+    """Decoder CPU time / audio duration (process time, so a busy runner only
+    slows the wall clock)."""
+    dec = StreamDecoder(SR)
+    audio = _to_i16(audio)
+    t = time.process_time()
+    for i in range(0, len(audio), CHUNK):
+        dec.feed(audio[i : i + CHUNK])
+    dec.flush()
+    return (time.process_time() - t) / (len(audio) / SR)
+
+
+def test_cpu_stays_low_on_hard_signals():
+    # The station runs the decoder with a CPU quota on a CM4 (~10-20x slower
+    # than a CI runner): sync loss, relocks, acquisition and garbage must stay
+    # far below real time. Typical here: ~0.005.
+    rng = np.random.default_rng(22)
+    _, pd = _clean("pd90")
+    _, m1 = _clean("martin1")
+    vis = int(0.91 * SR)
+    jumpy = np.concatenate([m1[i : i + 18360] for i in range(0, len(m1), 18400)])
+    bursts = pd.copy()
+    for at in range(2 * SR, len(bursts), int(2.5 * SR)):  # 400 ms noise every 2.5 s
+        bursts[at : at + int(0.4 * SR)] = _noise(0.4, rng)
+    signals = {
+        "vis then noise": np.concatenate([pd[:vis], _noise(20.0, rng)]),
+        "lost mid picture": np.concatenate([pd[: len(pd) // 3], _noise(30.0, rng)]),
+        "timing jumps": jumpy,
+        "noise bursts": bursts,
+        "extra tones": np.concatenate([pd[:vis], _extra_tones(340), pd[vis:]]),
+        "voice": _speech_like(60.0, rng),
+    }
+    for name, sig in signals.items():
+        ratio = _cpu_ratio(_awgn(np.concatenate([_noise(0.5, rng, 300), sig]), 20, rng))
+        assert ratio < 0.05, f"{name}: {ratio:.3f} x real time"
 
 
 def test_vis_after_a_short_leader_at_stream_start():
@@ -358,10 +413,34 @@ def test_cut_header_vis_ends_a_running_picture(first, second, leader_ms):
     assert ends[1] == End(complete=True, rows=MODES[second].height)
 
 
+@pytest.mark.parametrize("leader_ms", [0, 60, 300])
+@pytest.mark.parametrize(("first", "second"), [("robot36", "pd120"), ("martin1", "robot36")])
+def test_cut_header_vis_right_after_a_complete_picture(first, second, leader_ms):
+    # Back to back: the first picture's last line ends right where the new
+    # (cut) header begins. It must stay complete with all its rows.
+    rng = np.random.default_rng(20)
+    _, a = _clean(first)
+    _, b = _clean(second)
+    audio = np.concatenate(
+        [
+            _noise(0.5, rng, 300),
+            a,
+            b[int((_VIS_AT_S - leader_ms / 1000) * SR) :],
+            _noise(1.0, rng, 300),
+        ]
+    )
+    events = _run(_awgn(audio, 20, rng))
+    assert [e for e in events if isinstance(e, End)] == [
+        End(complete=True, rows=MODES[first].height),
+        End(complete=True, rows=MODES[second].height),
+    ]
+
+
 # Real off-air recordings (8 kHz, int8 = s16 scaled to the peak, xz):
 # rec6: station -> handheld, PD 120 with the full header from 0.819 s (VIS at
 # ~1.427 s), the whole picture. rec5: a real cut header, only ~70 ms of the
 # second leader before the VIS (~2.03 s), the first ~20 s of the picture (72 rows).
+# rxcap_pd90_iphone: PD 90 from an iPhone app received on the station, 100 s.
 _FIXTURES = Path(__file__).parent / "fixtures" / "sstv"
 _REC6_HEADER_S = 0.819
 
@@ -382,6 +461,14 @@ def test_recording_with_a_cut_header_starts(mute_ms):
     assert len(rows) >= 480
     if mute_ms == 0:
         assert events[-1] == End(complete=True, rows=496)
+
+
+def test_recording_of_an_iphone_app_decodes():
+    # Off-air PD 90 from an iPhone SSTV app on the station (preamble of
+    # 600 Hz + one leader, extra tones after the VIS).
+    events = _run(_recording("rxcap_pd90_iphone.s8.xz"))
+    assert [e.mode.key for e in events if isinstance(e, Start)] == ["pd90"]
+    assert events[-1] == End(complete=True, rows=256)
 
 
 def test_recording_with_a_short_leader_starts():
