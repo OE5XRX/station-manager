@@ -105,6 +105,7 @@ _EDGE_SLACK_MS = 2.0  # the header edge is placed rather late than early
 _BARE_FLAT_HZ = 10.0  # bit-grid score within this of the best: equally good
 _CONFIRM_LINES = 2
 _ACQUIRE_LINES = 3  # good syncs in a row that make a picture's sync train
+_ACQUIRE_DRIFT = 0.012  # sync-train spacing tolerance (sender clock offset)
 _ACQUIRE_MS = 10000.0  # how long after the VIS a picture may start
 _DEFER = object()
 
@@ -590,12 +591,15 @@ class StreamDecoder:
     def _acquire(self, events: list[Event]) -> bool:
         """Find the picture's sync train after the VIS: the first position
         with good syncs ``_ACQUIRE_LINES`` lines in a row, searched one line
-        length at a time. On the VIS's own line grid nothing changes;
-        elsewhere line 0 moves there. Gives up after ``_ACQUIRE_MS``."""
+        length at a time. The k-th sync may drift by ``_ACQUIRE_DRIFT`` of
+        its distance (the sender's sound card is not exact). On the VIS's own
+        line grid nothing changes; elsewhere line 0 moves there. Gives up
+        after ``_ACQUIRE_MS``."""
         line, s, g = self._line_len, self._sync_len, self._guard
         lo = round(self._acq_from)
         span = math.ceil(line)
-        last = lo + span + (_ACQUIRE_LINES - 1) * line
+        drift = [math.ceil(_ACQUIRE_DRIFT * k * line) + 1 for k in range(_ACQUIRE_LINES)]
+        last = lo + span + (_ACQUIRE_LINES - 1) * line + drift[-1]
         need = math.ceil(last) + s + 2 * g + 2
         if self._barrier is not None or (self._final_end is not None and need > self._final_end):
             # A new VIS or the end of the stream before the picture was found.
@@ -606,11 +610,13 @@ class StreamDecoder:
         f = self._seg(lo - g, need)
         low = (f - self._offset < _SYNC_THRESHOLD_HZ).astype(np.float64)
         c = np.concatenate([[0.0], np.cumsum(low)])
-        x = np.arange(span) + g  # candidate sync starts, relative to f
         quality = np.full(span, np.inf)
         for k in range(_ACQUIRE_LINES):
-            xk = x + round(k * line)
+            d = drift[k] if k else 0
+            xk = np.arange(-d, span + d) + g + round(k * line)  # sync starts in f
             q = (2 * c[xk + s] - 2 * c[xk] - (c[xk + s + g] - c[xk - g])) / s
+            # Best sync within +-d of the nominal spacing.
+            q = np.lib.stride_tricks.sliding_window_view(q, 2 * d + 1).max(axis=1)
             quality = np.minimum(quality, q)
         best = int(np.argmax(quality))
         if quality[best] < _SYNC_MIN_QUALITY:

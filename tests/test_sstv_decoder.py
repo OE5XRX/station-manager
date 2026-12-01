@@ -126,6 +126,22 @@ def test_sample_rate_offset_tolerated(key):
     _assert_complete(_run(_awgn(audio, 20, rng)), key, 20)
 
 
+@pytest.mark.parametrize(
+    ("key", "factor"),
+    [(k, f) for k in ("martin1", "scottie1", "pd90", "robot36") for f in (0.995, 1.005)]
+    + [("martin1", 1.01), ("scottie1", 1.01), ("robot36", 1.01)],
+)
+def test_large_sample_rate_offset_tolerated(key, factor):
+    # A sender whose sound card is off by up to 1 %: the sync train must
+    # still be acquired (its spacing is not the nominal line length).
+    rng = np.random.default_rng(23)
+    _, pcm = _clean(key)
+    audio = np.concatenate([_noise(0.5, rng, 300), _resample(pcm, factor), _noise(1.0, rng, 300)])
+    events = _run(_awgn(audio, 20, rng))
+    assert [e.mode.key for e in events if isinstance(e, Start)] == [key]
+    assert events[-1].rows >= MODES[key].height - 4
+
+
 def test_sample_rate_offset_negative_tolerated():
     rng = np.random.default_rng(3)
     _, pcm = _clean("scottiedx")
