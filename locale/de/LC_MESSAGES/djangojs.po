@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 06:13+0100\n"
+"POT-Creation-Date: 2026-12-01 22:43+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -189,7 +189,7 @@ msgstr ""
 "WebCodecs wird von diesem Browser nicht unterstützt. Bitte verwende eine "
 "aktuelle Version von Chrome oder Edge."
 
-#: static/js/audio-panel.js:302 static/js/control-panel.js:329
+#: static/js/audio-panel.js:302 static/js/control-panel.js:331
 msgid "You are not signed in."
 msgstr "Du bist nicht angemeldet."
 
@@ -197,11 +197,11 @@ msgstr "Du bist nicht angemeldet."
 msgid "You are not permitted to access this station's audio."
 msgstr "Du hast keine Berechtigung für das Audio dieser Station."
 
-#: static/js/audio-panel.js:305 static/js/control-panel.js:332
+#: static/js/audio-panel.js:305 static/js/control-panel.js:334
 msgid "Station not found."
 msgstr "Station nicht gefunden."
 
-#: static/js/audio-panel.js:446 static/js/control-logic.js:256
+#: static/js/audio-panel.js:446 static/js/control-logic.js:273
 msgid "Not permitted"
 msgstr "Nicht erlaubt"
 
@@ -233,87 +233,91 @@ msgstr "Mikrofon nicht verfügbar: %(error)s"
 msgid "unknown error"
 msgstr "unbekannter Fehler"
 
-#: static/js/control-logic.js:250
+#: static/js/control-logic.js:222
+msgid "SSTV reception running — holder offline"
+msgstr "SSTV-Empfang läuft — Inhaber offline"
+
+#: static/js/control-logic.js:267
 msgid "Out of range"
 msgstr "Außerhalb des Bereichs"
 
-#: static/js/control-logic.js:251
+#: static/js/control-logic.js:268
 msgid "Invalid value"
 msgstr "Ungültiger Wert"
 
-#: static/js/control-logic.js:252
+#: static/js/control-logic.js:269
 msgid "Read-only"
 msgstr "Nur lesbar"
 
-#: static/js/control-logic.js:253
+#: static/js/control-logic.js:270
 msgid "Not allowed"
 msgstr "Nicht erlaubt"
 
-#: static/js/control-logic.js:254
+#: static/js/control-logic.js:271
 msgid "You don’t have control"
 msgstr "Du hast nicht die Bedienung"
 
-#: static/js/control-logic.js:255
+#: static/js/control-logic.js:272
 msgid "No response"
 msgstr "Keine Antwort"
 
-#: static/js/control-logic.js:298
+#: static/js/control-logic.js:315
 msgid "Agent does not support decoders"
 msgstr "Agent unterstützt keine Decoder"
 
-#: static/js/control-logic.js:299
+#: static/js/control-logic.js:316
 msgid "Station is updating"
 msgstr "Station wird aktualisiert"
 
-#: static/js/control-logic.js:300
+#: static/js/control-logic.js:317
 msgid "Station is draining"
 msgstr "Station wird entleert"
 
-#: static/js/control-logic.js:301
+#: static/js/control-logic.js:318
 msgid "Station in use"
 msgstr "Station in Benutzung"
 
-#: static/js/control-logic.js:302
+#: static/js/control-logic.js:319
 msgid "Waiting for idle"
 msgstr "Wartet auf Leerlauf"
 
-#: static/js/control-logic.js:303
+#: static/js/control-logic.js:320
 msgid "No suitable radio module"
 msgstr "Kein passendes Funkmodul"
 
-#: static/js/control-logic.js:307
+#: static/js/control-logic.js:324
 msgid "Passive: error: %(reason)s"
 msgstr "Passiv: Fehler: %(reason)s"
 
-#: static/js/control-logic.js:315
+#: static/js/control-logic.js:332
 msgid "Passive: APRS active"
 msgstr "Passiv: APRS aktiv"
 
-#: static/js/control-logic.js:316
+#: static/js/control-logic.js:333
 msgid "Passive: APRS starting"
 msgstr "Passiv: APRS startet"
 
-#: static/js/control-logic.js:317 static/js/control-logic.js:322
+#: static/js/control-logic.js:334 static/js/control-logic.js:339
 msgid "Passive: in use"
 msgstr "Passiv: in Benutzung"
 
-#: static/js/control-logic.js:318
+#: static/js/control-logic.js:335
 msgid "Passive: agent offline"
 msgstr "Passiv: Agent offline"
 
-#: static/js/control-logic.js:320
+#: static/js/control-logic.js:337
 msgid "unknown"
 msgstr "unbekannt"
 
-#: static/js/control-logic.js:327
+#: static/js/control-logic.js:344
 msgid "Passive: off"
 msgstr "Passiv: aus"
 
-#: static/js/control-panel.js:331
+#: static/js/control-panel.js:333
 msgid "You are not permitted to control this station."
 msgstr "Du hast keine Berechtigung, diese Station zu bedienen."
 
-#: static/js/control-panel.js:650
+#: static/js/control-panel.js:653
 msgid "Station waiting for firmware update since %(since)s"
 msgstr "Station wartet auf Firmware-Update seit %(since)s"
 
@@ -646,51 +650,51 @@ msgstr "Bild wird auf die Station geladen"
 msgid "On the air"
 msgstr "Auf Sendung"
 
-#: static/js/sstv-panel.js:294
+#: static/js/sstv-panel.js:303
 msgid "Slot %(slot)s (%(module)s)"
 msgstr "Slot %(slot)s (%(module)s)"
 
-#: static/js/sstv-panel.js:333
+#: static/js/sstv-panel.js:346
 msgid "Take control of the station to send a picture."
 msgstr "Übernimm die Steuerung der Station, um ein Bild zu senden."
 
-#: static/js/sstv-panel.js:335
+#: static/js/sstv-panel.js:348
 msgid "Create a preview first. It shows exactly what will be sent."
 msgstr "Erstelle zuerst eine Vorschau. Sie zeigt genau, was gesendet wird."
 
-#: static/js/sstv-panel.js:341
+#: static/js/sstv-panel.js:354
 msgid "Not receiving"
 msgstr "Kein Empfang aktiv"
 
-#: static/js/sstv-panel.js:342
+#: static/js/sstv-panel.js:355
 msgid "Starting receiver"
 msgstr "Empfänger startet"
 
-#: static/js/sstv-panel.js:343
+#: static/js/sstv-panel.js:356
 msgid "Paused while sending"
 msgstr "Pausiert während des Sendens"
 
-#: static/js/sstv-panel.js:344
+#: static/js/sstv-panel.js:357
 msgid "Receiving a picture"
 msgstr "Bild wird empfangen"
 
-#: static/js/sstv-panel.js:344
+#: static/js/sstv-panel.js:357
 msgid "Listening for a picture"
 msgstr "Warte auf ein Bild"
 
-#: static/js/sstv-panel.js:353
+#: static/js/sstv-panel.js:366
 msgid "%(mode)s, row %(row)s of %(rows)s"
 msgstr "%(mode)s, Zeile %(row)s von %(rows)s"
 
-#: static/js/sstv-panel.js:368
+#: static/js/sstv-panel.js:381
 msgid "On the air, %(pct)s"
 msgstr "Auf Sendung, %(pct)s"
 
-#: static/js/sstv-panel.js:483 static/js/sstv-panel.js:845
+#: static/js/sstv-panel.js:496 static/js/sstv-panel.js:866
 msgid "The ISS frequency could not be set."
 msgstr "Die ISS-Frequenz konnte nicht gesetzt werden."
 
-#: static/js/sstv-panel.js:617
+#: static/js/sstv-panel.js:630
 msgid "The preview could not be created. Check the connection and try again."
 msgstr ""
 "Die Vorschau konnte nicht erstellt werden. Prüfe die Verbindung und versuch "

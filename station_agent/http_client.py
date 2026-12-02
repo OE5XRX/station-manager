@@ -38,6 +38,7 @@ class HttpClient:
         stream: bool = False,
         headers: dict | None = None,
         allow_redirects: bool = True,
+        data: bytes | None = None,
     ) -> requests.Response | None:
         """Send an authenticated HTTP request to the server.
 
@@ -51,6 +52,8 @@ class HttpClient:
                 (e.g. a Range header for resumable downloads).
             allow_redirects: Follow HTTP redirects (requests' default). Pass False when the
                 response must come from the configured server itself.
+            data: Optional raw body (e.g. an audio upload); signed as-is. Set the
+                matching Content-Type in ``headers``. Mutually exclusive with json_data.
 
         Returns:
             The requests.Response object, or None on connection failure.
@@ -60,8 +63,12 @@ class HttpClient:
         # Serialize body so signing hash matches the exact bytes the server sees.
         # When requests sends json=, it uses json.dumps with default separators
         # and utf-8 encoding. We replicate that here for signing.
+        if json_data is not None and data is not None:
+            raise ValueError("pass json_data or data, not both")
         if json_data is not None:
             body_bytes = json.dumps(json_data).encode("utf-8")
+        elif data is not None:
+            body_bytes = bytes(data)
         else:
             body_bytes = b""
 
@@ -81,7 +88,7 @@ class HttpClient:
             response = requests.request(
                 method,
                 url,
-                data=body_bytes if json_data is not None else None,
+                data=body_bytes if (json_data is not None or data is not None) else None,
                 headers=headers_out,
                 timeout=timeout,
                 stream=stream,

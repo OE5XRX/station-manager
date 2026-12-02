@@ -216,6 +216,23 @@
     return youHold ? "held" : "other";
   }
 
+  /* Why an offline holder still holds the lock (server ``away_hold`` code) -> the
+     viewer-facing explanation. Unknown codes show just "(offline)". */
+  var AWAY_HOLD_TEXT = {
+    sstv_rx: gettext("SSTV reception running — holder offline"),
+  };
+
+  /* Lock banner extras for viewers who are NOT the holder: ``offline`` when the
+     holder's browser is gone (reconnect grace armed / lapsed under an away hold),
+     ``note`` explaining an away hold. Nothing for a free lock or one's own. */
+  function lockAway(lockState, holderOffline, awayHold) {
+    if (lockState !== "other" || !holderOffline) return { offline: false, note: "" };
+    var note = Object.prototype.hasOwnProperty.call(AWAY_HOLD_TEXT, awayHold)
+      ? AWAY_HOLD_TEXT[awayHold]
+      : "";
+    return { offline: true, note: note };
+  }
+
   // ---------------------------------------------------------------------------
   // Local date/time display ("dd.mm.yyyy HH:MM", browser time zone)
   // ---------------------------------------------------------------------------
@@ -361,6 +378,7 @@
     computeStep: computeStep,
     clamp: clamp,
     deriveLockState: deriveLockState,
+    lockAway: lockAway,
     formatLocalDateTime: formatLocalDateTime,
     errorMessage: errorMessage,
     subscribeInterval: subscribeInterval,

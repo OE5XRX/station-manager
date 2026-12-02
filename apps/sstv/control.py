@@ -18,8 +18,10 @@ from asgiref.sync import async_to_sync
 from channels.db import database_sync_to_async
 from channels.layers import get_channel_layer
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
+from apps.accounts.permissions import can
 from apps.control import agent_presence, constants, scan
 from apps.control.models import ControlLock, StationModule
 
@@ -436,22 +438,46 @@ def agent_gone(station):
     _isolated(tx.abort_tx, station, "agent_disconnect", notify_agent=False)
 
 
-def counts_as_activity(station):
-    """A running RX session or a transmission on the air keeps the lock from idling out."""
+def _busy_rx(station):
+    """RX sessions that keep the station busy: running/paused within ``RX_MAX_S``, or an
+    unconfirmed start within ``START_GRACE_S``."""
     now = timezone.now()
-    fresh = now - timedelta(seconds=START_GRACE_S)
-    rx = (
-        ActiveSstvRx.objects.filter(station=station)
-        .filter(
+    return ActiveSstvRx.objects.filter(station=station).filter(
+        Q(
             state__in=(ActiveSstvRx.State.RUNNING, ActiveSstvRx.State.PAUSED),
             started_at__gte=now - timedelta(seconds=RX_MAX_S),
         )
-        .exists()
-        or ActiveSstvRx.objects.filter(
-            station=station, state=ActiveSstvRx.State.STARTING, started_at__gte=fresh
-        ).exists()
+        | Q(
+            state=ActiveSstvRx.State.STARTING,
+            started_at__gte=now - timedelta(seconds=START_GRACE_S),
+        )
     )
-    return rx or sending_transmissions(station).exists()
+
+
+def counts_as_activity(station):
+    """A running RX session or a transmission on the air keeps the lock from idling out."""
+    return _busy_rx(station).exists() or sending_transmissions(station).exists()
+
+
+AWAY_HOLD_RX = "sstv_rx"
+
+
+def away_hold(station, holder_id):
+    """Lock away-hold check (spec §5.2, user decision 2026-12-01): the holder's RX session
+    outlives their browser, so a lapsed reconnect grace does not release the lock while it
+    runs. Never while a transmission is on the air — TX releases after the grace (unkey)."""
+    if holder_id is None or not _busy_rx(station).filter(user_id=holder_id).exists():
+        return None
+    # A holder deactivated or demoted while away gets no hold (the reconnect path would
+    # revoke their lock too).
+    from apps.accounts.models import User
+
+    holder = User.objects.filter(pk=holder_id, is_active=True).first()
+    if holder is None or not (can(holder, "control", "use") and can(holder, "sstv", "use")):
+        return None
+    if sending_transmissions(station).exists():
+        return None
+    return AWAY_HOLD_RX
 
 
 def _end_all(station, reason, notify_agent=True):

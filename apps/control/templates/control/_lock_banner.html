@@ -36,7 +36,11 @@ socket is not open.
       <span>{% trans "You have control" %}</span>
     </template>
     <template x-if="lockState === 'other'">
-      <span x-text="(lockHolder || '{{ another_operator_label|escapejs }}') + ' {{ has_control_label|escapejs }}'"></span>
+      <span class="cp-lock-other">
+        <span x-text="(lockHolder || '{{ another_operator_label|escapejs }}') + ' {{ has_control_label|escapejs }}'"></span>
+        <span class="cp-lock-offline" x-show="lockAway.offline">{% trans "(offline)" %}</span>
+        <span class="cp-lock-away-note" x-show="lockAway.note" x-text="lockAway.note"></span>
+      </span>
     </template>
   </span>
 

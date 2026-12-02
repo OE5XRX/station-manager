@@ -169,7 +169,11 @@ Modi: Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180 — nichts ande
   SSTV läuft nie auf einer Station, die niemand hält. Passive Decoder (APRS) laufen weiter. Jeder
   Lock-Wechsel (Release, Transfer, Preempt, Sweep, Holder-Disconnect-Grace) beendet RX und bricht TX ab
   (Ausnahme: ein Preempt durch denselben User behält die eigene Session, wie beim Scanner) —
-  nur über das Hook-Paar `lock_hooks` (wie APRS). Laufendes RX/TX zählt als Lock-Aktivität; RX und Scanner
+  nur über das Hook-Paar `lock_hooks` (wie APRS). **Away-Hold (nur RX, User-Entscheid 2026-12-01):** läuft
+  ein RX des Halters und ist keine Transmission auf Sendung, gibt der Sweep den Lock nach abgelaufener
+  Disconnect-Grace **nicht** frei (`lock.register_away_hold` ← `sstv.control.away_hold`; `pending_release_at`
+  bleibt stehen, der erste Sweep nach RX-Ende gibt frei). Lock-Frame trägt `holder_offline`/`away_hold`.
+  TX hält nie: nach der Grace frei → Unkey. Laufendes RX/TX zählt als Lock-Aktivität; RX und Scanner
   schließen sich aus („der zuletzt gestartete gewinnt“). Request-IDs mit Präfix `sstv-` sind
   Server-intern (Browser-Kommandos damit werden abgelehnt).
 - **TX gehört der Station:** Der Server synthetisiert das Audio (8 kHz mono s16le), der Agent lädt es über
@@ -204,6 +208,13 @@ Modi: Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180 — nichts ande
   `SstvSettings.retention_days` (Default 90, Legal Hold beachtet), `sstv_stale_drafts` löscht nicht
   gesendete Drafts/Abbrüche 1 h nach dem Anlegen (ein hängendes `sending` nach 2 h). Dateien gehen per
   `post_delete`-Signal (on_commit) mit den Zeilen.
+- **Diagnose-Mitschnitt (Spec §5.8, nur Admins = `sstv_diagnostics.manage`):** die Decoder-Unit hält einen
+  RAM-Ring der letzten 180 s Roh-Input (nie auf Disk) und streamt ihn auf `{"t":"dump"}` als WAV über ihren
+  bestehenden Unit-Socket; der Agent lädt ihn per DeviceKey-POST `/api/v1/stations/sstv/diag/<id>/audio/`
+  hoch (≤ 4 MiB, die View liest den Body selbst — Djangos 2,5-MiB-Limit würde 3 min ablehnen). Auslöser
+  nur serverseitig (`sstv_rx_dump`, Request-ID `sstv-diag-…`), nur bei RX `running`, ohne Lock-Pflicht;
+  die Notiz des Admins kommt nie ins Audit. Retention-Schritt `sstv_diagnostic_captures`:
+  `SSTV_DIAG_RETENTION_DAYS` (14), pending/failed nach 1 h. Datenschutzerklärung erwähnt die Mitschnitte.
 - E2E-Referenz: `tests/test_sstv_e2e.py` (echter Broker + DecoderHost + SstvDecoderPlugin mit Fake-Unit-Socket
   aus echtem PD-120-Encode/Decode, echte Consumer/Ingest, echte Preview- und DeviceKey-Download-View, echte
   `SstvTxSession` mit Fake-Player, dessen Audio zurück aufs Vorschaubild dekodiert wird).

@@ -14,6 +14,8 @@ Driven by ``manage.py enforce_retention`` (own compose service ``retention``).
 - SSTV: gallery pictures after ``SstvSettings.retention_days``, transmission
   artefacts (preview, TX audio) after 1 h (2 h while still "sending"); the stored
   files go with their rows (``apps.sstv.signals``).
+- SSTV diagnostic recordings (admin-only RX audio) after ``SSTV_DIAG_RETENTION_DAYS``
+  (default 14), pending/failed leftovers after 1 h.
 """
 
 import logging
@@ -400,6 +402,28 @@ def _sstv_stale_drafts(cfg, held):
     return _apply(qs, cfg)
 
 
+# A diagnostic capture the agent never answered (or refused) is a leftover after 1 h
+# (the upload window is 5 min).
+SSTV_DIAG_UNFINISHED_MAX_AGE = timedelta(hours=1)
+
+
+def _sstv_diagnostic_captures(cfg, held):
+    """Diagnostic RX recordings past ``SSTV_DIAG_RETENTION_DAYS`` (< 1 counts as 1,
+    capped like the gallery), pending/failed rows after 1 h. Files go via signal; rows
+    requested by a held user stay."""
+    from apps.sstv.models import SstvDiagnosticCapture
+
+    days = min(max(1, int(settings.SSTV_DIAG_RETENTION_DAYS)), SSTV_RETENTION_MAX_DAYS)
+    unfinished = Q(
+        state__in=(SstvDiagnosticCapture.State.PENDING, SstvDiagnosticCapture.State.FAILED)
+    )
+    qs = SstvDiagnosticCapture.objects.filter(
+        Q(created_at__lt=cfg.now - timedelta(days=days))
+        | (unfinished & Q(created_at__lt=cfg.now - SSTV_DIAG_UNFINISHED_MAX_AGE))
+    )
+    return _apply(_exclude_held(qs, held, "created_by"), cfg)
+
+
 def run_retention(cfg: RetentionConfig) -> RetentionResult:
     # Resolved at call time (module globals), so tests can monkeypatch single steps.
     steps = (
@@ -421,6 +445,7 @@ def run_retention(cfg: RetentionConfig) -> RetentionResult:
         ("audit_messages_scrubbed", _audit_messages_scrubbed),
         ("sstv_pictures", _sstv_pictures),
         ("sstv_stale_drafts", _sstv_stale_drafts),
+        ("sstv_diagnostic_captures", _sstv_diagnostic_captures),
     )
     result = RetentionResult(enforce=cfg.enforce)
     held = held_user_ids()

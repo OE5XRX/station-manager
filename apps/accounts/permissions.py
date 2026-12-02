@@ -146,6 +146,11 @@ AREAS: dict[str, Area] = {
             "manage": _("Delete any SSTV picture"),
         },
     ),
+    "sstv_diagnostics": Area(
+        _("SSTV diagnostics"),
+        manage=AD,
+        verb_labels={"manage": _("Record and download SSTV receive audio")},
+    ),
     "users": Area(_("Users"), view=M, manage=AD, verb_labels={"manage": _("Manage users")}),
     "api_tokens": Area(_("API tokens"), use=M, verb_labels={"use": _("Create API tokens")}),
     "audit": Area(_("Audit log"), view=AD),

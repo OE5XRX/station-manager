@@ -84,6 +84,10 @@ class DecoderHost:
         """Names of the registered decoder plugins (feature advertisement)."""
         return frozenset(self._plugins)
 
+    def plugin(self, name: str):
+        """The registered plugin instance called *name* (None if absent)."""
+        return self._plugins.get(name)
+
     # -- connection binding -------------------------------------------------
 
     def attach(self, send: Callable[[dict], Awaitable[None]]) -> None:
