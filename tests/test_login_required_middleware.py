@@ -471,3 +471,52 @@ def test_exact_match_entries_do_not_act_as_prefixes():
     assert Mw._is_public_path("/sso/.well-known/openid-configuration/") is True
     assert Mw._is_public_path("/sso/.well-known/jwks.json/") is True
     assert Mw._is_public_path("/sso/.well-known/openid-federation/") is True
+
+
+# ---------------------------------------------------------------------------
+# SSO client mode — OIDC client endpoints + emergency login
+# ---------------------------------------------------------------------------
+
+SSO_CLIENT_PUBLIC_PATHS = (
+    "/oidc/authenticate/",
+    "/oidc/callback/",
+    "/oidc/backchannel-logout/",
+    "/oidc/provisioning/",
+    "/emergency-login/",
+)
+
+
+@pytest.mark.parametrize("path", SSO_CLIENT_PUBLIC_PATHS)
+def test_sso_client_paths_are_public_exact(path):
+    from config.middleware import LoginRequiredMiddleware as Mw
+
+    assert Mw._is_public_path(path) is True
+    # Exact entries only: sub-paths and traversal stay gated.
+    assert Mw._is_public_path(path + "sub/") is False
+    assert Mw._is_public_path(path + "../../dashboard/") is False
+
+
+@pytest.mark.django_db
+def test_oidc_authenticate_reachable_anonymously_in_client_mode(client, settings):
+    settings.SSO_MODE = "client"
+    settings.OIDC_RP_CLIENT_ID = "station-manager-test"
+    response = client.get("/oidc/authenticate/")
+    assert response.status_code == 302
+    assert response["Location"].startswith(settings.OIDC_OP_AUTHORIZATION_ENDPOINT)
+
+
+@pytest.mark.django_db
+def test_oidc_callback_reachable_anonymously_in_client_mode(client, settings):
+    settings.SSO_MODE = "client"
+    response = client.get("/oidc/callback/")
+    # Not the login gate (``next=``) but the view's own failure redirect.
+    assert response.status_code == 302
+    assert "failed=1" in response["Location"]
+
+
+def test_privacy_and_language_middleware_exempt_oidc():
+    from config.middleware import PrivacyAckMiddleware, UserLanguageMiddleware
+
+    assert PrivacyAckMiddleware._is_exempt_path("/oidc/callback/")
+    assert UserLanguageMiddleware._is_exempt_path("/oidc/callback/")
+    assert UserLanguageMiddleware._is_exempt_path("/emergency-login/")

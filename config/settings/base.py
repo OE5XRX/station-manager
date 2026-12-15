@@ -84,6 +84,9 @@ MIDDLEWARE = [
     # OIDC protocol endpoints and agents stay untouched). Directly after
     # LoginRequiredMiddleware so anonymous requests are already handled.
     "config.middleware.PrivacyAckMiddleware",
+    # SSO client mode: 404 for provider-only/password paths, fresh second
+    # factor before the Django admin. No-op in provider mode.
+    "config.middleware.SsoModeMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
@@ -179,6 +182,8 @@ EMERGENCY_ALERT_EMAILS = [
 AUTHENTICATION_BACKENDS = [
     "axes.backends.AxesStandaloneBackend",
     "django.contrib.auth.backends.ModelBackend",
+    # SSO client mode login at the club app; returns None in provider mode.
+    "apps.accounts.oidc.backends.OidcBackend",
 ]
 
 AUTH_PASSWORD_VALIDATORS = [

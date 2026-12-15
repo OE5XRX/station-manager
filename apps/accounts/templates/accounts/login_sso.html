@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Sign in" %} · OE5XRX{% endblock %}
+
+{% comment %}
+  SSO client mode login page (shown after a failed login or a logout).
+  Minimal for now; the final design follows with the login UI task.
+{% endcomment %}
+{% block body %}
+  <div class="app-shell">
+    <main class="main" id="main" role="main">
+      <div class="main-inner">
+        {% include "includes/messages.html" %}
+        <div class="grid" style="max-width:480px;margin:60px auto;">
+          <section class="panel">
+            <div class="panel-head">
+              <div class="panel-title"><span class="dot"></span>{% trans "Sign in" %}</div>
+            </div>
+            <div class="panel-body">
+              {% if failed %}
+                <p class="form-error">{% trans "Sign-in failed. Please try again." %}</p>
+              {% elif logged_out %}
+                <p class="t-muted">{% trans "You have been signed out." %}</p>
+              {% endif %}
+              <a class="btn btn-primary btn-block" href="{{ sso_login_url }}">{% trans "Sign in with the club account" %}</a>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+{% endblock %}

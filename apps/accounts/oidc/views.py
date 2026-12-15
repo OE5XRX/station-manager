@@ -1,0 +1,83 @@
+"""OIDC client endpoints (login at the club app). All 404 outside client mode."""
+
+from django.conf import settings
+from django.contrib import auth
+from django.contrib.auth.decorators import login_not_required
+from django.http import Http404, HttpResponseRedirect
+from django.urls import reverse
+from django.utils.decorators import method_decorator
+from mozilla_django_oidc.views import (
+    OIDCAuthenticationCallbackView,
+    OIDCAuthenticationRequestView,
+)
+
+from apps.accounts.language import localized_url, set_language_cookie
+from apps.accounts.oidc.mfa import ACR_MFA, mfa_fresh
+from apps.accounts.oidc.mode import is_client_mode
+
+STEPUP_PENDING = "sso_stepup_pending"
+#: Session keys written by this login flow before ``auth.login`` runs.
+CARRIED_SESSION_KEYS = (
+    "oidc_id_token",
+    "oidc_login_next",
+    "oidc_amr",
+    "oidc_acr",
+    "oidc_auth_time",
+    "sso_mfa_at",
+    STEPUP_PENDING,
+)
+
+
+class ClientModeOnlyMixin:
+    def dispatch(self, request, *args, **kwargs):
+        if not is_client_mode():
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
+
+
+@method_decorator(login_not_required, name="dispatch")
+class OidcAuthenticationRequestView(ClientModeOnlyMixin, OIDCAuthenticationRequestView):
+    permission_exempt = "auth-flow"
+
+    def get_extra_params(self, request):
+        params = dict(super().get_extra_params(request))
+        if request.GET.get("stepup") == "1":
+            params["acr_values"] = ACR_MFA
+            params["max_age"] = str(settings.SSO_MFA_MAX_AGE)
+            request.session[STEPUP_PENDING] = True
+        else:
+            request.session.pop(STEPUP_PENDING, None)
+        return params
+
+
+@method_decorator(login_not_required, name="dispatch")
+class OidcCallbackView(ClientModeOnlyMixin, OIDCAuthenticationCallbackView):
+    permission_exempt = "auth-flow"
+
+    @property
+    def failure_url(self):
+        return reverse("accounts:login") + "?failed=1"
+
+    def login_failure(self):
+        self.request.session.pop(STEPUP_PENDING, None)
+        return super().login_failure()
+
+    def login_success(self):
+        session = self.request.session
+        # ``auth.login`` (and the lazy ``request.user`` of an invalidated old
+        # session) flush the session when another user, or a terminated
+        # session, was in it; carry over what this login just stored.
+        carried = {k: session[k] for k in CARRIED_SESSION_KEYS if k in session}
+        user = self.request.user
+        if not user.is_authenticated or user != self.user:
+            auth.login(self.request, self.user)
+        for key, value in carried.items():
+            session.setdefault(key, value)
+        response = HttpResponseRedirect(self.success_url)
+        if session.pop(STEPUP_PENDING, False) and not mfa_fresh(session):
+            response = HttpResponseRedirect(reverse("accounts:stepup_failed"))
+        # Continue in the user's language, like the password login does.
+        language = self.user.language
+        if set_language_cookie(response, language):
+            response["Location"] = localized_url(response["Location"], language)
+        return response

@@ -71,6 +71,10 @@ urlpatterns = [
     ),
     # OIDC endpoints — kept out of i18n_patterns so well-known URLs
     # don't carry a locale prefix that breaks RP discovery.
+    # SSO client mode (login at the club app). Outside i18n_patterns: the
+    # redirect URI registered at the club app must not carry a locale. 404 in
+    # provider mode.
+    path("oidc/", include("apps.accounts.oidc.urls")),
     path(
         "sso/", include((DOT_PROTOCOL_URLPATTERNS, "oauth2_provider"), namespace="oauth2_provider")
     ),

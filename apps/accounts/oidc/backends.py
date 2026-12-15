@@ -1,0 +1,89 @@
+"""Authentication backend for the SSO client mode (login at the club app)."""
+
+import logging
+
+import jwt
+import requests
+from django.conf import settings
+from django.core.exceptions import SuspiciousOperation
+from mozilla_django_oidc.auth import OIDCAuthenticationBackend
+
+from apps.accounts.oidc.mfa import store_login_claims
+from apps.accounts.oidc.mode import is_client_mode
+from apps.accounts.oidc.sync import ACTIVE, apply_identity, find_user_by_sub
+
+logger = logging.getLogger(__name__)
+
+
+class OidcBackend(OIDCAuthenticationBackend):
+    """Authorization code flow (PKCE) against the club app.
+
+    The claims are taken from the verified ID token (contract §1 puts them all
+    there), so no userinfo round trip. Inactive in provider mode.
+    """
+
+    def authenticate(self, request, **kwargs):
+        if not is_client_mode() or not settings.OIDC_RP_CLIENT_ID:
+            return None
+        # Django offers every credential set to every backend; only the
+        # callback's ``nonce``/``code_verifier`` call is ours (never a code
+        # exchange for a password attempt that happens to carry ``?code=``).
+        if "username" in kwargs or "password" in kwargs or "nonce" not in kwargs:
+            return None
+        try:
+            return super().authenticate(request, **kwargs)
+        except (requests.RequestException, SuspiciousOperation, jwt.InvalidTokenError) as exc:
+            # Token endpoint down, bad signature/nonce/issuer, expired token:
+            # a failed login, not a server error.
+            logger.warning("oidc: login failed: %s", exc)
+            return None
+
+    def verify_token(self, token, **kwargs):
+        payload = super().verify_token(token, **kwargs)
+        if payload.get("iss") != settings.SSO_ISSUER:
+            raise SuspiciousOperation("ID token issuer mismatch")
+        aud = payload.get("aud")
+        audiences = aud if isinstance(aud, list) else [aud]
+        if self.OIDC_RP_CLIENT_ID not in audiences:
+            raise SuspiciousOperation("ID token audience mismatch")
+        return payload
+
+    def get_userinfo(self, access_token, id_token, payload):
+        return payload
+
+    def verify_claims(self, claims):
+        return bool(claims.get("sub"))
+
+    def get_or_create_user(self, access_token, id_token, payload):
+        from apps.accounts.models import AccountAuditLog
+
+        claims = self.get_userinfo(access_token, id_token, payload)
+        if not self.verify_claims(claims):
+            raise SuspiciousOperation("ID token without sub")
+        existing = find_user_by_sub(claims["sub"])
+        if existing is not None and existing.deleted_at is not None:
+            logger.info("oidc: login refused for soft-deleted user %s", existing.pk)
+            return None
+        # The club app only issues tokens to active, unlocked members
+        # (contract §1), so a locally inactive account is reactivated here
+        # (a lost ``unlock`` push).
+        user, _created = apply_identity(claims, state=ACTIVE, source="login")
+        if user is None or not user.is_active or user.deleted_at is not None:
+            return None
+        store_login_claims(self.request.session, claims)
+        AccountAuditLog.log(
+            event_type=AccountAuditLog.EventType.SSO_LOGIN,
+            actor=user,
+            target_user=user,
+            message="Signed in via SSO",
+            details={
+                "acr": self.request.session["oidc_acr"],
+                "amr": self.request.session["oidc_amr"],
+            },
+        )
+        return user
+
+    def get_user(self, user_id):
+        return self.UserModel.objects.filter(
+            pk=user_id, is_active=True, deleted_at__isnull=True
+        ).first()

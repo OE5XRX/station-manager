@@ -1,15 +1,17 @@
 import logging
 from contextlib import nullcontext
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth import login as auth_login
+from django.contrib.auth import logout as auth_logout
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.db import IntegrityError, transaction
 from django.db.models import Q
-from django.http import Http404, HttpResponseRedirect
+from django.http import Http404, HttpResponseNotAllowed, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render, resolve_url
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -115,6 +117,8 @@ class LoginView(auth_views.LoginView):
     redirect_authenticated_user = True
 
     def dispatch(self, request, *args, **kwargs):
+        if is_client_mode():
+            return self._client_mode(request)
         if request.user.is_authenticated:
             # Same precedence as Django's ``get_redirect_url``: POST first.
             raw_next = (
@@ -130,6 +134,28 @@ class LoginView(auth_views.LoginView):
             if wants_reauth(raw_next):
                 self.redirect_authenticated_user = False
         return super().dispatch(request, *args, **kwargs)
+
+    def _client_mode(self, request):
+        """SSO client mode: no password form, sign-in happens at the club app."""
+        if request.method not in ("GET", "HEAD"):
+            return HttpResponseNotAllowed(["GET", "HEAD"])
+        failed = "failed" in request.GET
+        logged_out = "logged_out" in request.GET
+        if failed or logged_out:
+            return render(
+                request,
+                "accounts/login_sso.html",
+                {
+                    "failed": failed,
+                    "logged_out": logged_out,
+                    "sso_login_url": reverse("oidc_authentication_init"),
+                },
+            )
+        url = reverse("oidc_authentication_init")
+        next_url = request.GET.get(self.redirect_field_name)
+        if next_url:
+            url += "?" + urlencode({self.redirect_field_name: next_url})
+        return HttpResponseRedirect(url)
 
     def form_valid(self, form):
         """Log in, then continue in the user's language (cookie + URL prefix).
@@ -178,6 +204,34 @@ def set_language(request):
 @method_decorator(login_not_required, name="dispatch")
 class LogoutView(auth_views.LogoutView):
     permission_exempt = "auth-flow"
+
+    def post(self, request, *args, **kwargs):
+        if not is_client_mode():
+            return super().post(request, *args, **kwargs)
+        id_token = request.session.get("oidc_id_token")
+        auth_logout(request)
+        login_url = reverse("accounts:login") + "?logged_out=1"
+        if not id_token:
+            # Emergency (or pre-SSO) session: nothing to end at the club app.
+            return HttpResponseRedirect(login_url)
+        params = {
+            "id_token_hint": id_token,
+            "client_id": settings.OIDC_RP_CLIENT_ID,
+            "post_logout_redirect_uri": request.build_absolute_uri(login_url),
+        }
+        return HttpResponseRedirect(f"{settings.OIDC_OP_LOGOUT_ENDPOINT}?{urlencode(params)}")
+
+
+class StepUpFailedView(TemplateView):
+    """Step-up at the club app did not yield a fresh second factor."""
+
+    permission_exempt = "auth-flow"
+    template_name = "accounts/stepup_failed.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        if not is_client_mode():
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
 
 
 class ProfileView(AreaPermissionMixin, TemplateView):

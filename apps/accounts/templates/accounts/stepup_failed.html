@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Second factor required" %} · OE5XRX{% endblock %}
+
+{% block content %}
+  <section class="panel" style="max-width:560px;">
+    <div class="panel-head">
+      <div class="panel-title"><span class="dot"></span>{% trans "Second factor required" %}</div>
+    </div>
+    <div class="panel-body">
+      <p>{% trans "This area needs a confirmed second factor at your club account." %}</p>
+    </div>
+  </section>
+{% endblock %}
