@@ -111,11 +111,47 @@ def test_api_session_auth_with_fresh_mfa_passes(client, client_settings, admin_u
     assert client.post(archive_url).status_code != 403
 
 
-def test_api_token_auth_not_stepped_up(client_settings, admin_user, archive_url):
+def _bearer_post(url, raw):
+    return APIClient().post(url, HTTP_AUTHORIZATION=f"Bearer {raw}")
+
+
+def test_api_token_without_mfa_verified_is_stepped_up(client_settings, admin_user, archive_url):
+    token, raw = PersonalAccessToken.issue(admin_user, name="ci")
+    assert token.mfa_verified is False
+    response = _bearer_post(archive_url, raw)
+    assert response.status_code == 403
+    body = response.json()
+    assert body["code"] == "mfa_required"
+    assert body["stepup_url"] == "/oidc/authenticate/?stepup=1"
+
+
+def test_api_token_with_mfa_verified_passes(client_settings, admin_user, archive_url):
+    _, raw = PersonalAccessToken.issue(admin_user, name="ci", mfa_verified=True)
+    assert _bearer_post(archive_url, raw).status_code != 403
+
+
+def test_member_api_token_on_unguarded_area_passes(client_settings, member_user):
+    _, raw = PersonalAccessToken.issue(member_user, name="ci")
+    response = APIClient().get("/api/v1/stations/", HTTP_AUTHORIZATION=f"Bearer {raw}")
+    assert response.status_code == 200
+
+
+def test_provider_mode_api_token_unchanged(admin_user, archive_url):
     _, raw = PersonalAccessToken.issue(admin_user, name="ci")
-    api = APIClient()
-    response = api.post(archive_url, HTTP_AUTHORIZATION=f"Bearer {raw}")
-    assert response.status_code != 403
+    assert _bearer_post(archive_url, raw).status_code != 403
+
+
+def test_token_created_in_fresh_mfa_session_is_verified(client, client_settings, staff_user):
+    client.force_login(staff_user)
+    _set_mfa(client)
+    assert client.post("/en/accounts/api-tokens/", {"name": "x"}).status_code == 200
+    assert PersonalAccessToken.objects.get(user=staff_user).mfa_verified is True
+
+
+def test_member_token_created_without_mfa_is_unverified(client, client_settings, member_user):
+    client.force_login(member_user)
+    assert client.post("/en/accounts/api-tokens/", {"name": "x"}).status_code == 200
+    assert PersonalAccessToken.objects.get(user=member_user).mfa_verified is False
 
 
 def test_staff_api_token_creation_requires_mfa(client, client_settings, staff_user):

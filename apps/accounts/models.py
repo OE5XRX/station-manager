@@ -218,11 +218,11 @@ class User(AbstractUser):
     # SSO client mode (login moved to the club SSO). The email is no longer a
     # unique key: identity is ``oidc_sub``; duplicate e-mails are allowed.
     oidc_sub = models.CharField(max_length=64, null=True, blank=True, unique=True)
-    oidc_seq = models.BigIntegerField(default=0)
-    is_club_member = models.BooleanField(default=False)
-    oidc_groups = models.JSONField(default=list, blank=True)
+    oidc_seq = models.BigIntegerField(default=0, db_default=0)
+    is_club_member = models.BooleanField(default=False, db_default=False)
+    oidc_groups = models.JSONField(default=list, blank=True, db_default=[])
     # Bumped to invalidate every session of this user (see get_session_auth_hash).
-    session_epoch = models.PositiveIntegerField(default=0)
+    session_epoch = models.PositiveIntegerField(default=0, db_default=0)
 
     objects = UserManager()
 

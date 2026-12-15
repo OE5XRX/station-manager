@@ -284,3 +284,18 @@ def test_command_refuses_soft_deleted_namesake(settings, db, monkeypatch):
     User.objects.create_user(username="notfall", password="x", deleted_at=timezone.now())
     with pytest.raises(CommandError, match="soft-deleted"):
         _run("--username", "notfall", "--password-stdin", stdin=PASSWORD, monkeypatch=monkeypatch)
+
+
+def test_client_mode_drops_pre_cutover_password_sessions(client, settings, emergency, admin_user):
+    settings.SSO_MODE = "provider"
+    legacy = "apps.accounts.oidc.backends.EmergencyModelBackend"
+    client.force_login(admin_user, backend=legacy)
+    assert client.get("/en/stations/").status_code == 200
+    emergency_client = type(client)()
+    emergency_client.force_login(emergency, backend=legacy)
+
+    settings.SSO_MODE = "client"
+    response = client.get("/en/stations/")
+    assert response.status_code == 302
+    assert "/accounts/login/" in response["Location"]
+    assert emergency_client.get("/en/stations/").status_code == 200

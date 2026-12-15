@@ -217,7 +217,7 @@ class LogoutView(auth_views.LogoutView):
         params = {
             "id_token_hint": id_token,
             "client_id": settings.OIDC_RP_CLIENT_ID,
-            "post_logout_redirect_uri": request.build_absolute_uri(login_url),
+            "post_logout_redirect_uri": request.build_absolute_uri(reverse("oidc_logged_out")),
         }
         return HttpResponseRedirect(f"{settings.OIDC_OP_LOGOUT_ENDPOINT}?{urlencode(params)}")
 

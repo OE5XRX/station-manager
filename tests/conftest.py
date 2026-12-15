@@ -426,3 +426,27 @@ def require_postgres(db):
         pytest.skip(
             "requires PostgreSQL (run with DJANGO_SETTINGS_MODULE=config.settings.test_postgres)"
         )
+
+
+@pytest.fixture(autouse=True)
+def _force_login_matches_sso_mode(monkeypatch):
+    """``Client.force_login`` picks the first backend with ``get_user``.
+
+    In SSO client mode real sessions of ordinary users come from ``OidcBackend``
+    (``EmergencyModelBackend.get_user`` only keeps the emergency account), so
+    tests that flip to client mode must log in the same way.
+    """
+    from django.conf import settings as dj_settings
+    from django.test import Client
+
+    original = Client.force_login
+
+    def force_login(self, user, backend=None):
+        if backend is None and dj_settings.SSO_MODE == "client":
+            from apps.accounts.oidc.sync import is_emergency_account
+
+            if not is_emergency_account(user):
+                backend = "apps.accounts.oidc.backends.OidcBackend"
+        return original(self, user, backend)
+
+    monkeypatch.setattr(Client, "force_login", force_login)

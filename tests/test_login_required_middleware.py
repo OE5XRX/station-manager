@@ -482,6 +482,7 @@ SSO_CLIENT_PUBLIC_PATHS = (
     "/oidc/callback/",
     "/oidc/backchannel-logout/",
     "/oidc/provisioning/",
+    "/oidc/logged-out/",
     "/emergency-login/",
 )
 

@@ -138,6 +138,8 @@ class LoginRequiredMiddleware(DjangoLoginRequiredMiddleware):
     #:
     #: ``/oidc/authenticate/``, ``/oidc/callback/`` — SSO client mode:
     #: start and end of the login at the club app (anonymous by nature).
+    #: ``/oidc/logged-out/`` — post-logout landing (locale-free URI the club
+    #: app registers); forwards to the login page.
     #: ``/oidc/backchannel-logout/``, ``/oidc/provisioning/`` — club app
     #: server-to-server calls, authenticated by a signed token / HMAC.
     #: ``/emergency-login/`` — the local emergency admin login.
@@ -156,6 +158,7 @@ class LoginRequiredMiddleware(DjangoLoginRequiredMiddleware):
             "/sso/logout/",
             "/oidc/authenticate/",
             "/oidc/callback/",
+            "/oidc/logged-out/",
             "/oidc/backchannel-logout/",
             "/oidc/provisioning/",
             "/emergency-login/",

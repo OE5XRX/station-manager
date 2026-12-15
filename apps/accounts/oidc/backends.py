@@ -33,9 +33,15 @@ class OidcBackend(OIDCAuthenticationBackend):
             return None
         try:
             return super().authenticate(request, **kwargs)
-        except (requests.RequestException, SuspiciousOperation, jwt.InvalidTokenError) as exc:
-            # Token endpoint down, bad signature/nonce/issuer, expired token:
-            # a failed login, not a server error.
+        except (
+            requests.RequestException,
+            SuspiciousOperation,
+            jwt.InvalidTokenError,
+            KeyError,
+            ValueError,
+        ) as exc:
+            # Token endpoint down, bad signature/nonce/issuer, expired token, a
+            # JWK without ``kid`` / a JWKS without keys: a failed login, not a 500.
             logger.warning("oidc: login failed: %s", exc)
             return None
 
@@ -104,3 +110,10 @@ class EmergencyModelBackend(ModelBackend):
         if user is None or not is_client_mode():
             return user
         return user if is_emergency_account(user) else None
+
+    def get_user(self, user_id):
+        user = super().get_user(user_id)
+        if user is not None and is_client_mode() and not is_emergency_account(user):
+            # Pre-cutover password sessions must not outlive the switch.
+            return None
+        return user

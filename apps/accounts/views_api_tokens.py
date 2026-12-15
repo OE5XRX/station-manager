@@ -5,6 +5,8 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 
+from apps.accounts.oidc.mfa import mfa_fresh
+from apps.accounts.oidc.mode import is_client_mode
 from apps.accounts.permissions import AreaPermissionMixin
 from apps.api.models import PersonalAccessToken
 
@@ -36,7 +38,11 @@ class ApiTokenListView(AreaPermissionMixin, View):
                 request,
                 _("Name must be at most %(max)d characters long.") % {"max": max_length},
             )
-        token, raw = PersonalAccessToken.issue(request.user, name=name)
+        token, raw = PersonalAccessToken.issue(
+            request.user,
+            name=name,
+            mfa_verified=is_client_mode() and mfa_fresh(request.session),
+        )
         response = render(
             request,
             "accounts/api_token_created.html",

@@ -20,5 +20,6 @@ urlpatterns = [
         backchannel.BackchannelLogoutView.as_view(),
         name="oidc_backchannel_logout",
     ),
+    path("logged-out/", views.OidcLoggedOutView.as_view(), name="oidc_logged_out"),
     path("callback/", views.OidcCallbackView.as_view(), name="oidc_authentication_callback"),
 ]

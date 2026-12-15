@@ -496,11 +496,21 @@ class AreaPermission(BasePermission):
         if allowed is not None and request.method.upper() not in allowed:
             return True
         require(user, view.area, verb, request=request, channel="api")
-        # Only browser sessions are stepped up; PATs and device keys are not.
-        if isinstance(getattr(request, "successful_authenticator", None), SessionAuthentication):
+        from apps.api.authentication import PersonalAccessTokenAuthentication
+
+        authenticator = getattr(request, "successful_authenticator", None)
+        if isinstance(authenticator, SessionAuthentication):
             from apps.accounts.oidc.stepup import check_session_mfa
 
             check_session_mfa(request.session, user, view.area, verb)
+        elif isinstance(authenticator, PersonalAccessTokenAuthentication):
+            # A token minted without a fresh second factor (before the cutover or
+            # before a promotion) must not carry admin power.
+            from apps.accounts.oidc.stepup import mfa_required
+
+            token = request.auth
+            if not getattr(token, "mfa_verified", False) and mfa_required(user, view.area, verb):
+                raise MfaRequired
         return True
 
     def has_object_permission(self, request, view, obj):

@@ -34,7 +34,7 @@ def _query(location):
 # --- Provider mode stays untouched -------------------------------------------
 
 
-@pytest.mark.parametrize("path", ["/oidc/authenticate/", "/oidc/callback/"])
+@pytest.mark.parametrize("path", ["/oidc/authenticate/", "/oidc/callback/", "/oidc/logged-out/"])
 def test_provider_mode_oidc_urls_404(client, path):
     assert client.get(path).status_code == 404
 
@@ -249,7 +249,7 @@ def test_stepup_param_adds_acr_values_and_max_age(client, client_settings):
     response, _, _ = start_login(client, "stepup=1&next=/en/admin/")
     params = _query(response["Location"])
     assert params["acr_values"] == ["urn:oe5xrx:mfa"]
-    assert params["max_age"] == ["43200"]
+    assert params["max_age"] == ["42900"]
     assert client.session["sso_stepup_pending"] is True
 
 
@@ -307,10 +307,21 @@ def test_client_logout_redirects_to_end_session_with_hint(client, client_setting
     params = _query(location)
     assert params["id_token_hint"] == [id_token]
     assert params["client_id"] == [CLIENT_ID]
-    assert params["post_logout_redirect_uri"] == [
-        "http://testserver/en/accounts/login/?logged_out=1"
-    ]
+    assert params["post_logout_redirect_uri"] == ["http://testserver/oidc/logged-out/"]
     assert "_auth_user_id" not in client.session
+
+
+def test_logged_out_landing_redirects_in_language(client, client_settings):
+    response = client.get("/oidc/logged-out/", HTTP_ACCEPT_LANGUAGE="de")
+    assert response.status_code == 302
+    assert response["Location"] == "/de/accounts/login/?logged_out=1"
+    client.cookies["django_language"] = "en"
+    response = client.get("/oidc/logged-out/")
+    assert response["Location"] == "/en/accounts/login/?logged_out=1"
+
+
+def test_logged_out_landing_404_in_provider_mode(client):
+    assert client.get("/oidc/logged-out/").status_code == 404
 
 
 def test_client_logout_without_oidc_session_is_local(client, client_settings, member_user):
@@ -588,3 +599,25 @@ def test_admin_post_without_mfa_steps_up_and_returns_to_the_dashboard(
     response = client.post("/en/admin/login/?next=/en/admin/", {"a": "b"})
     assert response.status_code == 302
     assert response["Location"] == "/oidc/authenticate/?stepup=1&next=%2Fen%2F"
+
+
+@pytest.mark.parametrize("exc", [KeyError("kid"), ValueError("no keys")])
+def test_jwk_lookup_errors_are_failed_logins(client, client_settings, member_user, exc):
+    from unittest import mock
+
+    from tests.oidc_helpers import build_id_token
+
+    _, state, nonce = start_login(client)
+    token = build_id_token(member_claims(member_user.pk), nonce=nonce)
+    with (
+        mock.patch("mozilla_django_oidc.auth.requests.post") as post,
+        mock.patch(
+            "apps.accounts.oidc.backends.OidcBackend.retrieve_matching_jwk", side_effect=exc
+        ),
+    ):
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {"access_token": "a", "id_token": token}
+        response = client.get("/oidc/callback/", {"code": "c", "state": state})
+    assert response.status_code == 302
+    assert response["Location"] == "/en/accounts/login/?failed=1"
+    assert "_auth_user_id" not in client.session

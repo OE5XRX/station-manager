@@ -8,6 +8,7 @@ from django.contrib.auth.decorators import login_not_required
 from django.http import Http404, HttpResponseRedirect
 from django.urls import reverse
 from django.utils.decorators import method_decorator
+from django.views import View
 from mozilla_django_oidc.views import (
     OIDCAuthenticationCallbackView,
     OIDCAuthenticationRequestView,
@@ -19,6 +20,9 @@ from apps.accounts.oidc.mode import is_client_mode
 
 logger = logging.getLogger(__name__)
 
+#: Asked of the club app as max_age = SSO_MFA_MAX_AGE - margin, so clock skew
+#: cannot make a just-accepted factor fail the local freshness check.
+STEPUP_MARGIN_S = 300
 STEPUP_PENDING = "sso_stepup_pending"
 #: Session keys written by this login flow before ``auth.login`` runs.
 CARRIED_SESSION_KEYS = (
@@ -53,7 +57,7 @@ class OidcAuthenticationRequestView(ClientModeOnlyMixin, OIDCAuthenticationReque
         params = dict(super().get_extra_params(request))
         if request.GET.get("stepup") == "1":
             params["acr_values"] = ACR_MFA
-            params["max_age"] = str(settings.SSO_MFA_MAX_AGE)
+            params["max_age"] = str(settings.SSO_MFA_MAX_AGE - STEPUP_MARGIN_S)
             request.session[STEPUP_PENDING] = True
         else:
             request.session.pop(STEPUP_PENDING, None)
@@ -104,3 +108,16 @@ class OidcCallbackView(ClientModeOnlyMixin, OIDCAuthenticationCallbackView):
         if set_language_cookie(response, language):
             response["Location"] = localized_url(response["Location"], language)
         return response
+
+
+@method_decorator(login_not_required, name="dispatch")
+class OidcLoggedOutView(ClientModeOnlyMixin, View):
+    """Locale-free ``post_logout_redirect_uri``: one URI to register at the club app.
+
+    Forwards to the login page in the user's language (cookie / Accept-Language).
+    """
+
+    permission_exempt = "auth-flow"
+
+    def get(self, request):
+        return HttpResponseRedirect(reverse("accounts:login") + "?logged_out=1")
