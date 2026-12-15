@@ -43,6 +43,13 @@ def alert_recipients():
 
 def send_emergency_alert(user, ip):
     """Mail the board about an emergency login; failures are logged, never raised."""
+    try:
+        _send_emergency_alert(user, ip)
+    except Exception:
+        logger.exception("emergency login: alert failed")
+
+
+def _send_emergency_alert(user, ip):
     recipients = alert_recipients()
     if not recipients:
         logger.warning("emergency login: no alert recipients configured")
@@ -77,18 +84,28 @@ class EmergencyLoginView(LoginView):
         return super().dispatch(request, *args, **kwargs)
 
     def form_valid(self, form):
-        from apps.accounts.models import AccountAuditLog
-
         user = form.get_user()
         # Defence in depth: authenticate() already refuses everyone else.
         if not is_emergency_account(user):
             form.add_error(None, form.error_messages["invalid_login"] % {"username": "user"})
             return self.form_invalid(form)
-        request = self.request
-        login(request, user)  # backend path was set by authenticate()
+        # Audit, board mail and MFA marker happen in the ``user_logged_in``
+        # receiver, so every password login of this account is covered.
+        login(self.request, user)  # backend path was set by authenticate()
+        return HttpResponseRedirect(self.get_success_url())
+
+
+def on_user_logged_in(sender, request, user, **kwargs):
+    """Every login of the emergency account: MFA marker, audit row, board mail."""
+    if not is_client_mode() or not is_emergency_account(user):
+        return
+    from apps.accounts.models import AccountAuditLog
+
+    if request is not None and getattr(request, "session", None) is not None:
         mark_emergency_mfa(request.session)
         request.session["sso_emergency"] = True
-        ip = client_ip(request)
+    ip = client_ip(request)
+    try:
         AccountAuditLog.log(
             event_type=AccountAuditLog.EventType.EMERGENCY_LOGIN,
             actor=user,
@@ -96,5 +113,6 @@ class EmergencyLoginView(LoginView):
             message="Emergency admin signed in",
             ip_address=ip,
         )
-        send_emergency_alert(user, ip)
-        return HttpResponseRedirect(self.get_success_url())
+    except Exception:
+        logger.exception("emergency login: audit row failed")
+    send_emergency_alert(user, ip)

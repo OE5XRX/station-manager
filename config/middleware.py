@@ -29,6 +29,7 @@ from django.http import Http404
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.deprecation import MiddlewareMixin
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import get_language_from_path
 from django_htmx.http import HttpResponseClientRedirect
 
@@ -463,7 +464,27 @@ class SsoModeMiddleware:
 
         if is_client_mode() and self._is_hidden_path(request.path):
             raise Http404
+        if is_client_mode() and self._is_admin_login(request):
+            return self._to_emergency_login(request)
         return self.get_response(request)
+
+    @staticmethod
+    def _is_admin_login(request):
+        user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated:
+            return False
+        return strip_locale_prefix(request.path) == "/admin/login/"
+
+    @staticmethod
+    def _to_emergency_login(request):
+        """The admin login form is no password path in client mode: use the audited one."""
+        url = reverse("emergency_login")
+        nxt = request.GET.get("next", "")
+        if nxt and url_has_allowed_host_and_scheme(
+            nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        ):
+            url += "?" + urlencode({"next": nxt})
+        return redirect(url)
 
     @classmethod
     def _is_hidden_path(cls, path: str) -> bool:

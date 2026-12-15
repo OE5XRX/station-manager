@@ -96,9 +96,73 @@ def test_sso_linked_namesake_rejected(client, emergency):
 def test_admin_login_only_emergency_in_client_mode(client, emergency, admin_user):
     response = client.post("/en/admin/login/", {"username": "admin", "password": "testpass123"})
     assert "_auth_user_id" not in client.session
-    assert response.status_code == 200
-    client.post("/en/admin/login/", {"username": "notfall", "password": PASSWORD})
-    assert client.session["_auth_user_id"] == str(emergency.pk)
+    assert response.status_code == 302
+
+
+def test_backend_refuses_normal_admin_password(emergency, admin_user, rf):
+    from django.contrib.auth import authenticate
+
+    request = rf.post("/x/")
+    assert authenticate(request, username="admin", password="testpass123") is None
+
+
+def test_admin_login_redirects_to_emergency_login(client, emergency):
+    response = client.get("/en/admin/login/?next=/en/admin/")
+    assert response.status_code == 302
+    assert response["Location"] == "/emergency-login/?next=%2Fen%2Fadmin%2F"
+
+
+def test_admin_login_redirect_drops_unsafe_next(client, emergency):
+    response = client.get("/de/admin/login/?next=https://evil.example.com/")
+    assert response["Location"] == "/emergency-login/"
+
+
+def test_admin_login_untouched_in_provider_mode(client, settings, db):
+    assert client.get("/en/admin/login/").status_code == 200
+
+
+def test_direct_login_audits_and_mails_once(emergency, mailoutbox, rf):
+    from importlib import import_module
+
+    from django.conf import settings as dj
+    from django.contrib.auth import authenticate, login
+
+    request = rf.post("/x/", REMOTE_ADDR="203.0.113.9")
+    request.session = import_module(dj.SESSION_ENGINE).SessionStore()
+    user = authenticate(request, username="notfall", password=PASSWORD)
+    login(request, user)
+    rows = AccountAuditLog.objects.filter(event_type=AccountAuditLog.EventType.EMERGENCY_LOGIN)
+    assert rows.count() == 1 and rows.get().ip_address == "203.0.113.9"
+    assert len(mailoutbox) == 1
+    assert request.session["sso_emergency"] is True
+    assert mfa_fresh(request.session)
+
+
+def test_view_login_audits_and_mails_exactly_once(client, emergency, mailoutbox):
+    _login(client)
+    assert (
+        AccountAuditLog.objects.filter(
+            event_type=AccountAuditLog.EventType.EMERGENCY_LOGIN
+        ).count()
+        == 1
+    )
+    assert len(mailoutbox) == 1
+
+
+def test_recipient_lookup_failure_does_not_break_login(client, emergency, monkeypatch):
+    def boom():
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr("apps.accounts.oidc.emergency.alert_recipients", boom)
+    assert _login(client).status_code == 302
+    assert "_auth_user_id" in client.session
+
+
+def test_normal_login_does_not_trigger_alert(client, settings, admin_user, mailoutbox):
+    client_mode(settings)
+    settings.EMERGENCY_ADMIN_USERNAME = "notfall"
+    client.force_login(admin_user)
+    assert not mailoutbox
 
 
 def test_provider_mode_password_login_unchanged(client, settings, admin_user):
@@ -127,13 +191,13 @@ def test_axes_locks_after_five_wrong_passwords(client, emergency):
         _login(client, password="wrong")
     response = _login(client)  # correct password, but locked out
     assert "_auth_user_id" not in client.session
-    assert response.status_code == 429 or response.status_code == 403
+    assert response.status_code == 429
 
 
 def test_emergency_session_passes_stepup(client, emergency):
     _login(client)
-    response = client.post("/en/deployments/create/", {}, HTTP_REFERER="http://testserver/en/")
-    assert "/oidc/authenticate/" not in response.get("Location", "")
+    assert client.get("/en/deployments/create/").status_code == 200
+    assert client.get("/en/admin/").status_code == 200
 
 
 def test_emergency_mfa_expires_after_12h(client, emergency):
@@ -201,4 +265,22 @@ def test_command_refuses_sso_linked_account(settings, db, monkeypatch):
     settings.EMERGENCY_ADMIN_USERNAME = "notfall"
     User.objects.create_user(username="notfall", password="x", oidc_sub="7")
     with pytest.raises(CommandError):
+        _run("--username", "notfall", "--password-stdin", stdin=PASSWORD, monkeypatch=monkeypatch)
+
+
+def test_command_writes_audit_row_without_secret(settings, db, monkeypatch):
+    settings.EMERGENCY_ADMIN_USERNAME = "notfall"
+    _run(
+        "--username", "notfall", "--password-stdin", stdin=PASSWORD + "\n", monkeypatch=monkeypatch
+    )
+    row = AccountAuditLog.objects.get(target_user__username="notfall")
+    assert PASSWORD not in row.message and PASSWORD not in str(row.details)
+
+
+def test_command_refuses_soft_deleted_namesake(settings, db, monkeypatch):
+    from django.utils import timezone
+
+    settings.EMERGENCY_ADMIN_USERNAME = "notfall"
+    User.objects.create_user(username="notfall", password="x", deleted_at=timezone.now())
+    with pytest.raises(CommandError, match="soft-deleted"):
         _run("--username", "notfall", "--password-stdin", stdin=PASSWORD, monkeypatch=monkeypatch)
