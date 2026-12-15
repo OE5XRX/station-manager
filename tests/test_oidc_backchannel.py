@@ -8,7 +8,7 @@ import jwt
 import pytest
 from django.core.cache import cache
 
-from apps.accounts.models import User
+from apps.accounts.models import AccountAuditLog, User
 from tests.oidc_helpers import KID, client_mode, signing_key
 
 URL = "/oidc/backchannel-logout/"
@@ -17,9 +17,12 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture(autouse=True)
-def _setup(settings):
+def _setup(settings, request):
     client_mode(settings)
     cache.clear()
+    if "real_jwks" in request.fixturenames:
+        yield None
+        return
     with mock.patch(
         "apps.accounts.oidc.backchannel.jwks_client",
         return_value=mock.Mock(
@@ -158,3 +161,103 @@ def test_get_not_allowed(client):
 def test_provider_mode_404(client, settings):
     settings.SSO_MODE = "provider"
     assert client.post(URL, {"logout_token": "x"}).status_code == 404
+
+
+def test_valid_token_writes_audit_reason(client, settings, user):
+    post(client, token(settings))
+    log = AccountAuditLog.objects.get(event_type=AccountAuditLog.EventType.SESSIONS_TERMINATED)
+    assert log.details["reason"] == "sso:backchannel_logout"
+
+
+def test_unknown_sub_no_termination_no_audit(client, settings, user):
+    epoch = user.session_epoch
+    assert post(client, token(settings, sub="9999")).status_code == 200
+    user.refresh_from_db()
+    assert user.session_epoch == epoch
+    assert not AccountAuditLog.objects.filter(
+        event_type=AccountAuditLog.EventType.SESSIONS_TERMINATED
+    ).exists()
+
+
+@pytest.mark.parametrize("claim", ["sub", "jti"])
+def test_missing_sub_or_jti_400(client, settings, user, claim):
+    assert_400(post(client, token(settings, **{claim: None})))
+
+
+def test_non_string_sub_400(client, settings, user):
+    assert_400(post(client, token(settings, sub=1001)))
+
+
+def test_oversized_token_400(client):
+    assert_400(post(client, "a" * (16 * 1024 + 1)))
+
+
+def test_termination_failure_frees_jti(client, settings, user):
+    tok = token(settings)
+    with mock.patch(
+        "apps.accounts.oidc.backchannel.terminate_user_sessions", side_effect=RuntimeError("boom")
+    ):
+        with pytest.raises(RuntimeError):
+            post(client, tok)
+    assert post(client, tok).status_code == 200
+
+
+# --- real PyJWKClient wiring (only the HTTP layer is faked) -------------------
+
+
+@pytest.fixture
+def real_jwks(settings):
+    from jwt.algorithms import RSAAlgorithm
+
+    from apps.accounts.oidc import backchannel
+
+    settings.OIDC_OP_JWKS_ENDPOINT = "https://sso.example.org/sso/.well-known/jwks.json"
+    backchannel._client_for.cache_clear()
+    jwk = RSAAlgorithm.to_jwk(signing_key().public_key(), as_dict=True)
+    jwk.update(kid=KID, use="sig", alg="RS256")
+    state = {"keys": {"keys": [jwk]}, "error": None}
+    opener = mock.MagicMock()
+    opener.open.return_value.__enter__.return_value = object()
+
+    def load(_response):
+        if state["error"]:
+            raise state["error"]
+        return state["keys"]
+
+    with (
+        mock.patch("jwt.jwks_client.urllib.request.build_opener", return_value=opener),
+        mock.patch("jwt.jwks_client.json.load", side_effect=load),
+    ):
+        state["opener"] = opener
+        yield state
+    backchannel._client_for.cache_clear()
+
+
+def test_wiring_valid_token_and_known_kid_uses_cache(client, settings, user, real_jwks):
+    assert post(client, token(settings)).status_code == 200
+    assert post(client, token(settings)).status_code == 200
+    assert real_jwks["opener"].open.call_count == 1
+
+
+def test_wiring_unknown_kid_refreshes_at_most_once_per_window(client, settings, user, real_jwks):
+    for kid in ("nope-1", "nope-2", "nope-3"):
+        assert_400(post(client, token(settings, headers={"kid": kid})))
+    # one initial fetch, no forced refresh inside the cooldown window
+    assert real_jwks["opener"].open.call_count == 1
+    # legitimate traffic is unaffected
+    assert post(client, token(settings)).status_code == 200
+    assert real_jwks["opener"].open.call_count == 1
+
+
+def test_wiring_garbage_jwks_503_and_backoff(client, settings, user, real_jwks):
+    import json
+
+    real_jwks["error"] = json.JSONDecodeError("bad", "x", 0)
+    assert post(client, token(settings)).status_code == 503
+    assert post(client, token(settings)).status_code == 503
+    assert real_jwks["opener"].open.call_count == 1
+
+
+def test_wiring_non_object_jwks_503(client, settings, user, real_jwks):
+    real_jwks["keys"] = ["not", "an", "object"]
+    assert post(client, token(settings)).status_code == 503

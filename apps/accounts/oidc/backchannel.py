@@ -1,6 +1,8 @@
 """Receiver for the club app's OIDC Back-Channel Logout tokens (contract §3)."""
 
 import logging
+import threading
+import time
 from functools import lru_cache
 
 import jwt
@@ -33,9 +35,57 @@ class JwksUnavailableError(Exception):
     """The JWKS could not be fetched (the sender should retry)."""
 
 
+#: Minimum seconds between forced JWKS refreshes (unknown ``kid``) and between
+#: retries after a failed fetch. The endpoint is reachable unauthenticated, so
+#: without this every bogus token would cost an outbound request (<= 10 s).
+JWKS_COOLDOWN = 60
+
+
+class _RateLimitedJwkClient(jwt.PyJWKClient):
+    """PyJWKClient that bounds outbound JWKS traffic.
+
+    * Unknown ``kid``: PyJWT forces at most one refresh per ``cooldown_duration``
+      (every fetch starts it); inside the window the token is just rejected.
+    * Failed fetch (network, non-JSON, garbage key set): all surface as
+      ``PyJWKClientConnectionError`` and no new fetch is tried for
+      ``JWKS_COOLDOWN`` seconds, so a broken endpoint cannot be used to tie up
+      workers. Known keys keep being served from the cache without network.
+    """
+
+    def __init__(self, url: str):
+        super().__init__(
+            url,
+            cache_keys=True,
+            lifespan=3600,
+            timeout=10,
+            cooldown_duration=JWKS_COOLDOWN,
+        )
+        self._failed_at: float | None = None
+        self._failure_lock = threading.Lock()
+
+    def get_signing_keys(self, refresh: bool = False):
+        needs_fetch = refresh or self.jwk_set_cache is None or self.jwk_set_cache.get() is None
+        with self._failure_lock:
+            failed_at = self._failed_at
+        if needs_fetch and failed_at is not None and time.monotonic() - failed_at < JWKS_COOLDOWN:
+            raise jwt.PyJWKClientConnectionError("JWKS fetch cooling down after a failure")
+        try:
+            return super().get_signing_keys(refresh)
+        except jwt.PyJWKClientConnectionError:
+            self._record_failure()
+            raise
+        except Exception as exc:  # non-JSON body, garbage key set, ...
+            self._record_failure()
+            raise jwt.PyJWKClientConnectionError(f"unusable JWKS response: {exc}") from exc
+
+    def _record_failure(self) -> None:
+        with self._failure_lock:
+            self._failed_at = time.monotonic()
+
+
 @lru_cache(maxsize=4)
 def _client_for(url: str) -> jwt.PyJWKClient:
-    return jwt.PyJWKClient(url, cache_keys=True, lifespan=3600, timeout=10)
+    return _RateLimitedJwkClient(url)
 
 
 def jwks_client() -> jwt.PyJWKClient:
@@ -50,6 +100,8 @@ def validate_logout_token(token: str) -> dict:
         raise LogoutTokenError("malformed token") from exc
     if header.get("alg") != "RS256":
         raise LogoutTokenError("unexpected alg")
+    # A missing ``typ`` is accepted on purpose (the RFC 8725 explicit-typing
+    # check only applies when the sender sets one); a wrong one is rejected.
     if "typ" in header and header["typ"] != "logout+jwt":
         raise LogoutTokenError("unexpected typ")
     try:
@@ -110,5 +162,10 @@ class BackchannelLogoutView(ClientModeOnlyMixin, View):
             return _reject(str(exc))
         user = find_user_by_sub(claims["sub"])
         if user is not None:
-            terminate_user_sessions(user, reason="sso:backchannel_logout")
+            try:
+                terminate_user_sessions(user, reason="sso:backchannel_logout")
+            except Exception:
+                # Free the jti so the sender's retry is not rejected as a replay.
+                cache.delete(f"oidc-bcl-jti:{claims['jti']}")
+                raise
         return HttpResponse(status=200)
