@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Emergency access" %} · OE5XRX{% endblock %}
+
+{% comment %}
+  Emergency admin login (club app down). Functional only; the final design
+  follows with the login UI task.
+{% endcomment %}
+{% block body %}
+  <div class="app-shell">
+    <main class="main" id="main" role="main">
+      <div class="main-inner">
+        {% include "includes/messages.html" %}
+        <div class="grid" style="max-width:480px;margin:60px auto;">
+          <section class="panel">
+            <div class="panel-head">
+              <div class="panel-title"><span class="dot"></span>{% trans "Emergency access" %}</div>
+            </div>
+            <div class="panel-body">
+              <p class="form-error"><strong>{% trans "Emergency access." %}</strong>
+                {% trans "Only for when the club app is unavailable. Every use is logged and reported to the board." %}</p>
+              {% if form.non_field_errors %}
+                {% for error in form.non_field_errors %}<p class="form-error">{{ error }}</p>{% endfor %}
+              {% endif %}
+              <form method="post" novalidate>
+                {% csrf_token %}
+                <div class="form-group">
+                  <label for="{{ form.username.id_for_label }}" class="form-label">{% trans "Username" %}</label>
+                  {{ form.username }}
+                </div>
+                <div class="form-group">
+                  <label for="{{ form.password.id_for_label }}" class="form-label">{% trans "Password" %}</label>
+                  {{ form.password }}
+                </div>
+                <input type="hidden" name="next" value="{{ next }}">
+                <button type="submit" class="btn btn-primary btn-block">{% trans "Sign in" %}</button>
+              </form>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+{% endblock %}

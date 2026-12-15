@@ -5,12 +5,13 @@ import logging
 import jwt
 import requests
 from django.conf import settings
+from django.contrib.auth.backends import ModelBackend
 from django.core.exceptions import SuspiciousOperation
 from mozilla_django_oidc.auth import OIDCAuthenticationBackend
 
 from apps.accounts.oidc.mfa import store_login_claims
 from apps.accounts.oidc.mode import is_client_mode
-from apps.accounts.oidc.sync import ACTIVE, apply_identity, find_user_by_sub
+from apps.accounts.oidc.sync import ACTIVE, apply_identity, find_user_by_sub, is_emergency_account
 
 logger = logging.getLogger(__name__)
 
@@ -87,3 +88,19 @@ class OidcBackend(OIDCAuthenticationBackend):
         return self.UserModel.objects.filter(
             pk=user_id, is_active=True, deleted_at__isnull=True
         ).first()
+
+
+class EmergencyModelBackend(ModelBackend):
+    """Password backend: unchanged in provider mode, emergency account only in client mode.
+
+    In client mode the club app is the only identity source; the one local
+    password path is the emergency account. Because this sits in
+    ``AUTHENTICATION_BACKENDS`` in place of ``ModelBackend``, it also closes
+    ``/admin/login/`` for everyone else.
+    """
+
+    def authenticate(self, request, username=None, password=None, **kwargs):
+        user = super().authenticate(request, username=username, password=password, **kwargs)
+        if user is None or not is_client_mode():
+            return user
+        return user if is_emergency_account(user) else None

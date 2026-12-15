@@ -1,0 +1,100 @@
+"""Emergency admin: the one local password login for when the club app is down.
+
+Every use is audited and mailed to the board (Vorstand).
+"""
+
+import logging
+
+from django.conf import settings
+from django.contrib.auth import login
+from django.contrib.auth.decorators import login_not_required
+from django.contrib.auth.views import LoginView
+from django.core.mail import send_mail
+from django.http import Http404, HttpResponseRedirect
+from django.template.loader import render_to_string
+from django.utils import timezone, translation
+from django.utils.decorators import method_decorator
+
+from apps.accounts.client_ip import client_ip
+from apps.accounts.forms import LoginForm
+from apps.accounts.language import group_by_language
+from apps.accounts.oidc.mfa import mark_emergency_mfa
+from apps.accounts.oidc.mode import is_client_mode
+from apps.accounts.oidc.sync import is_emergency_account
+
+logger = logging.getLogger(__name__)
+
+BOARD_GROUP = "vorstand"
+
+
+def alert_recipients():
+    """``[(email, user_or_None)]``: configured addresses plus all active board members."""
+    from apps.accounts.models import User
+
+    seen = {}
+    for email in settings.EMERGENCY_ALERT_EMAILS:
+        seen.setdefault(email.lower(), (email, None))
+    board = User.objects.filter(is_active=True, deleted_at__isnull=True).exclude(email="")
+    for user in board:
+        if BOARD_GROUP in (user.oidc_groups or []):
+            seen[user.email.lower()] = (user.email, user)
+    return list(seen.values())
+
+
+def send_emergency_alert(user, ip):
+    """Mail the board about an emergency login; failures are logged, never raised."""
+    recipients = alert_recipients()
+    if not recipients:
+        logger.warning("emergency login: no alert recipients configured")
+        return
+    ctx = {"username": user.username, "ip": ip, "when": timezone.now()}
+    for language, group in group_by_language(recipients, key=lambda r: r[1]).items():
+        try:
+            with translation.override(language):
+                subject = render_to_string("accounts/emails/emergency_login.subject.txt", ctx)
+                body = render_to_string("accounts/emails/emergency_login.body.txt", ctx)
+            send_mail(
+                subject=subject.strip(),
+                message=body,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[email for email, _user in group],
+                fail_silently=False,
+            )
+        except Exception:
+            logger.exception("emergency login: alert mail (%s) failed", language)
+
+
+@method_decorator(login_not_required, name="dispatch")
+class EmergencyLoginView(LoginView):
+    permission_exempt = "emergency login"
+    template_name = "accounts/emergency_login.html"
+    authentication_form = LoginForm
+    redirect_authenticated_user = False
+
+    def dispatch(self, request, *args, **kwargs):
+        if not is_client_mode() or not settings.EMERGENCY_ADMIN_USERNAME:
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        from apps.accounts.models import AccountAuditLog
+
+        user = form.get_user()
+        # Defence in depth: authenticate() already refuses everyone else.
+        if not is_emergency_account(user):
+            form.add_error(None, form.error_messages["invalid_login"] % {"username": "user"})
+            return self.form_invalid(form)
+        request = self.request
+        login(request, user)  # backend path was set by authenticate()
+        mark_emergency_mfa(request.session)
+        request.session["sso_emergency"] = True
+        ip = client_ip(request)
+        AccountAuditLog.log(
+            event_type=AccountAuditLog.EventType.EMERGENCY_LOGIN,
+            actor=user,
+            target_user=user,
+            message="Emergency admin signed in",
+            ip_address=ip,
+        )
+        send_emergency_alert(user, ip)
+        return HttpResponseRedirect(self.get_success_url())

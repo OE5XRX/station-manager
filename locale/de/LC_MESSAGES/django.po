@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 20:31+0100\n"
+"POT-Creation-Date: 2026-12-15 21:15+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -58,12 +58,15 @@ msgid "File is not a valid image."
 msgstr "Datei ist kein gültiges Bild."
 
 #: apps/accounts/forms.py:44
+#: apps/accounts/templates/accounts/emergency_login.html:29
 #: apps/accounts/templates/accounts/user_confirm_hard_purge.html:25
 #: apps/accounts/templates/accounts/user_confirm_soft_delete.html:25
 msgid "Username"
 msgstr "Benutzername"
 
-#: apps/accounts/forms.py:48 apps/accounts/templates/accounts/login.html:51
+#: apps/accounts/forms.py:48
+#: apps/accounts/templates/accounts/emergency_login.html:33
+#: apps/accounts/templates/accounts/login.html:51
 msgid "Password"
 msgstr "Passwort"
 
@@ -120,11 +123,11 @@ msgstr ""
 msgid "A user with that username already exists."
 msgstr "Es gibt bereits einen Benutzer mit diesem Benutzernamen."
 
-#: apps/accounts/models.py:86 config/settings/base.py:204
+#: apps/accounts/models.py:86 config/settings/base.py:205
 msgid "English"
 msgstr "Englisch"
 
-#: apps/accounts/models.py:87 config/settings/base.py:205
+#: apps/accounts/models.py:87 config/settings/base.py:206
 msgid "German"
 msgstr "Deutsch"
 
@@ -968,6 +971,24 @@ msgstr "Präfix zur Wiedererkennung"
 msgid "Back to the token list"
 msgstr "Zurück zur Token-Liste"
 
+#: apps/accounts/templates/accounts/emergency_login.html:4
+#: apps/accounts/templates/accounts/emergency_login.html:18
+msgid "Emergency access"
+msgstr "Notfallzugang"
+
+#: apps/accounts/templates/accounts/emergency_login.html:21
+msgid "Emergency access."
+msgstr "Notfallzugang."
+
+#: apps/accounts/templates/accounts/emergency_login.html:22
+msgid ""
+"Only for when the club app is unavailable. Every use is logged and reported "
+"to the board."
+msgstr ""
+"Nur für den Fall, dass die Vereins-App nicht erreichbar ist. Jede Nutzung "
+"wird protokolliert und dem Vorstand gemeldet."
+
+#: apps/accounts/templates/accounts/emergency_login.html:37
 #: apps/accounts/templates/accounts/login.html:7
 #: apps/accounts/templates/accounts/login.html:59
 #: apps/accounts/templates/accounts/login_sso.html:4
@@ -10661,6 +10682,53 @@ msgstr ""
 msgid "Continue"
 msgstr "Weiter"
 
+#: templates/accounts/emails/emergency_login.body.txt:1
+#, python-format
+msgid ""
+"The local emergency admin account \"%(username)s\" just signed in to the "
+"station-manager."
+msgstr ""
+"Das lokale Notfall-Admin-Konto „%(username)s“ hat sich soeben im station-"
+"manager angemeldet."
+
+#: templates/accounts/emails/emergency_login.body.txt:3
+#, python-format
+msgid "Time: %(ts)s"
+msgstr "Zeit: %(ts)s"
+
+#: templates/accounts/emails/emergency_login.body.txt:4
+#, python-format
+msgid "IP address: %(ip)s"
+msgstr "IP-Adresse: %(ip)s"
+
+#: templates/accounts/emails/emergency_login.body.txt:6
+msgid ""
+"This account is only meant for when the club app is unavailable. If nobody "
+"on the board expected this login, change the emergency password and check "
+"the audit log."
+msgstr ""
+"Dieses Konto ist nur für den Fall gedacht, dass die Vereins-App nicht "
+"verfügbar ist. Wenn niemand im Vorstand mit dieser Anmeldung gerechnet hat, "
+"ändere das Notfall-Passwort und prüfe das Audit-Log."
+
+#: templates/accounts/emails/emergency_login.body.txt:8
+#: templates/accounts/emails/reset.body.txt:11
+#: templates/accounts/emails/verify.body.txt:14
+#: templates/accounts/emails/welcome.body.txt:11
+msgid "73,"
+msgstr "73,"
+
+#: templates/accounts/emails/emergency_login.body.txt:9
+#: templates/accounts/emails/reset.body.txt:12
+#: templates/accounts/emails/verify.body.txt:15
+#: templates/accounts/emails/welcome.body.txt:12
+msgid "The OE5XRX team"
+msgstr "Das OE5XRX-Team"
+
+#: templates/accounts/emails/emergency_login.subject.txt:1
+msgid "Emergency login to station-manager"
+msgstr "Notfall-Login im station-manager"
+
 #: templates/accounts/emails/reset.body.txt:1
 #: templates/accounts/emails/verify.body.txt:1
 #: templates/accounts/emails/welcome.body.txt:1
@@ -10685,18 +10753,6 @@ msgstr ""
 "Dieser Link ist 24 Stunden gültig. Wenn du das nicht angefordert hast,\n"
 "kannst du diese E-Mail ignorieren — dein aktuelles Passwort bleibt "
 "unverändert."
-
-#: templates/accounts/emails/reset.body.txt:11
-#: templates/accounts/emails/verify.body.txt:14
-#: templates/accounts/emails/welcome.body.txt:11
-msgid "73,"
-msgstr "73,"
-
-#: templates/accounts/emails/reset.body.txt:12
-#: templates/accounts/emails/verify.body.txt:15
-#: templates/accounts/emails/welcome.body.txt:12
-msgid "The OE5XRX team"
-msgstr "Das OE5XRX-Team"
 
 #: templates/accounts/emails/reset.subject.txt:1
 msgid "Password reset for your OE5XRX account"

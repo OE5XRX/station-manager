@@ -1,0 +1,204 @@
+"""SSO client mode: the emergency admin (local password, audited, mailed)."""
+
+import time
+from io import StringIO
+
+import pytest
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.urls import reverse
+
+from apps.accounts.models import AccountAuditLog, User
+from apps.accounts.oidc.mfa import mfa_fresh
+from tests.oidc_helpers import client_mode
+
+PASSWORD = "correct-horse-battery-staple-42"
+URL = "/emergency-login/"
+
+
+@pytest.fixture
+def emergency(settings, db):
+    client_mode(settings)
+    settings.EMERGENCY_ADMIN_USERNAME = "notfall"
+    settings.EMERGENCY_ALERT_EMAILS = ["vorstand-list@example.org"]
+    user = User.objects.create_user(username="notfall", password=PASSWORD)
+    user.membership_level = User.MembershipLevel.ADMIN
+    user.save()
+    return user
+
+
+def _login(client, username="notfall", password=PASSWORD):
+    return client.post(URL, {"username": username, "password": password})
+
+
+def test_emergency_login_success_audits_and_mails(client, emergency, mailoutbox):
+    board = User.objects.create_user(username="oe0brd", password="x", email="chair@example.org")
+    board.oidc_groups = ["vorstand"]
+    board.save()
+    other = User.objects.create_user(username="oe0oth", password="x", email="other@example.org")
+    other.oidc_groups = ["members"]
+    other.save()
+    response = client.post(
+        URL, {"username": "notfall", "password": PASSWORD}, REMOTE_ADDR="203.0.113.7"
+    )
+    assert response.status_code == 302
+    assert client.session["sso_emergency"] is True
+    assert mfa_fresh(client.session)
+    row = AccountAuditLog.objects.get(event_type=AccountAuditLog.EventType.EMERGENCY_LOGIN)
+    assert row.ip_address == "203.0.113.7"
+    assert "203.0.113.7" not in row.message and "@" not in row.message
+    recipients = {r for m in mailoutbox for r in m.to}
+    assert recipients == {"vorstand-list@example.org", "chair@example.org"}
+    assert all(m.subject == "Emergency login to station-manager" for m in mailoutbox)
+
+
+def test_mail_subject_german_for_german_recipient(client, emergency, mailoutbox):
+    board = User.objects.create_user(username="oe0brd", password="x", email="chair@example.org")
+    board.oidc_groups = ["vorstand"]
+    board.language = "de"
+    board.save()
+    _login(client)
+    subjects = {tuple(m.to): m.subject for m in mailoutbox}
+    assert subjects[("chair@example.org",)] == "Notfall-Login im station-manager"
+
+
+def test_mail_failure_does_not_block_login(client, emergency, monkeypatch):
+    def boom(*a, **k):
+        raise OSError("smtp down")
+
+    monkeypatch.setattr("apps.accounts.oidc.emergency.send_mail", boom)
+    assert _login(client).status_code == 302
+    assert "_auth_user_id" in client.session
+
+
+def test_wrong_password_rejected(client, emergency):
+    response = _login(client, password="nope")
+    assert response.status_code == 200
+    assert "_auth_user_id" not in client.session
+    assert not AccountAuditLog.objects.filter(
+        event_type=AccountAuditLog.EventType.EMERGENCY_LOGIN
+    ).exists()
+
+
+def test_other_user_password_rejected_in_client_mode(client, emergency, admin_user):
+    response = _login(client, username="admin", password="testpass123")
+    assert response.status_code == 200
+    assert "_auth_user_id" not in client.session
+
+
+def test_sso_linked_namesake_rejected(client, emergency):
+    emergency.oidc_sub = "42"
+    emergency.save()
+    assert _login(client).status_code == 200
+    assert "_auth_user_id" not in client.session
+
+
+def test_admin_login_only_emergency_in_client_mode(client, emergency, admin_user):
+    response = client.post("/en/admin/login/", {"username": "admin", "password": "testpass123"})
+    assert "_auth_user_id" not in client.session
+    assert response.status_code == 200
+    client.post("/en/admin/login/", {"username": "notfall", "password": PASSWORD})
+    assert client.session["_auth_user_id"] == str(emergency.pk)
+
+
+def test_provider_mode_password_login_unchanged(client, settings, admin_user):
+    settings.EMERGENCY_ADMIN_USERNAME = "notfall"
+    client.post("/en/admin/login/", {"username": "admin", "password": "testpass123"})
+    assert client.session["_auth_user_id"] == str(admin_user.pk)
+
+
+def test_emergency_view_404_in_provider_mode(client, settings, db):
+    settings.EMERGENCY_ADMIN_USERNAME = "notfall"
+    assert client.get(URL).status_code == 404
+
+
+def test_emergency_view_404_without_configured_name(client, settings, db):
+    client_mode(settings)
+    settings.EMERGENCY_ADMIN_USERNAME = ""
+    assert client.get(URL).status_code == 404
+
+
+def test_emergency_view_reverse_has_no_locale_prefix():
+    assert reverse("emergency_login") == URL
+
+
+def test_axes_locks_after_five_wrong_passwords(client, emergency):
+    for _ in range(5):
+        _login(client, password="wrong")
+    response = _login(client)  # correct password, but locked out
+    assert "_auth_user_id" not in client.session
+    assert response.status_code == 429 or response.status_code == 403
+
+
+def test_emergency_session_passes_stepup(client, emergency):
+    _login(client)
+    response = client.post("/en/deployments/create/", {}, HTTP_REFERER="http://testserver/en/")
+    assert "/oidc/authenticate/" not in response.get("Location", "")
+
+
+def test_emergency_mfa_expires_after_12h(client, emergency):
+    _login(client)
+    session = client.session
+    session["sso_mfa_at"] = time.time() - 13 * 3600
+    session.save()
+    response = client.post(
+        "/en/deployments/create/", {}, HTTP_REFERER="http://testserver/en/deployments/"
+    )
+    assert response["Location"].startswith("/oidc/authenticate/?stepup=1")
+
+
+def test_emergency_logout_is_local(client, emergency):
+    _login(client)
+    response = client.post("/en/accounts/logout/")
+    assert response.status_code == 302
+    assert response["Location"].endswith("?logged_out=1")
+
+
+def _run(*args, stdin=None, monkeypatch=None):
+    out = StringIO()
+    if stdin is not None:
+        monkeypatch.setattr("sys.stdin", StringIO(stdin))
+    call_command("emergency_admin", *args, stdout=out)
+    return out.getvalue()
+
+
+def test_command_creates_and_resets(settings, db, monkeypatch):
+    settings.EMERGENCY_ADMIN_USERNAME = "notfall"
+    _run(
+        "--username", "notfall", "--password-stdin", stdin=PASSWORD + "\n", monkeypatch=monkeypatch
+    )
+    user = User.objects.get(username="notfall")
+    assert user.membership_level == "admin" and user.oidc_sub is None
+    assert user.check_password(PASSWORD)
+    new = "another-long-password-0123456789"
+    _run("--username", "notfall", "--password-stdin", stdin=new + "\n", monkeypatch=monkeypatch)
+    user.refresh_from_db()
+    assert user.check_password(new)
+
+
+def test_command_interactive_prompts_twice(settings, db, monkeypatch):
+    settings.EMERGENCY_ADMIN_USERNAME = "notfall"
+    answers = iter([PASSWORD, PASSWORD])
+    monkeypatch.setattr("getpass.getpass", lambda *a: next(answers))
+    _run("--username", "notfall")
+    assert User.objects.get(username="notfall").check_password(PASSWORD)
+
+
+def test_command_refuses_other_username(settings, db, monkeypatch):
+    settings.EMERGENCY_ADMIN_USERNAME = "notfall"
+    with pytest.raises(CommandError):
+        _run("--username", "other", "--password-stdin", stdin=PASSWORD, monkeypatch=monkeypatch)
+    assert not User.objects.filter(username="other").exists()
+
+
+def test_command_short_password_refused(settings, db, monkeypatch):
+    settings.EMERGENCY_ADMIN_USERNAME = "notfall"
+    with pytest.raises(CommandError):
+        _run("--username", "notfall", "--password-stdin", stdin="short\n", monkeypatch=monkeypatch)
+
+
+def test_command_refuses_sso_linked_account(settings, db, monkeypatch):
+    settings.EMERGENCY_ADMIN_USERNAME = "notfall"
+    User.objects.create_user(username="notfall", password="x", oidc_sub="7")
+    with pytest.raises(CommandError):
+        _run("--username", "notfall", "--password-stdin", stdin=PASSWORD, monkeypatch=monkeypatch)

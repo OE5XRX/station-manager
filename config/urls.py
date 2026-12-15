@@ -9,6 +9,7 @@ from django.views.decorators.http import last_modified
 from django.views.i18n import JavaScriptCatalog
 from oauth2_provider import urls as dot_urls
 
+from apps.accounts.oidc.emergency import EmergencyLoginView
 from apps.accounts.views import set_language
 from apps.sso.views import AppGrantAuthorizationView
 
@@ -75,6 +76,8 @@ urlpatterns = [
     # redirect URI registered at the club app must not carry a locale. 404 in
     # provider mode.
     path("oidc/", include("apps.accounts.oidc.urls")),
+    # Local emergency admin (club app down); 404 outside client mode.
+    path("emergency-login/", EmergencyLoginView.as_view(), name="emergency_login"),
     path(
         "sso/", include((DOT_PROTOCOL_URLPATTERNS, "oauth2_provider"), namespace="oauth2_provider")
     ),

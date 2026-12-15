@@ -181,7 +181,8 @@ EMERGENCY_ALERT_EMAILS = [
 
 AUTHENTICATION_BACKENDS = [
     "axes.backends.AxesStandaloneBackend",
-    "django.contrib.auth.backends.ModelBackend",
+    # Provider mode: plain ModelBackend; client mode: only the emergency account.
+    "apps.accounts.oidc.backends.EmergencyModelBackend",
     # SSO client mode login at the club app; returns None in provider mode.
     "apps.accounts.oidc.backends.OidcBackend",
 ]
