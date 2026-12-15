@@ -239,12 +239,18 @@ def test_wiring_valid_token_and_known_kid_uses_cache(client, settings, user, rea
     assert real_jwks["opener"].open.call_count == 1
 
 
-def test_wiring_unknown_kid_refreshes_at_most_once_per_window(client, settings, user, real_jwks):
-    for kid in ("nope-1", "nope-2", "nope-3"):
-        assert_400(post(client, token(settings, headers={"kid": kid})))
-    # one initial fetch, no forced refresh inside the cooldown window
+def test_wiring_unknown_kid_after_fresh_fetch_is_400(client, settings, user, real_jwks):
+    # The JWKS was fetched during this very request: the kid really is unknown.
+    assert_400(post(client, token(settings, headers={"kid": "nope-1"})))
     assert real_jwks["opener"].open.call_count == 1
-    # legitimate traffic is unaffected
+
+
+def test_wiring_unknown_kid_within_cooldown_is_503_one_fetch(client, settings, user, real_jwks):
+    assert post(client, token(settings)).status_code == 200  # initial fetch
+    for kid in ("nope-1", "nope-2", "nope-3"):
+        # refresh skipped by the cooldown: possibly a rotated key, sender must retry
+        assert post(client, token(settings, headers={"kid": kid})).status_code == 503
+    assert real_jwks["opener"].open.call_count == 1
     assert post(client, token(settings)).status_code == 200
     assert real_jwks["opener"].open.call_count == 1
 

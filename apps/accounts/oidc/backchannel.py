@@ -61,6 +61,7 @@ class _RateLimitedJwkClient(jwt.PyJWKClient):
             cooldown_duration=JWKS_COOLDOWN,
         )
         self._failed_at: float | None = None
+        self._fetch_count = 0
         self._failure_lock = threading.Lock()
 
     def get_signing_keys(self, refresh: bool = False):
@@ -77,6 +78,27 @@ class _RateLimitedJwkClient(jwt.PyJWKClient):
         except Exception as exc:  # non-JSON body, garbage key set, ...
             self._record_failure()
             raise jwt.PyJWKClientConnectionError(f"unusable JWKS response: {exc}") from exc
+
+    def fetch_data(self):
+        self._fetch_count += 1
+        return super().fetch_data()
+
+    def get_signing_key(self, kid):
+        with self._client_lock:
+            fetched_before = self._fetch_count
+            try:
+                return super().get_signing_key(kid)
+            except jwt.PyJWKClientConnectionError:
+                raise
+            except jwt.PyJWKClientError as exc:
+                if self._fetch_count == fetched_before:
+                    # Unknown kid, but the forced refresh was skipped by the
+                    # cooldown: the key may just have been rotated. Tell the
+                    # sender to retry later instead of giving up (fail-open).
+                    raise jwt.PyJWKClientConnectionError(
+                        "unknown kid, JWKS refresh rate-limited"
+                    ) from exc
+                raise
 
     def _record_failure(self) -> None:
         with self._failure_lock:
@@ -155,8 +177,12 @@ class BackchannelLogoutView(ClientModeOnlyMixin, View):
             return _reject("missing or oversized token")
         try:
             claims = validate_logout_token(token)
-        except JwksUnavailableError:
-            logger.warning("sso back-channel logout: JWKS unavailable")
+        except JwksUnavailableError as exc:
+            names, err = [], exc.__cause__
+            while err is not None and len(names) < 4:
+                names.append(type(err).__name__)
+                err = err.__cause__
+            logger.warning("sso back-channel logout: JWKS unavailable (%s)", " <- ".join(names))
             return HttpResponse(status=503)
         except LogoutTokenError as exc:
             return _reject(str(exc))
