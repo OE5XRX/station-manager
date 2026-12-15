@@ -1,0 +1,172 @@
+"""SSO client mode: admin functions need a second factor from the last 12 h.
+
+``test_stepup_callback_without_mfa_shows_failed_page`` is covered by
+``tests/test_oidc_login.py::test_stepup_without_fresh_mfa_goes_to_failed_page``.
+"""
+
+import asyncio
+import time
+from importlib import import_module
+
+import pytest
+from channels.testing import WebsocketCommunicator
+from django.conf import settings as dj_settings
+from rest_framework.test import APIClient
+
+from apps.accounts.models import User
+from apps.api.models import PersonalAccessToken
+from apps.stations.models import Station
+from config.asgi import application
+from tests.oidc_helpers import client_mode
+
+DEPLOY_URL = "/en/deployments/create/"
+NEXT = "%2Fen%2Fdeployments%2Fcreate%2F"
+
+
+@pytest.fixture
+def client_settings(settings):
+    return client_mode(settings)
+
+
+def _set_mfa(client, age=0):
+    session = client.session
+    session["sso_mfa_at"] = time.time() - age
+    session.save()
+
+
+def test_provider_mode_never_requires_mfa(client, staff_user):
+    client.force_login(staff_user)
+    response = client.get(DEPLOY_URL)
+    assert response.status_code == 200
+
+
+def test_admin_without_mfa_redirected_on_deploy_post(client, client_settings, staff_user):
+    client.force_login(staff_user)
+    response = client.post(DEPLOY_URL, {}, HTTP_REFERER="http://testserver/en/deployments/")
+    assert response.status_code == 302
+    assert response["Location"] == ("/oidc/authenticate/?stepup=1&next=%2Fen%2Fdeployments%2F")
+
+
+def test_get_steps_up_to_the_full_path(client, client_settings, staff_user):
+    client.force_login(staff_user)
+    response = client.get(DEPLOY_URL)
+    assert response["Location"] == f"/oidc/authenticate/?stepup=1&next={NEXT}"
+
+
+def test_post_without_referer_goes_to_dashboard(client, client_settings, staff_user):
+    client.force_login(staff_user)
+    response = client.post(DEPLOY_URL, {}, HTTP_REFERER="http://evil.example.org/x")
+    assert response["Location"] == "/oidc/authenticate/?stepup=1&next=%2Fen%2F"
+
+
+def test_admin_with_fresh_mfa_passes(client, client_settings, staff_user):
+    client.force_login(staff_user)
+    _set_mfa(client)
+    assert client.get(DEPLOY_URL).status_code == 200
+
+
+def test_mfa_older_than_12h_redirects(client, client_settings, staff_user):
+    client.force_login(staff_user)
+    _set_mfa(client, age=dj_settings.SSO_MFA_MAX_AGE + 1)
+    assert client.get(DEPLOY_URL).status_code == 302
+
+
+def test_member_radio_use_needs_no_mfa(client, client_settings, member_user, station):
+    from apps.accounts.oidc.stepup import mfa_required
+
+    assert mfa_required(member_user, "control", "use") is False
+    client.force_login(member_user)
+    assert client.get("/en/stations/").status_code == 200
+
+
+def test_denied_user_gets_normal_denial_not_stepup(client, client_settings, member_user):
+    client.force_login(member_user)
+    assert client.get(DEPLOY_URL).status_code == 403
+
+
+def test_htmx_gets_hx_redirect(client, client_settings, staff_user):
+    client.force_login(staff_user)
+    response = client.get(DEPLOY_URL, HTTP_HX_REQUEST="true")
+    assert response.status_code == 200
+    assert response["HX-Redirect"] == f"/oidc/authenticate/?stepup=1&next={NEXT}"
+
+
+@pytest.fixture
+def archive_url(image_release):
+    return f"/api/v1/images/{image_release.pk}/archive/"
+
+
+def test_api_session_auth_mfa_required_403(client, client_settings, admin_user, archive_url):
+    client.force_login(admin_user)
+    response = client.post(archive_url)
+    assert response.status_code == 403
+    body = response.json()
+    assert body["code"] == "mfa_required"
+    assert body["stepup_url"] == "/oidc/authenticate/?stepup=1"
+
+
+def test_api_session_auth_with_fresh_mfa_passes(client, client_settings, admin_user, archive_url):
+    client.force_login(admin_user)
+    _set_mfa(client)
+    assert client.post(archive_url).status_code != 403
+
+
+def test_api_token_auth_not_stepped_up(client_settings, admin_user, archive_url):
+    _, raw = PersonalAccessToken.issue(admin_user, name="ci")
+    api = APIClient()
+    response = api.post(archive_url, HTTP_AUTHORIZATION=f"Bearer {raw}")
+    assert response.status_code != 403
+
+
+def test_staff_api_token_creation_requires_mfa(client, client_settings, staff_user):
+    client.force_login(staff_user)
+    response = client.post("/en/accounts/api-tokens/", {"name": "x"})
+    assert response.status_code == 302
+    assert response["Location"].startswith("/oidc/authenticate/?stepup=1")
+    assert not PersonalAccessToken.objects.filter(user=staff_user).exists()
+    _set_mfa(client)
+    assert client.post("/en/accounts/api-tokens/", {"name": "x"}).status_code == 200
+
+
+def test_member_api_token_creation_no_mfa(client, client_settings, member_user):
+    client.force_login(member_user)
+    assert client.post("/en/accounts/api-tokens/", {"name": "x"}).status_code == 200
+
+
+def test_mfa_required_is_off_in_provider_mode(admin_user):
+    from apps.accounts.oidc.stepup import mfa_required
+
+    assert mfa_required(admin_user, "users", "manage") is False
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("fresh", [False, True])
+def test_terminal_ws_without_mfa_closed_4403(settings, fresh):
+    client_mode(settings)
+    station = Station.objects.create(name="s-mfa", status="offline")
+    user = User.objects.create(username="u_adm_mfa", membership_level=User.MembershipLevel.ADMIN)
+
+    store = import_module(settings.SESSION_ENGINE).SessionStore()
+    if fresh:
+        store["sso_mfa_at"] = time.time()
+    store.create()
+    cookie = f"{settings.SESSION_COOKIE_NAME}={store.session_key}".encode()
+
+    async def scenario():
+        comm = WebsocketCommunicator(
+            application, f"/ws/terminal/{station.id}/", headers=[(b"cookie", cookie)]
+        )
+        comm.scope["user"] = user
+        connected, _ = await comm.connect()
+        assert connected is True
+        msg = await comm.receive_json_from()
+        if fresh:
+            assert msg["code"] != "mfa_required"  # got past the gate (offline station)
+        else:
+            assert msg["type"] == "error"
+            assert msg["code"] == "mfa_required"
+            out = await comm.receive_output()
+            assert out == {"type": "websocket.close", "code": 4403}
+        await comm.disconnect()
+
+    asyncio.run(scenario())

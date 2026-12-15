@@ -233,6 +233,11 @@ class StepUpFailedView(TemplateView):
             raise Http404
         return super().dispatch(request, *args, **kwargs)
 
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["profile_url"] = settings.SSO_PROFILE_URL
+        return ctx
+
 
 class ProfileView(AreaPermissionMixin, TemplateView):
     area = "profile"

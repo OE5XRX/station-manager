@@ -581,8 +581,10 @@ def test_token_request_uses_pkce_verifier_and_basic_auth(client, client_settings
     assert (auth.username, auth.password) == (CLIENT_ID, "test-client-secret")
 
 
-def test_admin_post_without_mfa_steps_up_to_the_path_only(client, client_settings, admin_user):
+def test_admin_post_without_mfa_steps_up_and_returns_to_the_dashboard(
+    client, client_settings, admin_user
+):
     client.force_login(admin_user)
     response = client.post("/en/admin/login/?next=/en/admin/", {"a": "b"})
     assert response.status_code == 302
-    assert response["Location"] == "/oidc/authenticate/?stepup=1&next=%2Fen%2Fadmin%2Flogin%2F"
+    assert response["Location"] == "/oidc/authenticate/?stepup=1&next=%2Fen%2F"

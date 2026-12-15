@@ -10,6 +10,11 @@
     </div>
     <div class="panel-body">
       <p>{% trans "This area needs a confirmed second factor at your club account." %}</p>
+      <p>{% trans "Set up a second factor in your club profile, then try again. A second factor you confirmed within the last 12 hours is enough." %}</p>
+      <p>
+        {% if profile_url %}<a class="btn btn-primary" href="{{ profile_url }}">{% trans "Open club profile" %}</a>{% endif %}
+        <a class="btn" href="{% url 'dashboard:index' %}">{% trans "Back to the overview" %}</a>
+      </p>
     </div>
   </section>
 {% endblock %}

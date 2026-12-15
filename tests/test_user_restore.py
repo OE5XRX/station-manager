@@ -3,6 +3,8 @@
 Sub-Spec 2b §5.
 """
 
+import time
+
 import pytest
 from django.urls import reverse
 from django.utils import timezone
@@ -83,6 +85,9 @@ class TestRestore:
             password="x",
         )
         client.force_login(admin)
+        session = client.session  # client mode: users.manage needs a fresh second factor
+        session["sso_mfa_at"] = time.time()
+        session.save()
         client.post(reverse("accounts:user_restore", kwargs={"pk": deleted_member.pk}))
         deleted_member.refresh_from_db()
         assert deleted_member.deleted_at is None  # e-mail is no longer unique

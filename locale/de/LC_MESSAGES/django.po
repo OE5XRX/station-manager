@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 07:01+0100\n"
+"POT-Creation-Date: 2026-12-15 20:31+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -458,15 +458,21 @@ msgstr "Passwort zurücksetzen"
 msgid "Email verification"
 msgstr "E-Mail-Bestätigung"
 
-#: apps/accounts/permissions.py:63 apps/dashboard/apps.py:8
+#: apps/accounts/oidc/stepup.py:48
+msgid "This action needs a second factor confirmed within the last 12 hours."
+msgstr ""
+"Für diese Aktion brauchst Du einen zweiten Faktor, den Du innerhalb der "
+"letzten 12 Stunden bestätigt hast."
+
+#: apps/accounts/permissions.py:66 apps/dashboard/apps.py:8
 msgid "Dashboard"
 msgstr "Dashboard"
 
-#: apps/accounts/permissions.py:64
+#: apps/accounts/permissions.py:67
 msgid "Own profile"
 msgstr "Eigenes Profil"
 
-#: apps/accounts/permissions.py:66
+#: apps/accounts/permissions.py:69
 #: apps/accounts/templates/accounts/user_detail.html:278
 #: apps/audit/templates/audit/audit_list.html:30 apps/stations/apps.py:8
 #: apps/stations/templates/stations/group_confirm_delete.html:23
@@ -488,41 +494,41 @@ msgstr "Eigenes Profil"
 msgid "Stations"
 msgstr "Stationen"
 
-#: apps/accounts/permissions.py:69
+#: apps/accounts/permissions.py:72
 msgid "Create/edit stations, logbook, photos, station audit"
 msgstr "Stationen anlegen/bearbeiten, Logbuch, Fotos, Stations-Audit"
 
-#: apps/accounts/permissions.py:72
+#: apps/accounts/permissions.py:75
 msgid "Station control"
 msgstr "Stationssteuerung"
 
-#: apps/accounts/permissions.py:77
+#: apps/accounts/permissions.py:80
 msgid "Operate a station (lock, PTT, microphone)"
 msgstr "Station bedienen (Sperre, PTT, Mikrofon)"
 
-#: apps/accounts/permissions.py:78
+#: apps/accounts/permissions.py:81
 msgid "Calibrate a station (filters, volume, audio diagnostics)"
 msgstr "Station kalibrieren (Filter, Lautstärke, Audio-Diagnose)"
 
-#: apps/accounts/permissions.py:81
+#: apps/accounts/permissions.py:84
 #: apps/stations/templates/stations/station_detail.html:114
 #: apps/tunnel/apps.py:8
 msgid "Terminal"
 msgstr "Terminal"
 
-#: apps/accounts/permissions.py:81
+#: apps/accounts/permissions.py:84
 msgid "Open a root shell"
 msgstr "Root-Shell öffnen"
 
-#: apps/accounts/permissions.py:83
+#: apps/accounts/permissions.py:86
 msgid "Regions & assignments"
 msgstr "Regionen & Zuweisungen"
 
-#: apps/accounts/permissions.py:86
+#: apps/accounts/permissions.py:89
 msgid "Manage regions and assignments"
 msgstr "Regionen und Zuweisungen verwalten"
 
-#: apps/accounts/permissions.py:89
+#: apps/accounts/permissions.py:92
 #: apps/dashboard/templates/dashboard/index.html:70 apps/deployments/apps.py:8
 #: apps/deployments/templates/deployments/deployment_detail.html:7
 #: apps/deployments/templates/deployments/deployment_form.html:7
@@ -536,34 +542,34 @@ msgstr "Regionen und Zuweisungen verwalten"
 msgid "Deployments"
 msgstr "Deployments"
 
-#: apps/accounts/permissions.py:92
+#: apps/accounts/permissions.py:95
 msgid "Trigger/cancel deployments"
 msgstr "Deployments auslösen/abbrechen"
 
-#: apps/accounts/permissions.py:95 apps/rollouts/apps.py:8
+#: apps/accounts/permissions.py:98 apps/rollouts/apps.py:8
 msgid "Rollouts"
 msgstr "Rollouts"
 
-#: apps/accounts/permissions.py:98
+#: apps/accounts/permissions.py:101
 msgid "Edit rollout sequence, group upgrade"
 msgstr "Rollout-Sequenz bearbeiten, Gruppen-Upgrade"
 
-#: apps/accounts/permissions.py:101 apps/images/apps.py:8
+#: apps/accounts/permissions.py:104 apps/images/apps.py:8
 #: apps/rollouts/templates/rollouts/upgrade_dashboard.html:43
 #: templates/includes/sidebar.html:165
 msgid "Images"
 msgstr "Images"
 
-#: apps/accounts/permissions.py:104
+#: apps/accounts/permissions.py:107
 msgid "Import/archive images, mark as latest"
 msgstr "Images importieren/archivieren, als neueste markieren"
 
-#: apps/accounts/permissions.py:106 apps/provisioning/apps.py:8
+#: apps/accounts/permissions.py:109 apps/provisioning/apps.py:8
 #: apps/provisioning/templates/provisioning/_provisioning_section.html:5
 msgid "Provisioning"
 msgstr "Provisionierung"
 
-#: apps/accounts/permissions.py:108
+#: apps/accounts/permissions.py:111
 #: apps/monitoring/templates/monitoring/alert_list.html:4
 #: apps/monitoring/templates/monitoring/alert_list.html:9
 #: apps/monitoring/templates/monitoring/alert_list.html:16
@@ -573,25 +579,25 @@ msgstr "Provisionierung"
 msgid "Alerts"
 msgstr "Alarme"
 
-#: apps/accounts/permissions.py:108
+#: apps/accounts/permissions.py:111
 msgid "Acknowledge/resolve alerts"
 msgstr "Alarme quittieren/auflösen"
 
-#: apps/accounts/permissions.py:111
+#: apps/accounts/permissions.py:114
 #: apps/monitoring/templates/monitoring/alert_settings.html:4
 #: apps/monitoring/templates/monitoring/alert_settings.html:16
 msgid "Alert rules"
 msgstr "Alarmregeln"
 
-#: apps/accounts/permissions.py:114
+#: apps/accounts/permissions.py:117
 msgid "Configure alert rules and notifications"
 msgstr "Alarmregeln und Benachrichtigungen konfigurieren"
 
-#: apps/accounts/permissions.py:117
+#: apps/accounts/permissions.py:120
 msgid "Modules & firmware"
 msgstr "Module & Firmware"
 
-#: apps/accounts/permissions.py:122
+#: apps/accounts/permissions.py:125
 msgid ""
 "Confirm modules, import/archive firmware, module types, target versions, "
 "release quarantine"
@@ -599,7 +605,7 @@ msgstr ""
 "Module bestätigen, Firmware importieren/archivieren, Modultypen, Soll-"
 "Versionen, Release-Quarantäne"
 
-#: apps/accounts/permissions.py:128
+#: apps/accounts/permissions.py:131
 #: apps/control/templates/control/_repeater_panel.html:21
 #: apps/repeaters/apps.py:9
 #: apps/repeaters/templates/repeaters/repeater_confirm_deactivate.html:9
@@ -612,11 +618,11 @@ msgstr ""
 msgid "Repeaters"
 msgstr "Repeater"
 
-#: apps/accounts/permissions.py:131
+#: apps/accounts/permissions.py:134
 msgid "Create/edit repeaters"
 msgstr "Repeater anlegen/bearbeiten"
 
-#: apps/accounts/permissions.py:134 apps/passive/apps.py:9
+#: apps/accounts/permissions.py:137 apps/passive/apps.py:9
 #: apps/passive/templates/passive/aprs.html:4
 #: apps/passive/templates/passive/aprs.html:9
 #: apps/stations/templates/stations/station_form.html:106
@@ -624,33 +630,33 @@ msgstr "Repeater anlegen/bearbeiten"
 msgid "Passive services"
 msgstr "Passive Dienste"
 
-#: apps/accounts/permissions.py:137
+#: apps/accounts/permissions.py:140
 msgid "Manage passive services"
 msgstr "Passive Dienste verwalten"
 
-#: apps/accounts/permissions.py:140
+#: apps/accounts/permissions.py:143
 #: apps/control/templates/control/_sstv_panel.html:19
 #: apps/control/templates/control/_sstv_panel.html:46 apps/sstv/apps.py:9
 msgid "SSTV"
 msgstr "SSTV"
 
-#: apps/accounts/permissions.py:145
+#: apps/accounts/permissions.py:148
 msgid "Receive and send SSTV pictures"
 msgstr "SSTV-Bilder empfangen und senden"
 
-#: apps/accounts/permissions.py:146
+#: apps/accounts/permissions.py:149
 msgid "Delete any SSTV picture"
 msgstr "Beliebige SSTV-Bilder löschen"
 
-#: apps/accounts/permissions.py:150
+#: apps/accounts/permissions.py:153
 msgid "SSTV diagnostics"
 msgstr "SSTV-Diagnose"
 
-#: apps/accounts/permissions.py:152
+#: apps/accounts/permissions.py:155
 msgid "Record and download SSTV receive audio"
 msgstr "SSTV-Empfangsaudio aufnehmen und herunterladen"
 
-#: apps/accounts/permissions.py:154
+#: apps/accounts/permissions.py:157
 #: apps/accounts/templates/accounts/user_confirm_soft_delete.html:7
 #: apps/accounts/templates/accounts/user_detail.html:13
 #: apps/accounts/templates/accounts/user_form.html:7
@@ -661,21 +667,21 @@ msgstr "SSTV-Empfangsaudio aufnehmen und herunterladen"
 msgid "Users"
 msgstr "Benutzer"
 
-#: apps/accounts/permissions.py:154
+#: apps/accounts/permissions.py:157
 msgid "Manage users"
 msgstr "Benutzer verwalten"
 
-#: apps/accounts/permissions.py:155
+#: apps/accounts/permissions.py:158
 #: apps/accounts/templates/accounts/api_token_created.html:11
 #: apps/accounts/templates/accounts/user_detail.html:184
 msgid "API tokens"
 msgstr "API-Tokens"
 
-#: apps/accounts/permissions.py:155
+#: apps/accounts/permissions.py:158
 msgid "Create API tokens"
 msgstr "API-Tokens erstellen"
 
-#: apps/accounts/permissions.py:156
+#: apps/accounts/permissions.py:159
 #: apps/accounts/templates/accounts/user_detail.html:375
 #: apps/audit/templates/audit/audit_list.html:4
 #: apps/audit/templates/audit/audit_list.html:9
@@ -684,32 +690,32 @@ msgstr "API-Tokens erstellen"
 msgid "Audit log"
 msgstr "Audit-Log"
 
-#: apps/accounts/permissions.py:157
+#: apps/accounts/permissions.py:160
 msgid "SSO administration"
 msgstr "SSO-Verwaltung"
 
-#: apps/accounts/permissions.py:160
+#: apps/accounts/permissions.py:163
 msgid "view"
 msgstr "ansehen"
 
-#: apps/accounts/permissions.py:160
+#: apps/accounts/permissions.py:163
 msgid "operate"
 msgstr "bedienen"
 
-#: apps/accounts/permissions.py:160
+#: apps/accounts/permissions.py:163
 msgid "manage"
 msgstr "verwalten"
 
-#: apps/accounts/permissions.py:202
+#: apps/accounts/permissions.py:205
 msgid "nobody"
 msgstr "niemand"
 
-#: apps/accounts/permissions.py:288
+#: apps/accounts/permissions.py:291
 #, python-format
 msgid "Permission denied — %(what)s is not available to anyone."
 msgstr "Keine Berechtigung — %(what)s ist für niemanden freigegeben."
 
-#: apps/accounts/permissions.py:292
+#: apps/accounts/permissions.py:295
 #, python-format
 msgid ""
 "Permission denied — %(what)s requires %(need)s, you are %(have)s. If you "
@@ -718,7 +724,7 @@ msgstr ""
 "Keine Berechtigung — %(what)s erfordert %(need)s, du bist %(have)s. Wenn du "
 "glaubst, dass das falsch ist, wende dich an einen Admin."
 
-#: apps/accounts/permissions.py:617
+#: apps/accounts/permissions.py:642
 msgid "Permission could not be checked."
 msgstr "Berechtigung konnte nicht geprüft werden."
 
@@ -1362,6 +1368,23 @@ msgstr ""
 "Dieser Bereich braucht einen bestätigten zweiten Faktor in deinem "
 "Vereinskonto."
 
+#: apps/accounts/templates/accounts/stepup_failed.html:13
+msgid ""
+"Set up a second factor in your club profile, then try again. A second factor "
+"you confirmed within the last 12 hours is enough."
+msgstr ""
+"Richte in Deinem Vereinsprofil einen zweiten Faktor ein und versuche es dann "
+"erneut. Ein zweiter Faktor, den Du innerhalb der letzten 12 Stunden "
+"bestätigt hast, genügt."
+
+#: apps/accounts/templates/accounts/stepup_failed.html:15
+msgid "Open club profile"
+msgstr "Vereinsprofil öffnen"
+
+#: apps/accounts/templates/accounts/stepup_failed.html:16
+msgid "Back to the overview"
+msgstr "Zurück zur Übersicht"
+
 #: apps/accounts/templates/accounts/user_confirm_hard_purge.html:4
 msgid "Hard-purge user"
 msgstr "Benutzer endgültig löschen"
@@ -1856,11 +1879,11 @@ msgstr "Topologie"
 msgid "DELETED %(date)s"
 msgstr "GELÖSCHT %(date)s"
 
-#: apps/accounts/views.py:264
+#: apps/accounts/views.py:269
 msgid "Unknown form."
 msgstr "Unbekanntes Formular."
 
-#: apps/accounts/views.py:291
+#: apps/accounts/views.py:296
 #, python-format
 msgid ""
 "Confirmation link sent to %(new)s. Until you click it, %(old)s stays active."
@@ -1868,27 +1891,27 @@ msgstr ""
 "Bestätigungslink an %(new)s gesendet. Bis du ihn anklickst, bleibt %(old)s "
 "aktiv."
 
-#: apps/accounts/views.py:298
+#: apps/accounts/views.py:303
 msgid "Identity updated."
 msgstr "Identität aktualisiert."
 
-#: apps/accounts/views.py:347
+#: apps/accounts/views.py:352
 msgid "Profile updated."
 msgstr "Profil aktualisiert."
 
-#: apps/accounts/views.py:367
+#: apps/accounts/views.py:372
 msgid "Address updated."
 msgstr "Adresse aktualisiert."
 
-#: apps/accounts/views.py:451
+#: apps/accounts/views.py:456
 msgid "Password updated successfully."
 msgstr "Passwort erfolgreich aktualisiert."
 
-#: apps/accounts/views.py:506
+#: apps/accounts/views.py:511
 msgid "Password set. Welcome to OE5XRX."
 msgstr "Passwort gesetzt. Willkommen bei OE5XRX."
 
-#: apps/accounts/views.py:531
+#: apps/accounts/views.py:536
 msgid ""
 "Link invalid or expired. Ask an admin for a new Welcome link, or request a "
 "password reset."
@@ -1896,28 +1919,28 @@ msgstr ""
 "Link ungültig oder abgelaufen. Bitte einen Admin um einen neuen Willkommens-"
 "Link oder fordere ein Zurücksetzen des Passworts an."
 
-#: apps/accounts/views.py:569 apps/accounts/views.py:595
-#: apps/accounts/views.py:598
+#: apps/accounts/views.py:574 apps/accounts/views.py:600
+#: apps/accounts/views.py:603
 msgid "Email verification link invalid or expired."
 msgstr "Link zur E-Mail-Bestätigung ungültig oder abgelaufen."
 
-#: apps/accounts/views.py:574
+#: apps/accounts/views.py:579
 msgid "Email verification token has no target address."
 msgstr "Das Token zur E-Mail-Bestätigung hat keine Zieladresse."
 
-#: apps/accounts/views.py:606 apps/accounts/views.py:626
+#: apps/accounts/views.py:611 apps/accounts/views.py:631
 #, python-format
 msgid "Cannot verify: another account is already using %(email)s."
 msgstr ""
 "Bestätigung nicht möglich: %(email)s wird bereits von einem anderen Konto "
 "verwendet."
 
-#: apps/accounts/views.py:640
+#: apps/accounts/views.py:645
 #, python-format
 msgid "Email updated to %(email)s."
 msgstr "E-Mail-Adresse auf %(email)s geändert."
 
-#: apps/accounts/views.py:721
+#: apps/accounts/views.py:726
 #, python-format
 msgid ""
 "If %(email)s is a registered account, a password reset link has been sent. "
@@ -1926,48 +1949,48 @@ msgstr ""
 "Falls %(email)s zu einem registrierten Konto gehört, wurde ein Link zum "
 "Zurücksetzen des Passworts gesendet. Sieh in deinem Posteingang nach."
 
-#: apps/accounts/views.py:765
+#: apps/accounts/views.py:770
 msgid "User already has a password set."
 msgstr "Der Benutzer hat bereits ein Passwort gesetzt."
 
-#: apps/accounts/views.py:770
+#: apps/accounts/views.py:775
 msgid "Cannot resend Welcome: user is deactivated. Re-activate first."
 msgstr ""
 "Willkommens-Mail kann nicht erneut gesendet werden: Benutzer ist "
 "deaktiviert. Aktiviere ihn zuerst wieder."
 
-#: apps/accounts/views.py:776
+#: apps/accounts/views.py:781
 msgid "Cannot resend Welcome: user has no email address. Set one first."
 msgstr ""
 "Willkommens-Mail kann nicht erneut gesendet werden: Benutzer hat keine E-"
 "Mail-Adresse. Trag zuerst eine ein."
 
-#: apps/accounts/views.py:797
+#: apps/accounts/views.py:802
 msgid "Welcome link re-sent."
 msgstr "Willkommens-Link erneut gesendet."
 
-#: apps/accounts/views.py:930
+#: apps/accounts/views.py:935
 #, python-format
 msgid "User created. Welcome link sent to %(email)s."
 msgstr "Benutzer angelegt. Willkommens-Link an %(email)s gesendet."
 
-#: apps/accounts/views.py:936
+#: apps/accounts/views.py:941
 msgid "Create User"
 msgstr "Benutzer anlegen"
 
-#: apps/accounts/views.py:978
+#: apps/accounts/views.py:983
 msgid "User updated successfully."
 msgstr "Benutzer erfolgreich aktualisiert."
 
-#: apps/accounts/views.py:1002
+#: apps/accounts/views.py:1007
 msgid "Edit User"
 msgstr "Benutzer bearbeiten"
 
-#: apps/accounts/views.py:1122
+#: apps/accounts/views.py:1127
 msgid "You cannot delete your own account."
 msgstr "Du kannst dein eigenes Konto nicht löschen."
 
-#: apps/accounts/views.py:1152
+#: apps/accounts/views.py:1157
 #, python-format
 msgid ""
 "User soft-deleted. Free positions:\n"
@@ -1978,11 +2001,11 @@ msgstr ""
 "%(lines)s\n"
 "Bei Bedarf neu zuweisen."
 
-#: apps/accounts/views.py:1156
+#: apps/accounts/views.py:1161
 msgid "User soft-deleted."
 msgstr "Benutzer soft-gelöscht."
 
-#: apps/accounts/views.py:1202
+#: apps/accounts/views.py:1207
 #, python-format
 msgid ""
 "Cannot restore: another active user (%(other)s) is using %(email)s. Either "
@@ -1992,7 +2015,7 @@ msgstr ""
 "verwendet %(email)s. Ändere zuerst die E-Mail-Adresse von %(other)s oder "
 "aktualisiere die E-Mail-Adresse von %(name)s vor dem Wiederherstellen."
 
-#: apps/accounts/views.py:1225
+#: apps/accounts/views.py:1230
 #, python-format
 msgid ""
 "Cannot restore: another active user is using callsign %(name)s. Soft-delete "
@@ -2001,7 +2024,7 @@ msgstr ""
 "Wiederherstellen nicht möglich: Ein anderer aktiver Benutzer verwendet das "
 "Rufzeichen %(name)s. Soft-lösche oder benenne ihn zuerst um."
 
-#: apps/accounts/views.py:1263
+#: apps/accounts/views.py:1268
 #, python-format
 msgid ""
 "Cannot restore %(name)s: a conflicting active user was created in the "
@@ -2011,7 +2034,7 @@ msgstr ""
 "kollidierender aktiver Benutzer angelegt. Lade die Seite neu, um den "
 "aktuellen Stand zu sehen."
 
-#: apps/accounts/views.py:1273
+#: apps/accounts/views.py:1278
 #, python-format
 msgid ""
 "User %(name)s restored. Topology assignments were revoked at delete-time and "
@@ -2020,7 +2043,7 @@ msgstr ""
 "Benutzer %(name)s wiederhergestellt. Topologie-Zuweisungen wurden beim "
 "Löschen widerrufen und müssen neu vergeben werden."
 
-#: apps/accounts/views.py:1368
+#: apps/accounts/views.py:1373
 msgid "User permanently purged."
 msgstr "Benutzer endgültig gelöscht."
 

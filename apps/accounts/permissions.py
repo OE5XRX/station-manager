@@ -23,7 +23,10 @@ from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.db import transaction
 from django.utils import translation
 from django.utils.translation import gettext_lazy as _
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import BasePermission
+
+from apps.accounts.oidc.stepup import MfaRequired  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -390,6 +393,14 @@ def resolve_verb(view, method: str) -> str:
     return "view" if method in SAFE_METHODS else "manage"
 
 
+def _needs_stepup(request, area: str, verb: str) -> bool:
+    """Client mode: guarded admin function without a fresh second factor."""
+    from apps.accounts.oidc.mfa import mfa_fresh
+    from apps.accounts.oidc.stepup import mfa_required
+
+    return mfa_required(request.user, area, verb) and not mfa_fresh(request.session)
+
+
 class AreaPermissionMixin:
     """Leftmost base of every Django CBV. Declare ``area`` (+ optional ``verb``/``verbs``)."""
 
@@ -413,6 +424,10 @@ class AreaPermissionMixin:
             return self.http_method_not_allowed(request, *args, **kwargs)
         area, verb = self.get_area_verb()
         require(request.user, area, verb, request=request, channel="web")
+        if _needs_stepup(request, area, verb):
+            from apps.accounts.oidc.stepup import stepup_redirect
+
+            return stepup_redirect(request)
         return super().dispatch(request, *args, **kwargs)
 
 
@@ -428,6 +443,10 @@ def area_permission(area: str, verb: str | None = None):
                 return redirect_to_login(request.get_full_path())
             used = verb or ("view" if request.method.upper() in SAFE_METHODS else "manage")
             require(request.user, area, used, request=request, channel="web")
+            if _needs_stepup(request, area, used):
+                from apps.accounts.oidc.stepup import stepup_redirect
+
+                return stepup_redirect(request)
             return func(request, *args, **kwargs)
 
         wrapper.area = area
@@ -477,14 +496,20 @@ class AreaPermission(BasePermission):
         if allowed is not None and request.method.upper() not in allowed:
             return True
         require(user, view.area, verb, request=request, channel="api")
+        # Only browser sessions are stepped up; PATs and device keys are not.
+        if isinstance(getattr(request, "successful_authenticator", None), SessionAuthentication):
+            from apps.accounts.oidc.stepup import check_session_mfa
+
+            check_session_mfa(request.session, user, view.area, verb)
         return True
 
     def has_object_permission(self, request, view, obj):
         return True
 
 
-def ws_denied_frame(exc: AreaDenied, request_id=None) -> dict:
-    frame = {"type": "error", "code": "forbidden", "message": str(exc)}
+def ws_denied_frame(exc: PermissionDenied, request_id=None) -> dict:
+    code = getattr(exc, "code", "forbidden")
+    frame = {"type": "error", "code": code, "message": str(exc)}
     if request_id is not None:
         frame["request_id"] = request_id
     return frame
@@ -639,6 +664,10 @@ class AreaConsumerMixin:
             method=f"WS {verb}",
             ip=_ws_client_ip(self.scope),
         )
+        from apps.accounts.oidc.stepup import check_session_mfa
+
+        # Runs in a sync thread: the lazy session may hit the DB here.
+        check_session_mfa(self.scope.get("session"), user, area, verb)
 
     async def area_allows(
         self, verb, *, area=None, request_id=None, notify=True, user=None
@@ -659,7 +688,7 @@ class AreaConsumerMixin:
         user = user or AnonymousUser()
         try:
             await database_sync_to_async(self._check)(user, area or self.area, verb)
-        except AreaDenied as exc:
+        except (AreaDenied, MfaRequired) as exc:
             if notify:
                 await self.send(text_data=json.dumps(ws_denied_frame(exc, request_id)))
             return False

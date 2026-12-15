@@ -475,6 +475,7 @@ class SsoModeMiddleware:
     def process_view(self, request, view_func, view_args, view_kwargs):
         from apps.accounts.oidc.mfa import mfa_fresh
         from apps.accounts.oidc.mode import is_client_mode
+        from apps.accounts.oidc.stepup import stepup_redirect
 
         if not is_client_mode():
             return None
@@ -483,10 +484,4 @@ class SsoModeMiddleware:
         user = getattr(request, "user", None)
         if user is None or not user.is_authenticated or mfa_fresh(request.session):
             return None
-        next_url = request.get_full_path() if request.method in ("GET", "HEAD") else request.path
-        url = (
-            reverse("oidc_authentication_init")
-            + "?"
-            + urlencode({"stepup": "1", "next": next_url})
-        )
-        return redirect(url)
+        return stepup_redirect(request)
