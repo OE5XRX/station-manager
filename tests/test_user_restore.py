@@ -53,12 +53,30 @@ class TestRestore:
         resp = client.post(reverse("accounts:user_restore", kwargs={"pk": active.pk}))
         assert resp.status_code == 404
 
-    def test_restore_allowed_when_email_matches_active_user(
+    def test_restore_blocked_when_email_conflicts_with_active_user(
         self,
         client,
         admin,
         deleted_member,
     ):
+        User.objects.create_user(
+            username="OE5NEW",
+            email="dead@example.org",
+            password="x",
+        )
+        client.force_login(admin)
+        client.post(reverse("accounts:user_restore", kwargs={"pk": deleted_member.pk}))
+        deleted_member.refresh_from_db()
+        assert deleted_member.deleted_at is not None  # still soft-deleted
+
+    def test_restore_allowed_when_email_matches_active_user(
+        self,
+        client,
+        settings,
+        admin,
+        deleted_member,
+    ):
+        settings.SSO_MODE = "client"
         User.objects.create_user(
             username="OE5NEW",
             email="dead@example.org",

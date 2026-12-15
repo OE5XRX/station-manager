@@ -40,6 +40,7 @@ from .forms import (
 from .geocoding import geocode_address, lat_lon_to_locator
 from .language import is_supported_language, localized_url, set_language_cookie
 from .models import AccountAuditLog
+from .oidc.mode import is_client_mode
 from .permissions import AreaPermissionMixin, can, permission_exempt
 from .visibility import directory_queryset
 
@@ -1124,6 +1125,38 @@ class UserRestoreView(AreaPermissionMixin, View):
             pk=pk,
             deleted_at__isnull=False,
         )
+        # Email-conflict check: another active user grabbed the email?
+        # Skip when target.email is empty — the DB unique constraint
+        # explicitly excludes empty emails (~Q(email="")), so two users
+        # with blank emails coexist legally. Without this guard, the
+        # ProfileIdentityForm.clean_email check + restore would block
+        # any restore on a no-email user whenever any other active user
+        # also has a blank email (which is common for legacy rows).
+        clashing_email = None
+        # E-mail is only unique in provider mode (client mode: SSO owns identity).
+        if target.email and not is_client_mode():
+            clashing_email = (
+                User.objects.active()
+                .filter(email__iexact=target.email)
+                .exclude(pk=target.pk)
+                .first()
+            )
+        if clashing_email:
+            messages.error(
+                request,
+                _(
+                    "Cannot restore: another active user (%(other)s) is using "
+                    "%(email)s. Either change %(other)s's email first, or update "
+                    "%(name)s's email before restoring."
+                )
+                % {
+                    "other": clashing_email.username,
+                    "email": target.email,
+                    "name": target.username,
+                },
+            )
+            return redirect("accounts:user_detail", pk=pk)
+
         # Username-conflict check
         clashing_username = (
             User.objects.active()

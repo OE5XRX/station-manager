@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 06:18+0100\n"
+"POT-Creation-Date: 2026-12-15 06:44+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -120,11 +120,11 @@ msgstr ""
 msgid "A user with that username already exists."
 msgstr "Es gibt bereits einen Benutzer mit diesem Benutzernamen."
 
-#: apps/accounts/models.py:86 config/settings/base.py:201
+#: apps/accounts/models.py:86 config/settings/base.py:199
 msgid "English"
 msgstr "Englisch"
 
-#: apps/accounts/models.py:87 config/settings/base.py:202
+#: apps/accounts/models.py:87 config/settings/base.py:200
 msgid "German"
 msgstr "Deutsch"
 
@@ -250,180 +250,180 @@ msgstr "Benutzer"
 msgid "users"
 msgstr "Benutzer"
 
-#: apps/accounts/models.py:290
+#: apps/accounts/models.py:293
 msgid "Membership Promoted"
 msgstr "Mitgliedsstufe angehoben"
 
-#: apps/accounts/models.py:291
+#: apps/accounts/models.py:294
 msgid "Membership Demoted"
 msgstr "Mitgliedsstufe herabgesetzt"
 
-#: apps/accounts/models.py:292
+#: apps/accounts/models.py:295
 msgid "Region Assignment Created"
 msgstr "Regions-Zuweisung angelegt"
 
-#: apps/accounts/models.py:293
+#: apps/accounts/models.py:296
 msgid "Region Assignment Revoked"
 msgstr "Regions-Zuweisung widerrufen"
 
-#: apps/accounts/models.py:294
+#: apps/accounts/models.py:297
 msgid "Region Created"
 msgstr "Region angelegt"
 
-#: apps/accounts/models.py:295
+#: apps/accounts/models.py:298
 msgid "Region Updated"
 msgstr "Region aktualisiert"
 
-#: apps/accounts/models.py:296
+#: apps/accounts/models.py:299
 msgid "Region Deleted"
 msgstr "Region gelöscht"
 
-#: apps/accounts/models.py:298
+#: apps/accounts/models.py:301
 msgid "User Created"
 msgstr "Benutzer angelegt"
 
-#: apps/accounts/models.py:299
+#: apps/accounts/models.py:302
 msgid "User Updated"
 msgstr "Benutzer aktualisiert"
 
-#: apps/accounts/models.py:300
+#: apps/accounts/models.py:303
 msgid "User Deleted"
 msgstr "Benutzer gelöscht"
 
-#: apps/accounts/models.py:301
+#: apps/accounts/models.py:304
 msgid "User Activated"
 msgstr "Benutzer aktiviert"
 
-#: apps/accounts/models.py:302
+#: apps/accounts/models.py:305
 msgid "User Deactivated"
 msgstr "Benutzer deaktiviert"
 
-#: apps/accounts/models.py:303
+#: apps/accounts/models.py:306
 msgid "Password Changed"
 msgstr "Passwort geändert"
 
-#: apps/accounts/models.py:304 apps/stations/models.py:389
+#: apps/accounts/models.py:307 apps/stations/models.py:389
 msgid "Station Assignment Created"
 msgstr "Stations-Zuweisung angelegt"
 
-#: apps/accounts/models.py:305 apps/stations/models.py:390
+#: apps/accounts/models.py:308 apps/stations/models.py:390
 msgid "Station Assignment Revoked"
 msgstr "Stations-Zuweisung widerrufen"
 
-#: apps/accounts/models.py:306
+#: apps/accounts/models.py:309
 msgid "Station Assignment Updated"
 msgstr "Stations-Zuweisung aktualisiert"
 
-#: apps/accounts/models.py:307
+#: apps/accounts/models.py:310
 msgid "Region Assignment Updated"
 msgstr "Regions-Zuweisung aktualisiert"
 
-#: apps/accounts/models.py:309
+#: apps/accounts/models.py:312
 msgid "Welcome Token Sent"
 msgstr "Willkommens-Token gesendet"
 
-#: apps/accounts/models.py:310
+#: apps/accounts/models.py:313
 msgid "Password Reset Requested"
 msgstr "Passwort-Reset angefordert"
 
-#: apps/accounts/models.py:313
+#: apps/accounts/models.py:316
 msgid "Password Reset Rate Limited"
 msgstr "Passwort-Reset gedrosselt"
 
-#: apps/accounts/models.py:315
+#: apps/accounts/models.py:318
 msgid "Password Set From Token"
 msgstr "Passwort per Token gesetzt"
 
-#: apps/accounts/models.py:316
+#: apps/accounts/models.py:319
 msgid "Email Verify Requested"
 msgstr "E-Mail-Bestätigung angefordert"
 
-#: apps/accounts/models.py:317
+#: apps/accounts/models.py:320
 msgid "Email Verified"
 msgstr "E-Mail bestätigt"
 
-#: apps/accounts/models.py:323
+#: apps/accounts/models.py:326
 msgid "User Soft-Deleted"
 msgstr "Benutzer soft-gelöscht"
 
-#: apps/accounts/models.py:324
+#: apps/accounts/models.py:327
 msgid "User Restored"
 msgstr "Benutzer wiederhergestellt"
 
-#: apps/accounts/models.py:325
+#: apps/accounts/models.py:328
 msgid "User Hard-Purged"
 msgstr "Benutzer endgültig gelöscht"
 
-#: apps/accounts/models.py:327
+#: apps/accounts/models.py:330
 msgid "Config Changed"
 msgstr "Konfiguration geändert"
 
-#: apps/accounts/models.py:329
+#: apps/accounts/models.py:332
 msgid "Permission Denied"
 msgstr "Berechtigung verweigert"
 
-#: apps/accounts/models.py:331
+#: apps/accounts/models.py:334
 msgid "Repeater Changed"
 msgstr "Repeater geändert"
 
-#: apps/accounts/models.py:333
+#: apps/accounts/models.py:336
 msgid "Privacy Policy Acknowledged"
 msgstr "Datenschutzerklärung zur Kenntnis genommen"
 
-#: apps/accounts/models.py:335
+#: apps/accounts/models.py:338
 msgid "SSO Login"
 msgstr "SSO-Anmeldung"
 
-#: apps/accounts/models.py:336
+#: apps/accounts/models.py:339
 msgid "SSO Account Provisioned"
 msgstr "SSO-Konto angelegt"
 
-#: apps/accounts/models.py:337
+#: apps/accounts/models.py:340
 msgid "SSO Account Synced"
 msgstr "SSO-Konto synchronisiert"
 
-#: apps/accounts/models.py:338
+#: apps/accounts/models.py:341
 msgid "Sessions Terminated"
 msgstr "Sitzungen beendet"
 
-#: apps/accounts/models.py:339
+#: apps/accounts/models.py:342
 msgid "Emergency Login"
 msgstr "Notfall-Anmeldung"
 
-#: apps/accounts/models.py:342 apps/sso/models.py:90
+#: apps/accounts/models.py:345 apps/sso/models.py:90
 #: apps/stations/models.py:444
 msgid "event type"
 msgstr "Ereignistyp"
 
-#: apps/accounts/models.py:352 apps/sso/models.py:100
+#: apps/accounts/models.py:355 apps/sso/models.py:100
 msgid "actor"
 msgstr "Akteur"
 
-#: apps/accounts/models.py:360 apps/sso/models.py:108
+#: apps/accounts/models.py:363 apps/sso/models.py:108
 msgid "target user"
 msgstr "Ziel-Benutzer"
 
-#: apps/accounts/models.py:368 apps/stations/models.py:32
+#: apps/accounts/models.py:371 apps/stations/models.py:32
 #: apps/stations/models.py:170 apps/stations/models.py:721
 msgid "region"
 msgstr "Region"
 
-#: apps/accounts/models.py:370 apps/monitoring/models.py:143
+#: apps/accounts/models.py:373 apps/monitoring/models.py:143
 #: apps/sso/models.py:117 apps/stations/models.py:349
 #: apps/stations/models.py:448
 msgid "message"
 msgstr "Nachricht"
 
-#: apps/accounts/models.py:371
+#: apps/accounts/models.py:374
 msgid "details"
 msgstr "Details"
 
-#: apps/accounts/models.py:372 apps/sso/models.py:118 apps/sso/models.py:303
+#: apps/accounts/models.py:375 apps/sso/models.py:118 apps/sso/models.py:303
 #: apps/stations/models.py:463
 msgid "IP address"
 msgstr "IP-Adresse"
 
-#: apps/accounts/models.py:373 apps/audio/models.py:51
+#: apps/accounts/models.py:376 apps/audio/models.py:51
 #: apps/control/models.py:54 apps/control/models.py:221
 #: apps/deployments/models.py:88 apps/images/models.py:227
 #: apps/module_firmware/models.py:34 apps/module_firmware/models.py:105
@@ -438,23 +438,23 @@ msgstr "IP-Adresse"
 msgid "created at"
 msgstr "erstellt am"
 
-#: apps/accounts/models.py:376
+#: apps/accounts/models.py:379
 msgid "account audit log"
 msgstr "Konto-Audit-Log"
 
-#: apps/accounts/models.py:377
+#: apps/accounts/models.py:380
 msgid "account audit logs"
 msgstr "Konto-Audit-Logs"
 
-#: apps/accounts/models.py:422
+#: apps/accounts/models.py:425
 msgid "Welcome (set initial password)"
 msgstr "Willkommen (erstes Passwort setzen)"
 
-#: apps/accounts/models.py:423
+#: apps/accounts/models.py:426
 msgid "Password reset"
 msgstr "Passwort zurücksetzen"
 
-#: apps/accounts/models.py:424
+#: apps/accounts/models.py:427
 msgid "Email verification"
 msgstr "E-Mail-Bestätigung"
 
@@ -1831,11 +1831,11 @@ msgstr "Topologie"
 msgid "DELETED %(date)s"
 msgstr "GELÖSCHT %(date)s"
 
-#: apps/accounts/views.py:209
+#: apps/accounts/views.py:210
 msgid "Unknown form."
 msgstr "Unbekanntes Formular."
 
-#: apps/accounts/views.py:236
+#: apps/accounts/views.py:237
 #, python-format
 msgid ""
 "Confirmation link sent to %(new)s. Until you click it, %(old)s stays active."
@@ -1843,27 +1843,27 @@ msgstr ""
 "Bestätigungslink an %(new)s gesendet. Bis du ihn anklickst, bleibt %(old)s "
 "aktiv."
 
-#: apps/accounts/views.py:243
+#: apps/accounts/views.py:244
 msgid "Identity updated."
 msgstr "Identität aktualisiert."
 
-#: apps/accounts/views.py:292
+#: apps/accounts/views.py:293
 msgid "Profile updated."
 msgstr "Profil aktualisiert."
 
-#: apps/accounts/views.py:312
+#: apps/accounts/views.py:313
 msgid "Address updated."
 msgstr "Adresse aktualisiert."
 
-#: apps/accounts/views.py:396
+#: apps/accounts/views.py:397
 msgid "Password updated successfully."
 msgstr "Passwort erfolgreich aktualisiert."
 
-#: apps/accounts/views.py:451
+#: apps/accounts/views.py:452
 msgid "Password set. Welcome to OE5XRX."
 msgstr "Passwort gesetzt. Willkommen bei OE5XRX."
 
-#: apps/accounts/views.py:476
+#: apps/accounts/views.py:477
 msgid ""
 "Link invalid or expired. Ask an admin for a new Welcome link, or request a "
 "password reset."
@@ -1871,28 +1871,28 @@ msgstr ""
 "Link ungültig oder abgelaufen. Bitte einen Admin um einen neuen Willkommens-"
 "Link oder fordere ein Zurücksetzen des Passworts an."
 
-#: apps/accounts/views.py:514 apps/accounts/views.py:540
-#: apps/accounts/views.py:543
+#: apps/accounts/views.py:515 apps/accounts/views.py:541
+#: apps/accounts/views.py:544
 msgid "Email verification link invalid or expired."
 msgstr "Link zur E-Mail-Bestätigung ungültig oder abgelaufen."
 
-#: apps/accounts/views.py:519
+#: apps/accounts/views.py:520
 msgid "Email verification token has no target address."
 msgstr "Das Token zur E-Mail-Bestätigung hat keine Zieladresse."
 
-#: apps/accounts/views.py:551 apps/accounts/views.py:571
+#: apps/accounts/views.py:552 apps/accounts/views.py:572
 #, python-format
 msgid "Cannot verify: another account is already using %(email)s."
 msgstr ""
 "Bestätigung nicht möglich: %(email)s wird bereits von einem anderen Konto "
 "verwendet."
 
-#: apps/accounts/views.py:585
+#: apps/accounts/views.py:586
 #, python-format
 msgid "Email updated to %(email)s."
 msgstr "E-Mail-Adresse auf %(email)s geändert."
 
-#: apps/accounts/views.py:666
+#: apps/accounts/views.py:667
 #, python-format
 msgid ""
 "If %(email)s is a registered account, a password reset link has been sent. "
@@ -1901,48 +1901,48 @@ msgstr ""
 "Falls %(email)s zu einem registrierten Konto gehört, wurde ein Link zum "
 "Zurücksetzen des Passworts gesendet. Sieh in deinem Posteingang nach."
 
-#: apps/accounts/views.py:710
+#: apps/accounts/views.py:711
 msgid "User already has a password set."
 msgstr "Der Benutzer hat bereits ein Passwort gesetzt."
 
-#: apps/accounts/views.py:715
+#: apps/accounts/views.py:716
 msgid "Cannot resend Welcome: user is deactivated. Re-activate first."
 msgstr ""
 "Willkommens-Mail kann nicht erneut gesendet werden: Benutzer ist "
 "deaktiviert. Aktiviere ihn zuerst wieder."
 
-#: apps/accounts/views.py:721
+#: apps/accounts/views.py:722
 msgid "Cannot resend Welcome: user has no email address. Set one first."
 msgstr ""
 "Willkommens-Mail kann nicht erneut gesendet werden: Benutzer hat keine E-"
 "Mail-Adresse. Trag zuerst eine ein."
 
-#: apps/accounts/views.py:742
+#: apps/accounts/views.py:743
 msgid "Welcome link re-sent."
 msgstr "Willkommens-Link erneut gesendet."
 
-#: apps/accounts/views.py:875
+#: apps/accounts/views.py:876
 #, python-format
 msgid "User created. Welcome link sent to %(email)s."
 msgstr "Benutzer angelegt. Willkommens-Link an %(email)s gesendet."
 
-#: apps/accounts/views.py:881
+#: apps/accounts/views.py:882
 msgid "Create User"
 msgstr "Benutzer anlegen"
 
-#: apps/accounts/views.py:923
+#: apps/accounts/views.py:924
 msgid "User updated successfully."
 msgstr "Benutzer erfolgreich aktualisiert."
 
-#: apps/accounts/views.py:947
+#: apps/accounts/views.py:948
 msgid "Edit User"
 msgstr "Benutzer bearbeiten"
 
-#: apps/accounts/views.py:1067
+#: apps/accounts/views.py:1068
 msgid "You cannot delete your own account."
 msgstr "Du kannst dein eigenes Konto nicht löschen."
 
-#: apps/accounts/views.py:1097
+#: apps/accounts/views.py:1098
 #, python-format
 msgid ""
 "User soft-deleted. Free positions:\n"
@@ -1953,11 +1953,21 @@ msgstr ""
 "%(lines)s\n"
 "Bei Bedarf neu zuweisen."
 
-#: apps/accounts/views.py:1101
+#: apps/accounts/views.py:1102
 msgid "User soft-deleted."
 msgstr "Benutzer soft-gelöscht."
 
-#: apps/accounts/views.py:1138
+#: apps/accounts/views.py:1148
+#, python-format
+msgid ""
+"Cannot restore: another active user (%(other)s) is using %(email)s. Either "
+"change %(other)s's email first, or update %(name)s's email before restoring."
+msgstr ""
+"Wiederherstellen nicht möglich: Ein anderer aktiver Benutzer (%(other)s) "
+"verwendet %(email)s. Ändere zuerst die E-Mail-Adresse von %(other)s oder "
+"aktualisiere die E-Mail-Adresse von %(name)s vor dem Wiederherstellen."
+
+#: apps/accounts/views.py:1171
 #, python-format
 msgid ""
 "Cannot restore: another active user is using callsign %(name)s. Soft-delete "
@@ -1966,7 +1976,7 @@ msgstr ""
 "Wiederherstellen nicht möglich: Ein anderer aktiver Benutzer verwendet das "
 "Rufzeichen %(name)s. Soft-lösche oder benenne ihn zuerst um."
 
-#: apps/accounts/views.py:1176
+#: apps/accounts/views.py:1209
 #, python-format
 msgid ""
 "Cannot restore %(name)s: a conflicting active user was created in the "
@@ -1976,7 +1986,7 @@ msgstr ""
 "kollidierender aktiver Benutzer angelegt. Lade die Seite neu, um den "
 "aktuellen Stand zu sehen."
 
-#: apps/accounts/views.py:1186
+#: apps/accounts/views.py:1219
 #, python-format
 msgid ""
 "User %(name)s restored. Topology assignments were revoked at delete-time and "
@@ -1985,7 +1995,7 @@ msgstr ""
 "Benutzer %(name)s wiederhergestellt. Topologie-Zuweisungen wurden beim "
 "Löschen widerrufen und müssen neu vergeben werden."
 
-#: apps/accounts/views.py:1281
+#: apps/accounts/views.py:1314
 msgid "User permanently purged."
 msgstr "Benutzer endgültig gelöscht."
 

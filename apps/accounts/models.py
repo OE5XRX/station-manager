@@ -261,14 +261,17 @@ class User(AbstractUser):
             kwargs["update_fields"] = {*update_fields, "is_staff", "is_superuser"}
         super().save(*args, **kwargs)
 
-    def get_session_auth_hash(self):
+    def _get_session_auth_hash(self, secret=None):
         # Epoch 0 keeps Django's exact default so existing sessions survive the
         # deploy; any bump changes the hash and logs the user out everywhere.
+        # Overridden here (not the public method) so SECRET_KEY_FALLBACKS
+        # hashes are epoch-aware too.
         if not self.session_epoch:
-            return super().get_session_auth_hash()
+            return super()._get_session_auth_hash(secret)
         return salted_hmac(
             "django.contrib.auth.models.AbstractBaseUser.get_session_auth_hash",
             f"{self.password}:{self.session_epoch}",
+            secret=secret,
             algorithm="sha256",
         ).hexdigest()
 

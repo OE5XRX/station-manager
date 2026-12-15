@@ -33,10 +33,12 @@ def test_invalid_mode_raises(monkeypatch):
     from config.settings import base
 
     monkeypatch.setenv("SSO_MODE", "bogus")
-    with pytest.raises(ImproperlyConfigured):
+    try:
+        with pytest.raises(ImproperlyConfigured):
+            importlib.reload(base)
+    finally:
+        monkeypatch.delenv("SSO_MODE")
         importlib.reload(base)
-    monkeypatch.delenv("SSO_MODE")
-    importlib.reload(base)
 
 
 def test_settings_defaults(settings):
@@ -135,3 +137,13 @@ def test_client_mode_check_clean(settings):
     settings.SSO_PROVISIONING_SECRET = "p"
     settings.EMERGENCY_ADMIN_USERNAME = "OE0TST"
     assert check_sso_client_config(None) == []
+
+
+@pytest.mark.django_db
+def test_fallback_key_session_invalid_after_epoch_bump(settings):
+    settings.SECRET_KEY_FALLBACKS = ["old-fallback-key"]
+    user = make_user()
+    old_hash = salted_hmac(KEY_SALT, user.password, secret="old-fallback-key", algorithm="sha256")
+    assert old_hash.hexdigest() in set(user.get_session_auth_fallback_hash())
+    user.session_epoch = 1
+    assert old_hash.hexdigest() not in set(user.get_session_auth_fallback_hash())
