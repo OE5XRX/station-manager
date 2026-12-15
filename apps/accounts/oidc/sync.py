@@ -69,14 +69,21 @@ def _free_username(username: str, sub: str, user) -> str:
     return username
 
 
-def apply_identity(claims: dict, *, state: str, source: str):
-    """Upsert by ``sub``; returns ``(user, created)``. ``state`` is authoritative."""
+def apply_identity(claims: dict, *, state: str, source: str, seq: int | None = None):
+    """Upsert by ``sub``; returns ``(user, created)``. ``state`` is authoritative.
+
+    With ``seq`` given, an existing user whose stored ``oidc_seq`` is already
+    ``>= seq`` is returned untouched (the caller treats that as stale); this
+    also guards the concurrent-create retry below.
+    """
     from apps.accounts.models import AccountAuditLog, User
 
     sub = str(claims["sub"])
     with transaction.atomic():
         user = find_user_by_sub(sub)
         created = False
+        if user is not None and seq is not None and seq <= user.oidc_seq:
+            return user, False
         if user is None:
             if state != ACTIVE:
                 return None, False
@@ -124,7 +131,7 @@ def apply_identity(claims: dict, *, state: str, source: str):
                 # Concurrent creation of the same sub: update the winner instead.
                 if find_user_by_sub(sub) is None:
                     raise
-                return apply_identity(claims, state=state, source=source)
+                return apply_identity(claims, state=state, source=source, seq=seq)
         else:
             user.save()
 

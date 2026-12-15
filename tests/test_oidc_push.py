@@ -102,7 +102,7 @@ def test_duplicate_event_id_200_no_change(client):
     assert ProvisioningEvent.objects.count() == 1
 
 
-def test_duplicate_event_id_race_is_200(client, monkeypatch):
+def test_insert_integrity_error_is_treated_as_duplicate_200(client, monkeypatch):
     def racing(**kw):
         # A concurrent request committed the same event between check and insert.
         raise IntegrityError("duplicate key")
@@ -112,7 +112,7 @@ def test_duplicate_event_id_race_is_200(client, monkeypatch):
     assert not User.objects.filter(oidc_sub="1004").exists()
 
 
-def test_race_with_real_apply_single_provisioned_audit(client):
+def test_replayed_event_provisions_only_once(client):
     payload = push_payload("1005")
     assert push(client, payload).status_code == 200
     assert push(client, payload).status_code == 200
@@ -209,3 +209,115 @@ def test_missing_secret_503(client, settings):
 
 def test_get_405(client):
     assert client.get(PUSH_URL).status_code == 405
+
+
+def test_unknown_sub_older_active_after_locked_is_stale(client):
+    assert push(client, push_payload("2001", seq=5, state="locked")).status_code == 200
+    assert push(client, push_payload("2001", seq=3, state="active")).status_code == 200
+    assert not User.objects.filter(oidc_sub="2001").exists()
+    assert ProvisioningEvent.objects.filter(sub="2001", outcome="stale").count() == 1
+    # a newer active push still creates the account
+    assert push(client, push_payload("2001", seq=6, state="active")).status_code == 200
+    assert User.objects.get(oidc_sub="2001").oidc_seq == 6
+
+
+def test_concurrent_create_never_lowers_seq(client, monkeypatch):
+    import apps.accounts.oidc.sync as sync
+
+    real = sync.find_user_by_sub
+    calls = []
+
+    def racing(s):
+        calls.append(s)
+        if len(calls) == 1:
+            User.objects.create(username="other", oidc_sub=s, oidc_seq=10, first_name="Winner")
+            return None
+        return real(s)
+
+    monkeypatch.setattr(sync, "find_user_by_sub", racing)
+    assert push(client, push_payload("2002", seq=4, given_name="Loser")).status_code == 200
+    user = User.objects.get(oidc_sub="2002")
+    assert user.oidc_seq == 10
+    assert user.first_name == "Winner"
+    assert ProvisioningEvent.objects.get().outcome == "stale"
+
+
+def test_overlong_fields_truncated_and_lock_still_applies(client):
+    assert push(client, push_payload("2003", seq=1)).status_code == 200
+    long = "x" * 500
+    payload = push_payload(
+        "2003",
+        seq=2,
+        state="locked",
+        preferred_username=long,
+        given_name=long,
+        family_name=long,
+        email=long + "@example.org",
+        locale=["de"],
+    )
+    assert push(client, payload).status_code == 200
+    user = User.objects.get(oidc_sub="2003")
+    assert not user.is_active
+    assert len(user.username) <= 150 and len(user.first_name) <= 150
+    assert len(user.last_name) <= 150
+
+
+def test_overlong_fields_create_active_user(client):
+    long = "y" * 300
+    payload = push_payload("2004", preferred_username=long, given_name=long, email=long)
+    assert push(client, payload).status_code == 200
+    user = User.objects.get(oidc_sub="2004")
+    assert len(user.username) == 150 and len(user.first_name) == 150
+    assert user.email == ""
+
+
+@pytest.mark.parametrize("groups", ["member", [1, 2], {"a": 1}, None])
+def test_bad_groups_400(client, groups):
+    assert push(client, push_payload("2005", groups=groups)).status_code == 400
+
+
+def test_non_string_names_do_not_500(client):
+    payload = push_payload("2006", given_name=5, family_name=["x"], email=7)
+    assert push(client, payload).status_code == 200
+    assert User.objects.get(oidc_sub="2006").first_name == ""
+
+
+def test_rejected_push_logs_warning_without_pii(client, caplog):
+    import logging
+
+    with caplog.at_level(logging.WARNING, logger="apps.accounts.oidc.push"):
+        push(client, push_payload(), secret="wrong")
+    msgs = [r.getMessage() for r in caplog.records]
+    assert any("401" in m for m in msgs)
+    assert not any("example.org" in m for m in msgs)
+
+
+def test_verify_push_skew_boundary():
+    import hashlib
+    import hmac
+
+    from apps.accounts.oidc.push import verify_push
+
+    body = json.dumps({"version": 1, "event_id": "e"}).encode()
+    ts = 1_000_000
+
+    def headers():
+        sig = hmac.new(SECRET.encode(), str(ts).encode() + b"." + body, hashlib.sha256)
+        return {
+            "X-Verein-Timestamp": str(ts),
+            "X-Verein-Event": "e",
+            "X-Verein-Signature": f"sha256={sig.hexdigest()}",
+        }
+
+    assert verify_push(body, headers(), SECRET, now=ts + 300)[0] == 200
+    assert verify_push(body, headers(), SECRET, now=ts - 300)[0] == 200
+    assert verify_push(body, headers(), SECRET, now=ts + 301)[0] == 408
+    assert verify_push(body, headers(), SECRET, now=ts - 301)[0] == 408
+
+
+def test_oversize_body_413_without_content_length(rf, settings):
+    from apps.accounts.oidc.push import ProvisioningPushView
+
+    request = rf.post("/oidc/provisioning/", data=b"x" * 70000, content_type="application/json")
+    request.META.pop("CONTENT_LENGTH", None)
+    assert ProvisioningPushView.as_view()(request).status_code == 413

@@ -55,6 +55,37 @@ def verify_push(body: bytes, headers, secret: str, *, now: float) -> tuple[int, 
     return 200, payload
 
 
+def _reject(status: int, reason: str) -> HttpResponse:
+    logger.warning("sso push rejected: status=%s reason=%s", status, reason)
+    return HttpResponse(status=status)
+
+
+def _text(value, limit: int) -> str:
+    return value[:limit] if isinstance(value, str) else ""
+
+
+def _clean_claims(user: dict) -> dict | None:
+    """Coerce identity fields so malformed profile data can never block a lock.
+
+    Names are truncated to their column length, an over-long e-mail is dropped
+    (``""``), non-string values become ``""``. ``groups`` must be a list of
+    strings, otherwise ``None`` (the caller answers 400).
+    """
+    groups = user.get("groups", [])
+    if not isinstance(groups, list) or not all(isinstance(g, str) for g in groups):
+        return None
+    email = user.get("email")
+    return {
+        "sub": user["sub"],
+        "preferred_username": _text(user.get("preferred_username"), 150),
+        "given_name": _text(user.get("given_name"), 150),
+        "family_name": _text(user.get("family_name"), 150),
+        "email": email if isinstance(email, str) and len(email) <= 254 else "",
+        "locale": user.get("locale") if isinstance(user.get("locale"), str) else None,
+        "groups": groups,
+    }
+
+
 def _parse(payload: dict):
     """Validated ``(event_id, seq, user_claims, action)`` or ``None``."""
     try:
@@ -70,6 +101,10 @@ def _parse(payload: dict):
     sub = user.get("sub")
     if not isinstance(sub, str) or not sub or len(sub) > 64:
         return None
+    user = _clean_claims(user)
+    if user is None:
+        return None
+    user["state"] = payload["user"]["state"]
     action = payload.get("action")
     action = action[:16] if isinstance(action, str) else ""
     return event_id, seq, user, action
@@ -86,20 +121,20 @@ class ProvisioningPushView(ClientModeOnlyMixin, View):
 
         secret = settings.SSO_PROVISIONING_SECRET
         if not secret:
-            return HttpResponse(status=503)
+            return _reject(503, "secret not configured")
         length = request.META.get("CONTENT_LENGTH")
         if length and length.isdigit() and int(length) > MAX_BODY:
-            return HttpResponse(status=413)
+            return _reject(413, "body too large")
         body = request.body
         if len(body) > MAX_BODY:
-            return HttpResponse(status=413)
+            return _reject(413, "body too large")
 
         status, payload = verify_push(body, request.headers, secret, now=time.time())
         if status != 200:
-            return HttpResponse(status=status)
+            return _reject(status, "verification failed")
         parsed = _parse(payload)
         if parsed is None:
-            return HttpResponse(status=400)
+            return _reject(400, "invalid payload")
         event_id, seq, claims, action = parsed
         sub, state = claims["sub"], claims["state"]
 
@@ -117,14 +152,26 @@ class ProvisioningPushView(ClientModeOnlyMixin, View):
                 return HttpResponse(status=200)  # duplicate event: already processed
 
             user = find_user_by_sub(sub)
-            if user is not None and seq <= user.oidc_seq:
+            if user is not None:
+                stale = seq <= user.oidc_seq
+            else:
+                # No account yet: remember seqs of earlier (e.g. locked) pushes.
+                stale = (
+                    ProvisioningEvent.objects.filter(sub=sub, seq__gte=seq)
+                    .exclude(event_id=event_id)
+                    .exists()
+                )
+            if stale:
                 outcome = ProvisioningEvent.Outcome.STALE
             else:
-                user, _created = apply_identity(claims, state=state, source="push")
+                user, created = apply_identity(claims, state=state, source="push", seq=seq)
                 if user is None:
                     outcome = ProvisioningEvent.Outcome.IGNORED
+                elif not created and user.oidc_seq >= seq:
+                    # Lost a concurrent-create race against a newer push.
+                    outcome = ProvisioningEvent.Outcome.STALE
                 else:
-                    user.oidc_seq = seq
+                    user.oidc_seq = max(user.oidc_seq, seq)
                     user.save(update_fields=["oidc_seq"])
                     outcome = ProvisioningEvent.Outcome.APPLIED
             if outcome != event.outcome:

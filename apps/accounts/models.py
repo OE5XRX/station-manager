@@ -473,3 +473,6 @@ class ProvisioningEvent(models.Model):
     action = models.CharField(max_length=16)
     received_at = models.DateTimeField(auto_now_add=True, db_index=True)
     outcome = models.CharField(max_length=16, choices=Outcome.choices)
+
+    class Meta:
+        indexes = [models.Index(fields=["sub", "seq"], name="provevent_sub_seq_idx")]
