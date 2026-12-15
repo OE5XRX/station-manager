@@ -708,16 +708,34 @@ def test_error_callback_with_wrong_iss_is_ignored(client, client_settings, membe
     assert state in client.session["oidc_states"]  # untouched
 
 
-def test_callback_is_throttled_after_failures(client, client_settings, member_user):
+def test_free_failures_never_throttle_a_valid_login(client, client_settings, member_user):
+    """Bad iss / unknown state / error responses cost nothing and block nothing."""
     from apps.accounts.oidc.views import CALLBACK_LIMIT
 
-    for _ in range(CALLBACK_LIMIT):
+    for i in range(CALLBACK_LIMIT + 5):
         client.get("/oidc/callback/", {"code": "c", "state": "x", "iss": ISSUER})
-    posts = []
-    response = login_via_callback(client, member_claims(member_user.pk), token_post=posts)
-    assert response["Location"] == "/en/accounts/login/?failed=1"
-    posts[0].assert_not_called()
-    assert "_auth_user_id" not in client.session
+        client.get("/oidc/callback/", {"code": "c", "state": "x", "iss": "https://evil/"})
+        client.get("/oidc/callback/", {"error": "x", "state": "x", "iss": ISSUER})
+    response = login_via_callback(client, member_claims(member_user.pk))
+    assert response["Location"] != "/en/accounts/login/?failed=1"
+    assert client.session["_auth_user_id"] == str(member_user.pk)
+
+
+def test_token_exchanges_are_throttled_before_contacting_the_idp(client, client_settings):
+    from unittest import mock
+
+    import requests
+
+    from apps.accounts.oidc.views import CALLBACK_LIMIT
+
+    with mock.patch(
+        "mozilla_django_oidc.auth.requests.post", side_effect=requests.ConnectionError("down")
+    ) as post:
+        for _i in range(CALLBACK_LIMIT + 1):
+            _, state, _n = start_login(client)
+            response = client.get("/oidc/callback/", {"code": "c", "state": state, "iss": ISSUER})
+            assert response["Location"] == "/en/accounts/login/?failed=1"
+        assert post.call_count == CALLBACK_LIMIT
 
 
 def test_successful_logins_never_count_towards_throttle(client, client_settings, member_user):
@@ -729,31 +747,31 @@ def test_successful_logins_never_count_towards_throttle(client, client_settings,
         client.logout()
 
 
-def test_callback_throttle_is_shared_within_an_ipv6_64(
-    client, client_settings, settings, caplog, member_user
-):
+def test_exchange_throttle_is_shared_within_an_ipv6_64(client, client_settings, settings, caplog):
+    from unittest import mock
+
+    import requests
+
     from apps.accounts.oidc.views import CALLBACK_LIMIT
 
     settings.CLIENT_IP_HEADER = "X-Real-IP"
-    for i in range(CALLBACK_LIMIT):
-        client.get(
-            "/oidc/callback/",
-            {"code": "c", "state": "x", "iss": ISSUER},
-            headers={"X-Real-IP": f"2001:db8:1:2::{i + 1:x}"},
-        )
+    with mock.patch(
+        "mozilla_django_oidc.auth.requests.post", side_effect=requests.ConnectionError("down")
+    ) as post:
+        for i in range(CALLBACK_LIMIT + 1):
+            _, state, _n = start_login(client)
+            client.get(
+                "/oidc/callback/",
+                {"code": "c", "state": state, "iss": ISSUER},
+                headers={"X-Real-IP": f"2001:db8:1:2::{i + 1:x}"},
+            )
+        assert post.call_count == CALLBACK_LIMIT
     assert "throttled" in caplog.text
-    posts = []
-    other = login_via_callback(
-        client,
-        member_claims(member_user.pk),
-        token_post=posts,
-        headers={"X-Real-IP": "2001:db8:1:2:ffff::9"},
-    )
-    assert other["Location"] == "/en/accounts/login/?failed=1"
-    posts[0].assert_not_called()
 
 
-def test_stepup_failure_on_code_path_goes_to_stepup_failed(client, client_settings, member_user):
+def test_stepup_login_failure_on_code_path_goes_to_login_failed(
+    client, client_settings, member_user
+):
     from cryptography.hazmat.primitives.asymmetric import rsa
 
     other = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -763,7 +781,8 @@ def test_stepup_failure_on_code_path_goes_to_stepup_failed(client, client_settin
         query="stepup=1&next=/en/admin/",
         token_kwargs={"key": other},
     )
-    assert response["Location"] == "/en/accounts/stepup-failed/"
+    # Login itself failed: not a "set up a second factor" situation.
+    assert response["Location"] == "/en/accounts/login/?failed=1"
     assert "sso_stepup_pending" not in client.session
 
 
@@ -784,3 +803,48 @@ def test_login_cleans_overlong_names_and_bad_groups(client, client_settings, mem
     assert member_user.email == ""
     assert member_user.oidc_groups == []
     assert client.session["_auth_user_id"] == str(member_user.pk)
+
+
+def test_stepup_token_endpoint_failure_redirects_back_with_message(
+    client, client_settings, member_user
+):
+    from unittest import mock
+
+    import requests
+
+    client.force_login(member_user)
+    _, state, _n = start_login(client, "stepup=1&next=/en/stations/")
+    with mock.patch(
+        "mozilla_django_oidc.auth.requests.post", side_effect=requests.ConnectionError("down")
+    ):
+        response = client.get("/oidc/callback/", {"code": "c", "state": state, "iss": ISSUER})
+    assert response["Location"] == "/en/stations/"
+    assert client.session["_auth_user_id"] == str(member_user.pk)
+    assert "sso_stepup_pending" not in client.session
+    page = client.get("/en/stations/", follow=True).content.decode()
+    assert "Confirming your second factor failed" in page
+
+
+def test_stepup_failure_for_anonymous_goes_to_login_failed(client, client_settings, member_user):
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    other = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    response = login_via_callback(
+        client, member_claims(member_user.pk), query="stepup=1", token_kwargs={"key": other}
+    )
+    assert response["Location"] == "/en/accounts/login/?failed=1"
+
+
+def test_stepup_failure_without_next_uses_login_redirect(client, client_settings, member_user):
+    from unittest import mock
+
+    import requests
+
+    client.force_login(member_user)
+    _, state, _n = start_login(client, "stepup=1")
+    with mock.patch(
+        "mozilla_django_oidc.auth.requests.post", side_effect=requests.ConnectionError("down")
+    ):
+        response = client.get("/oidc/callback/", {"code": "c", "state": state, "iss": ISSUER})
+    assert response["Location"] != "/en/accounts/stepup-failed/"
+    assert "failed=1" not in response["Location"]

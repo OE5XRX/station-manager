@@ -1265,11 +1265,16 @@ class UserRestoreView(AreaPermissionMixin, View):
                     target.is_active = True
                     fields.append("is_active")
                 target.save(update_fields=fields)
+                restoring_emergency = is_client_mode() and is_emergency_account(target)
                 AccountAuditLog.log(
                     event_type=AccountAuditLog.EventType.USER_RESTORED,
                     actor=request.user,
                     target_user=target,
-                    message=target.username,
+                    message=(
+                        f"{target.username} (emergency account)"
+                        if restoring_emergency
+                        else target.username
+                    ),
                     ip_address=_client_ip(request),
                 )
         except IntegrityError:
@@ -1291,6 +1296,10 @@ class UserRestoreView(AreaPermissionMixin, View):
                 % {"name": target.username},
             )
             return redirect("accounts:user_detail", pk=pk)
+        if restoring_emergency:
+            from apps.accounts.oidc.emergency import send_emergency_restore_alert
+
+            send_emergency_restore_alert(target, request.user)
         messages.success(
             request,
             _(
@@ -1299,7 +1308,7 @@ class UserRestoreView(AreaPermissionMixin, View):
             )
             % {"name": target.username},
         )
-        if is_client_mode():
+        if is_client_mode() and not is_emergency_account(target):
             messages.info(
                 request,
                 _(

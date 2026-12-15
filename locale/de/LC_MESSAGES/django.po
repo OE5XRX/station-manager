@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 23:29+0100\n"
+"POT-Creation-Date: 2026-12-15 23:51+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -124,11 +124,11 @@ msgstr ""
 msgid "A user with that username already exists."
 msgstr "Es gibt bereits einen Benutzer mit diesem Benutzernamen."
 
-#: apps/accounts/models.py:86 config/settings/base.py:206
+#: apps/accounts/models.py:86 config/settings/base.py:215
 msgid "English"
 msgstr "Englisch"
 
-#: apps/accounts/models.py:87 config/settings/base.py:207
+#: apps/accounts/models.py:87 config/settings/base.py:216
 msgid "German"
 msgstr "Deutsch"
 
@@ -468,6 +468,12 @@ msgstr ""
 "Für diese Aktion brauchst Du einen zweiten Faktor, den Du innerhalb der "
 "letzten 12 Stunden bestätigt hast."
 
+#: apps/accounts/oidc/views.py:161
+msgid "Confirming your second factor failed — please try again."
+msgstr ""
+"Die Bestätigung deines zweiten Faktors ist fehlgeschlagen – bitte versuche "
+"es erneut."
+
 #: apps/accounts/permissions.py:66 apps/dashboard/apps.py:8
 msgid "Dashboard"
 msgstr "Dashboard"
@@ -728,7 +734,7 @@ msgstr ""
 "Keine Berechtigung — %(what)s erfordert %(need)s, du bist %(have)s. Wenn du "
 "glaubst, dass das falsch ist, wende dich an einen Admin."
 
-#: apps/accounts/permissions.py:664
+#: apps/accounts/permissions.py:663
 msgid "Permission could not be checked."
 msgstr "Berechtigung konnte nicht geprüft werden."
 
@@ -1918,11 +1924,11 @@ msgstr "Topologie"
 msgid "DELETED %(date)s"
 msgstr "GELÖSCHT %(date)s"
 
-#: apps/accounts/views.py:275
+#: apps/accounts/views.py:276
 msgid "Unknown form."
 msgstr "Unbekanntes Formular."
 
-#: apps/accounts/views.py:302
+#: apps/accounts/views.py:303
 #, python-format
 msgid ""
 "Confirmation link sent to %(new)s. Until you click it, %(old)s stays active."
@@ -1930,27 +1936,27 @@ msgstr ""
 "Bestätigungslink an %(new)s gesendet. Bis du ihn anklickst, bleibt %(old)s "
 "aktiv."
 
-#: apps/accounts/views.py:309
+#: apps/accounts/views.py:310
 msgid "Identity updated."
 msgstr "Identität aktualisiert."
 
-#: apps/accounts/views.py:358
+#: apps/accounts/views.py:359
 msgid "Profile updated."
 msgstr "Profil aktualisiert."
 
-#: apps/accounts/views.py:378
+#: apps/accounts/views.py:379
 msgid "Address updated."
 msgstr "Adresse aktualisiert."
 
-#: apps/accounts/views.py:462
+#: apps/accounts/views.py:463
 msgid "Password updated successfully."
 msgstr "Passwort erfolgreich aktualisiert."
 
-#: apps/accounts/views.py:517
+#: apps/accounts/views.py:518
 msgid "Password set. Welcome to OE5XRX."
 msgstr "Passwort gesetzt. Willkommen bei OE5XRX."
 
-#: apps/accounts/views.py:542
+#: apps/accounts/views.py:543
 msgid ""
 "Link invalid or expired. Ask an admin for a new Welcome link, or request a "
 "password reset."
@@ -1958,28 +1964,28 @@ msgstr ""
 "Link ungültig oder abgelaufen. Bitte einen Admin um einen neuen Willkommens-"
 "Link oder fordere ein Zurücksetzen des Passworts an."
 
-#: apps/accounts/views.py:580 apps/accounts/views.py:606
-#: apps/accounts/views.py:609
+#: apps/accounts/views.py:581 apps/accounts/views.py:607
+#: apps/accounts/views.py:610
 msgid "Email verification link invalid or expired."
 msgstr "Link zur E-Mail-Bestätigung ungültig oder abgelaufen."
 
-#: apps/accounts/views.py:585
+#: apps/accounts/views.py:586
 msgid "Email verification token has no target address."
 msgstr "Das Token zur E-Mail-Bestätigung hat keine Zieladresse."
 
-#: apps/accounts/views.py:617 apps/accounts/views.py:637
+#: apps/accounts/views.py:618 apps/accounts/views.py:638
 #, python-format
 msgid "Cannot verify: another account is already using %(email)s."
 msgstr ""
 "Bestätigung nicht möglich: %(email)s wird bereits von einem anderen Konto "
 "verwendet."
 
-#: apps/accounts/views.py:651
+#: apps/accounts/views.py:652
 #, python-format
 msgid "Email updated to %(email)s."
 msgstr "E-Mail-Adresse auf %(email)s geändert."
 
-#: apps/accounts/views.py:732
+#: apps/accounts/views.py:733
 #, python-format
 msgid ""
 "If %(email)s is a registered account, a password reset link has been sent. "
@@ -1988,48 +1994,48 @@ msgstr ""
 "Falls %(email)s zu einem registrierten Konto gehört, wurde ein Link zum "
 "Zurücksetzen des Passworts gesendet. Sieh in deinem Posteingang nach."
 
-#: apps/accounts/views.py:776
+#: apps/accounts/views.py:777
 msgid "User already has a password set."
 msgstr "Der Benutzer hat bereits ein Passwort gesetzt."
 
-#: apps/accounts/views.py:781
+#: apps/accounts/views.py:782
 msgid "Cannot resend Welcome: user is deactivated. Re-activate first."
 msgstr ""
 "Willkommens-Mail kann nicht erneut gesendet werden: Benutzer ist "
 "deaktiviert. Aktiviere ihn zuerst wieder."
 
-#: apps/accounts/views.py:787
+#: apps/accounts/views.py:788
 msgid "Cannot resend Welcome: user has no email address. Set one first."
 msgstr ""
 "Willkommens-Mail kann nicht erneut gesendet werden: Benutzer hat keine E-"
 "Mail-Adresse. Trag zuerst eine ein."
 
-#: apps/accounts/views.py:808
+#: apps/accounts/views.py:809
 msgid "Welcome link re-sent."
 msgstr "Willkommens-Link erneut gesendet."
 
-#: apps/accounts/views.py:947
+#: apps/accounts/views.py:948
 #, python-format
 msgid "User created. Welcome link sent to %(email)s."
 msgstr "Benutzer angelegt. Willkommens-Link an %(email)s gesendet."
 
-#: apps/accounts/views.py:953
+#: apps/accounts/views.py:954
 msgid "Create User"
 msgstr "Benutzer anlegen"
 
-#: apps/accounts/views.py:1001
+#: apps/accounts/views.py:1002
 msgid "User updated successfully."
 msgstr "Benutzer erfolgreich aktualisiert."
 
-#: apps/accounts/views.py:1025
+#: apps/accounts/views.py:1026
 msgid "Edit User"
 msgstr "Benutzer bearbeiten"
 
-#: apps/accounts/views.py:1145
+#: apps/accounts/views.py:1146
 msgid "You cannot delete your own account."
 msgstr "Du kannst dein eigenes Konto nicht löschen."
 
-#: apps/accounts/views.py:1175
+#: apps/accounts/views.py:1176
 #, python-format
 msgid ""
 "User soft-deleted. Free positions:\n"
@@ -2040,11 +2046,11 @@ msgstr ""
 "%(lines)s\n"
 "Bei Bedarf neu zuweisen."
 
-#: apps/accounts/views.py:1179
+#: apps/accounts/views.py:1180
 msgid "User soft-deleted."
 msgstr "Benutzer soft-gelöscht."
 
-#: apps/accounts/views.py:1225
+#: apps/accounts/views.py:1226
 #, python-format
 msgid ""
 "Cannot restore: another active user (%(other)s) is using %(email)s. Either "
@@ -2054,7 +2060,7 @@ msgstr ""
 "verwendet %(email)s. Ändere zuerst die E-Mail-Adresse von %(other)s oder "
 "aktualisiere die E-Mail-Adresse von %(name)s vor dem Wiederherstellen."
 
-#: apps/accounts/views.py:1248
+#: apps/accounts/views.py:1249
 #, python-format
 msgid ""
 "Cannot restore: another active user is using callsign %(name)s. Soft-delete "
@@ -2063,7 +2069,7 @@ msgstr ""
 "Wiederherstellen nicht möglich: Ein anderer aktiver Benutzer verwendet das "
 "Rufzeichen %(name)s. Soft-lösche oder benenne ihn zuerst um."
 
-#: apps/accounts/views.py:1285
+#: apps/accounts/views.py:1292
 #, python-format
 msgid ""
 "Cannot restore %(name)s: a conflicting active user was created in the "
@@ -2073,7 +2079,7 @@ msgstr ""
 "kollidierender aktiver Benutzer angelegt. Lade die Seite neu, um den "
 "aktuellen Stand zu sehen."
 
-#: apps/accounts/views.py:1295
+#: apps/accounts/views.py:1306
 #, python-format
 msgid ""
 "User %(name)s restored. Topology assignments were revoked at delete-time and "
@@ -2082,7 +2088,7 @@ msgstr ""
 "Benutzer %(name)s wiederhergestellt. Topologie-Zuweisungen wurden beim "
 "Löschen widerrufen und müssen neu vergeben werden."
 
-#: apps/accounts/views.py:1304
+#: apps/accounts/views.py:1315
 msgid ""
 "The account stays inactive until the club app reports it as active (next "
 "login or sync)."
@@ -2090,11 +2096,11 @@ msgstr ""
 "Das Konto bleibt inaktiv, bis die Vereins-App es als aktiv meldet (nächster "
 "Login oder Abgleich)."
 
-#: apps/accounts/views.py:1398
+#: apps/accounts/views.py:1409
 msgid "User permanently purged."
 msgstr "Benutzer endgültig gelöscht."
 
-#: apps/accounts/views.py:1513
+#: apps/accounts/views.py:1524
 msgid "None"
 msgstr "Keine"
 
@@ -10726,6 +10732,7 @@ msgstr ""
 "manager angemeldet."
 
 #: templates/accounts/emails/emergency_login.body.txt:3
+#: templates/accounts/emails/emergency_restored.body.txt:3
 #, python-format
 msgid "Time: %(ts)s"
 msgstr "Zeit: %(ts)s"
@@ -10746,6 +10753,7 @@ msgstr ""
 "ändere das Notfall-Passwort und prüfe das Audit-Log."
 
 #: templates/accounts/emails/emergency_login.body.txt:8
+#: templates/accounts/emails/emergency_restored.body.txt:7
 #: templates/accounts/emails/reset.body.txt:11
 #: templates/accounts/emails/verify.body.txt:14
 #: templates/accounts/emails/welcome.body.txt:11
@@ -10753,6 +10761,7 @@ msgid "73,"
 msgstr "73,"
 
 #: templates/accounts/emails/emergency_login.body.txt:9
+#: templates/accounts/emails/emergency_restored.body.txt:8
 #: templates/accounts/emails/reset.body.txt:12
 #: templates/accounts/emails/verify.body.txt:15
 #: templates/accounts/emails/welcome.body.txt:12
@@ -10762,6 +10771,29 @@ msgstr "Das OE5XRX-Team"
 #: templates/accounts/emails/emergency_login.subject.txt:1
 msgid "Emergency login to station-manager"
 msgstr "Notfall-Login im station-manager"
+
+#: templates/accounts/emails/emergency_restored.body.txt:1
+#, python-format
+msgid ""
+"The local emergency admin account \"%(username)s\" was just restored by "
+"\"%(actor)s\" in the station-manager."
+msgstr ""
+"Das lokale Notfall-Admin-Konto „%(username)s“ wurde soeben von „%(actor)s“ "
+"im station-manager wiederhergestellt."
+
+#: templates/accounts/emails/emergency_restored.body.txt:5
+msgid ""
+"This account is only meant for when the club app is unavailable. If nobody "
+"on the board expected this, check the audit log and change the emergency "
+"password."
+msgstr ""
+"Dieses Konto ist nur für den Fall gedacht, dass die Vereins-App nicht "
+"verfügbar ist. Wenn niemand im Vorstand damit gerechnet hat, prüfe das Audit-"
+"Log und ändere das Notfall-Passwort."
+
+#: templates/accounts/emails/emergency_restored.subject.txt:1
+msgid "Emergency account restored in station-manager"
+msgstr "Notfall-Konto im station-manager wiederhergestellt"
 
 #: templates/accounts/emails/reset.body.txt:1
 #: templates/accounts/emails/verify.body.txt:1

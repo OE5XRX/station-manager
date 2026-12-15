@@ -3,13 +3,14 @@
 import logging
 
 from django.conf import settings
-from django.contrib import auth
+from django.contrib import auth, messages
 from django.contrib.auth.decorators import login_not_required
 from django.core.cache import cache
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import resolve_url
 from django.urls import reverse
 from django.utils.decorators import method_decorator
+from django.utils.translation import gettext as _
 from django.views import View
 from mozilla_django_oidc.views import (
     OIDCAuthenticationCallbackView,
@@ -28,7 +29,7 @@ logger = logging.getLogger(__name__)
 STEPUP_MARGIN_S = 300
 STEPUP_PENDING = "sso_stepup_pending"
 #: Session keys written by this login flow before ``auth.login`` runs.
-#: Failed callbacks allowed per client (IPv6: /64) and window; checked before the token request.
+#: Token exchanges (not refunded by a success) allowed per client (IPv6: /64) and window.
 CALLBACK_LIMIT = 20
 CALLBACK_WINDOW_S = 300
 CARRIED_SESSION_KEYS = (
@@ -83,13 +84,14 @@ class OidcCallbackView(ClientModeOnlyMixin, OIDCAuthenticationCallbackView):
 
     @staticmethod
     def _throttle_key(request) -> str:
-        return f"oidc-callback-fail:{get_axes_client_ip(request) or 'unknown'}"
+        return f"oidc-callback-exchange:{get_axes_client_ip(request) or 'unknown'}"
 
-    def _throttled(self, request) -> bool:
-        """Too many failed callbacks from this client (IPv6 per /64) in the window."""
-        return (cache.get(self._throttle_key(request)) or 0) >= CALLBACK_LIMIT
+    def _reserve_exchange(self, request) -> bool:
+        """Reserve a token-exchange slot for this client (IPv6 per /64).
 
-    def _record_failure(self, request) -> None:
+        Only real exchanges are counted; they are refunded on a successful
+        login, so the budget bounds failing exchanges against the club app.
+        """
         key = self._throttle_key(request)
         cache.add(key, 0, CALLBACK_WINDOW_S)
         try:
@@ -97,8 +99,19 @@ class OidcCallbackView(ClientModeOnlyMixin, OIDCAuthenticationCallbackView):
         except ValueError:  # key expired between add and incr
             cache.set(key, 1, CALLBACK_WINDOW_S)
             count = 1
-        if count == CALLBACK_LIMIT:
-            logger.warning("oidc: callback throttled after %d failures", count)
+        if count > CALLBACK_LIMIT:
+            self._refund_exchange_key(key)
+            logger.warning("oidc: callback throttled, too many token exchanges")
+            return False
+        self._reserved_key = key
+        return True
+
+    @staticmethod
+    def _refund_exchange_key(key) -> None:
+        try:
+            cache.decr(key)
+        except ValueError:
+            pass
 
     def _abort(self, request):
         """Failure that never touches the session's login state or the token endpoint."""
@@ -119,12 +132,9 @@ class OidcCallbackView(ClientModeOnlyMixin, OIDCAuthenticationCallbackView):
         return self._abort(request)
 
     def get(self, request):
-        if self._throttled(request):
-            return self._abort(request)
         # RFC 9207 (contract §1): every authorize response carries the issuer.
         if request.GET.get("iss") != settings.SSO_ISSUER:
             logger.warning("oidc: callback with missing or wrong iss rejected")
-            self._record_failure(request)
             return self._abort(request)
         if request.GET.get("error"):
             return self._handle_error(request)
@@ -134,16 +144,31 @@ class OidcCallbackView(ClientModeOnlyMixin, OIDCAuthenticationCallbackView):
             states = request.session.get("oidc_states") or {}
             if request.GET["state"] not in states:
                 return self.login_failure()
+            # A known state means a real token exchange follows: budget it.
+            if not self._reserve_exchange(request):
+                return self._abort(request)
         return super().get(request)
 
     def login_failure(self):
-        self._record_failure(self.request)
-        pending = self.request.session.pop(STEPUP_PENDING, False)
-        if pending:
-            return HttpResponseRedirect(reverse("accounts:stepup_failed"))
+        session = self.request.session
+        if session.pop(STEPUP_PENDING, False):
+            # The login itself failed (token endpoint, signature, locked
+            # account, ...): not a missing second factor. Back to where the
+            # user came from, with a message.
+            if self.request.user.is_authenticated:
+                messages.error(
+                    self.request,
+                    _("Confirming your second factor failed — please try again."),
+                )
+                return HttpResponseRedirect(
+                    session.get("oidc_login_next") or resolve_url(settings.LOGIN_REDIRECT_URL)
+                )
+            return HttpResponseRedirect(self.failure_url)
         return super().login_failure()
 
     def login_success(self):
+        if getattr(self, "_reserved_key", None):
+            self._refund_exchange_key(self._reserved_key)
         session = self.request.session
         # ``auth.login`` (and the lazy ``request.user`` of an invalidated old
         # session) flush the session when another user, or a terminated

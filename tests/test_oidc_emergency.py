@@ -343,3 +343,32 @@ def test_non_admin_path_never_evaluates_request_user(settings):
     request = RequestFactory().get("/en/stations/")
     request.user = Boom()
     assert M._is_admin_login(request) is False
+
+
+def test_emergency_reauth_round_trip(client, emergency, settings):
+    settings.SSO_MFA_MAX_AGE = 12 * 3600
+    assert _login(client).status_code == 302
+    session = client.session
+    session["sso_mfa_at"] = time.time() - 13 * 3600
+    session.save()
+    assert not mfa_fresh(client.session)
+
+    guarded = client.get("/en/admin/")
+    assert guarded.status_code == 302
+    assert guarded["Location"].startswith(URL + "?next=")
+    assert "admin" in guarded["Location"]
+
+    assert client.get(guarded["Location"]).status_code == 200
+    response = client.post(guarded["Location"], {"username": "notfall", "password": PASSWORD})
+    assert response.status_code == 302
+    assert response["Location"] == "/en/admin/"
+    assert mfa_fresh(client.session)
+
+
+def test_emergency_reauth_ignores_foreign_next(client, emergency):
+    response = client.post(
+        URL + "?next=https://evil.example/",
+        {"username": "notfall", "password": PASSWORD, "next": "https://evil.example/"},
+    )
+    assert response.status_code == 302
+    assert "evil.example" not in response["Location"]

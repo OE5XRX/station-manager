@@ -43,23 +43,31 @@ def alert_recipients():
 
 def send_emergency_alert(user, ip):
     """Mail the board about an emergency login; failures are logged, never raised."""
+    _send_safely("emergency_login", {"username": user.username, "ip": ip})
+
+
+def send_emergency_restore_alert(user, actor):
+    """Mail the board that an admin restored the emergency account; never raises."""
+    _send_safely("emergency_restored", {"username": user.username, "actor": actor.username})
+
+
+def _send_safely(template: str, ctx: dict) -> None:
     try:
-        _send_emergency_alert(user, ip)
+        _send_alert(template, {**ctx, "when": timezone.now()})
     except Exception:
-        logger.exception("emergency login: alert failed")
+        logger.exception("emergency alert (%s) failed", template)
 
 
-def _send_emergency_alert(user, ip):
+def _send_alert(template, ctx):
     recipients = alert_recipients()
     if not recipients:
-        logger.warning("emergency login: no alert recipients configured")
+        logger.warning("emergency alert: no recipients configured")
         return
-    ctx = {"username": user.username, "ip": ip, "when": timezone.now()}
     for language, group in group_by_language(recipients, key=lambda r: r[1]).items():
         try:
             with translation.override(language):
-                subject = render_to_string("accounts/emails/emergency_login.subject.txt", ctx)
-                body = render_to_string("accounts/emails/emergency_login.body.txt", ctx)
+                subject = render_to_string(f"accounts/emails/{template}.subject.txt", ctx)
+                body = render_to_string(f"accounts/emails/{template}.body.txt", ctx)
             send_mail(
                 subject=subject.strip(),
                 message=body,
@@ -68,7 +76,7 @@ def _send_emergency_alert(user, ip):
                 fail_silently=False,
             )
         except Exception:
-            logger.exception("emergency login: alert mail (%s) failed", language)
+            logger.exception("emergency alert (%s): mail (%s) failed", template, language)
 
 
 @method_decorator(login_not_required, name="dispatch")

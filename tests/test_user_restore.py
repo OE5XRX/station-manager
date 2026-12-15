@@ -166,6 +166,55 @@ class TestRestoreClientMode:
         assert deleted_member.deleted_at is None
         assert deleted_member.is_active is True
 
+    def test_emergency_restore_audits_and_alerts_board(
+        self, client, settings, admin, deleted_member, mailoutbox
+    ):
+        from tests.oidc_helpers import client_mode
+
+        client_mode(settings)
+        settings.EMERGENCY_ADMIN_USERNAME = deleted_member.username
+        settings.EMERGENCY_ALERT_EMAILS = ["vorstand-list@example.org"]
+        self._login(client, admin)
+        resp = client.post(
+            reverse("accounts:user_restore", kwargs={"pk": deleted_member.pk}), follow=True
+        )
+        row = AccountAuditLog.objects.get(event_type=AccountAuditLog.EventType.USER_RESTORED)
+        assert "emergency account" in row.message and "@" not in row.message
+        assert len(mailoutbox) == 1
+        assert mailoutbox[0].to == ["vorstand-list@example.org"]
+        assert admin.username in mailoutbox[0].body
+        assert deleted_member.username in mailoutbox[0].body
+        assert "club app" not in " ".join(str(m) for m in resp.context["messages"])
+
+    def test_emergency_restore_survives_mail_failure(
+        self, client, settings, admin, deleted_member, monkeypatch
+    ):
+        from tests.oidc_helpers import client_mode
+
+        def boom(*a, **k):
+            raise OSError("smtp down")
+
+        monkeypatch.setattr("apps.accounts.oidc.emergency.send_mail", boom)
+        client_mode(settings)
+        settings.EMERGENCY_ADMIN_USERNAME = deleted_member.username
+        settings.EMERGENCY_ALERT_EMAILS = ["vorstand-list@example.org"]
+        self._login(client, admin)
+        resp = client.post(reverse("accounts:user_restore", kwargs={"pk": deleted_member.pk}))
+        assert resp.status_code == 302
+        deleted_member.refresh_from_db()
+        assert deleted_member.is_active is True
+
+    def test_regular_restore_sends_no_alert(
+        self, client, settings, admin, deleted_member, mailoutbox
+    ):
+        from tests.oidc_helpers import client_mode
+
+        client_mode(settings)
+        settings.EMERGENCY_ALERT_EMAILS = ["vorstand-list@example.org"]
+        self._login(client, admin)
+        client.post(reverse("accounts:user_restore", kwargs={"pk": deleted_member.pk}))
+        assert mailoutbox == []
+
     def test_client_mode_next_login_reactivates(self, client, settings, admin, deleted_member):
         from apps.accounts.oidc.sync import apply_identity
         from tests.oidc_helpers import client_mode
