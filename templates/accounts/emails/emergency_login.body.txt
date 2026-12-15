@@ -1,0 +1,10 @@
+{% load i18n %}{% autoescape off %}{% blocktrans %}The local emergency admin account "{{ username }}" just signed in to the station-manager.{% endblocktrans %}
+
+{% blocktrans with ts=when|date:"Y-m-d H:i T" %}Time: {{ ts }}{% endblocktrans %}
+{% if ip %}{% blocktrans %}IP address: {{ ip }}{% endblocktrans %}
+{% endif %}
+{% blocktrans %}This account is only meant for when the club app is unavailable. If nobody on the board expected this login, change the emergency password and check the audit log.{% endblocktrans %}
+
+{% trans "73," %}
+{% trans "The OE5XRX team" %}
+{% endautoescape %}

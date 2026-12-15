@@ -5,6 +5,7 @@ Base settings for OE5XRX Station Manager.
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.csp import CSP
 from django.utils.translation import gettext_lazy as _
 
@@ -12,8 +13,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
-    from django.core.exceptions import ImproperlyConfigured
-
     raise ImproperlyConfigured("DJANGO_SECRET_KEY environment variable must be set.")
 
 DEBUG = False
@@ -85,6 +84,9 @@ MIDDLEWARE = [
     # OIDC protocol endpoints and agents stay untouched). Directly after
     # LoginRequiredMiddleware so anonymous requests are already handled.
     "config.middleware.PrivacyAckMiddleware",
+    # SSO client mode: 404 for provider-only/password paths, fresh second
+    # factor before the Django admin. No-op in provider mode.
+    "config.middleware.SsoModeMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
@@ -93,6 +95,15 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = "config.urls"
+
+# Explicit default so the OIDC callback throttle counters are not evicted by
+# LocMem's tiny default (300 entries).
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "OPTIONS": {"MAX_ENTRIES": 10000},
+    }
+}
 
 TEMPLATES = [
     {
@@ -107,6 +118,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "apps.accounts.context_processors.permissions",
                 "apps.accounts.context_processors.privacy",
+                "apps.accounts.context_processors.sso_client",
                 "django.contrib.messages.context_processors.messages",
                 "django.template.context_processors.i18n",
             ],
@@ -140,9 +152,49 @@ AUTH_USER_MODEL = "accounts.User"
 # unique — the warning is a false positive in this setup.
 SILENCED_SYSTEM_CHECKS = ["auth.W004"]
 
+# --- SSO mode -------------------------------------------------------------
+# "provider": this app is the OIDC provider (default, unchanged behaviour).
+# "client": login moves to the club SSO; read at runtime via
+# apps.accounts.oidc.mode.is_client_mode().
+SSO_MODE = os.environ.get("SSO_MODE", "provider")
+if SSO_MODE not in ("provider", "client"):
+    raise ImproperlyConfigured(f"SSO_MODE must be 'provider' or 'client', got {SSO_MODE!r}")
+
+SSO_ISSUER = os.environ.get("SSO_ISSUER", "https://sso.oe5xrx.org/sso")
+OIDC_OP_AUTHORIZATION_ENDPOINT = os.environ.get(
+    "OIDC_OP_AUTHORIZATION_ENDPOINT", f"{SSO_ISSUER}/authorize/"
+)
+OIDC_OP_TOKEN_ENDPOINT = os.environ.get("OIDC_OP_TOKEN_ENDPOINT", f"{SSO_ISSUER}/token/")
+OIDC_OP_USER_ENDPOINT = os.environ.get("OIDC_OP_USER_ENDPOINT", f"{SSO_ISSUER}/userinfo/")
+OIDC_OP_JWKS_ENDPOINT = os.environ.get(
+    "OIDC_OP_JWKS_ENDPOINT", f"{SSO_ISSUER}/.well-known/jwks.json"
+)
+OIDC_OP_LOGOUT_ENDPOINT = os.environ.get("OIDC_OP_LOGOUT_ENDPOINT", f"{SSO_ISSUER}/logout/")
+OIDC_RP_CLIENT_ID = os.environ.get("OIDC_RP_CLIENT_ID", "")
+OIDC_RP_CLIENT_SECRET = os.environ.get("OIDC_RP_CLIENT_SECRET", "")
+OIDC_RP_SIGN_ALGO = "RS256"
+OIDC_RP_SCOPES = "openid profile email groups"
+OIDC_USE_PKCE = True
+OIDC_PKCE_CODE_CHALLENGE_METHOD = "S256"
+OIDC_USE_NONCE = True
+OIDC_STORE_ID_TOKEN = True
+OIDC_TOKEN_USE_BASIC_AUTH = True
+OIDC_TIMEOUT = 10
+OIDC_CREATE_USER = True
+SSO_MFA_MAX_AGE = 12 * 3600
+SSO_PROVISIONING_SECRET = os.environ.get("SSO_PROVISIONING_SECRET", "")
+SSO_PROFILE_URL = os.environ.get("SSO_PROFILE_URL", "https://verein.oe5xrx.org/profil/")
+EMERGENCY_ADMIN_USERNAME = os.environ.get("EMERGENCY_ADMIN_USERNAME", "")
+EMERGENCY_ALERT_EMAILS = [
+    e.strip() for e in os.environ.get("EMERGENCY_ALERT_EMAILS", "").split(",") if e.strip()
+]
+
 AUTHENTICATION_BACKENDS = [
     "axes.backends.AxesStandaloneBackend",
-    "django.contrib.auth.backends.ModelBackend",
+    # Provider mode: plain ModelBackend; client mode: only the emergency account.
+    "apps.accounts.oidc.backends.EmergencyModelBackend",
+    # SSO client mode login at the club app; returns None in provider mode.
+    "apps.accounts.oidc.backends.OidcBackend",
 ]
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -326,6 +378,8 @@ AXES_USERNAME_CALLABLE = "apps.accounts.axes.get_axes_username"
 # Trusted client IP (IPv6 collapsed to /64) — axes' default (REMOTE_ADDR) is the
 # cloudflared container in prod, i.e. one shared IP for every client.
 AXES_CLIENT_IP_CALLABLE = "apps.accounts.axes.get_axes_client_ip"
+# SSO client mode: OIDC callback failures have no username; keep them out of axes.
+AXES_WHITELIST_CALLABLE = "apps.accounts.axes.is_oidc_callback_request"
 
 # Client IP: the one HTTP header set by the trusted reverse proxy (e.g.
 # "CF-Connecting-IP"). Empty = no proxy, only REMOTE_ADDR / the ASGI scope
@@ -373,6 +427,7 @@ SERVER_PUBLIC_URL = os.environ.get("SERVER_PUBLIC_URL", "")
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "localhost")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "true").lower() == "true"
+EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "10"))
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 DEFAULT_FROM_EMAIL = os.environ.get("EMAIL_FROM", "alerts@oe5xrx.org")

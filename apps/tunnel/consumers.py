@@ -6,6 +6,7 @@ from datetime import timedelta
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 from django.db import models
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts import permissions
@@ -27,6 +28,10 @@ class TerminalConsumer(AreaConsumerMixin, AsyncWebsocketConsumer):
 
     area = "terminal"
     connect_verb = "use"
+
+    def stepup_next_path(self):
+        station_id = self.scope["url_route"]["kwargs"]["station_id"]
+        return reverse("stations:station_detail", kwargs={"pk": station_id})
 
     async def connect(self):
         self.station_id = self.scope["url_route"]["kwargs"]["station_id"]

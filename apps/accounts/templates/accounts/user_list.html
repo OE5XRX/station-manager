@@ -34,7 +34,9 @@
       {% endif %}
     </p>
   </div>
-  {% if is_admin_view %}
+  {% if is_admin_view and sso_client_mode %}
+  <div class="page-head-actions"></div>
+  {% elif is_admin_view %}
   <div class="page-head-actions">
     <a href="{% url 'accounts:user_create' %}" class="btn btn-primary">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>

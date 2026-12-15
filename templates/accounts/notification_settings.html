@@ -39,7 +39,7 @@
 
   <div class="row-gap-8">
     <button type="submit" class="btn btn-primary">{% trans "Save" %}</button>
-    <a href="{% url 'accounts:profile' %}" class="btn btn-ghost">{% trans "Cancel" %}</a>
+    <a href="{% if sso_client_mode %}{% url 'accounts:user_detail' request.user.pk %}{% else %}{% url 'accounts:profile' %}{% endif %}" class="btn btn-ghost">{% trans "Cancel" %}</a>
   </div>
 </form>
 

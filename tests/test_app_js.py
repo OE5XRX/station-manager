@@ -18,6 +18,8 @@ TEST_FILES = [
     REPO_ROOT / "tests" / "js" / "app-tab-link.test.mjs",
     # Live deployment pills use the server ``status_label`` (raw-code fallback).
     REPO_ROOT / "tests" / "js" / "app-deployment-status-label.test.mjs",
+    # Terminal mfa_required frame offers the step-up link (no auto-redirect).
+    REPO_ROOT / "tests" / "js" / "app-terminal-stepup.test.mjs",
 ]
 
 

@@ -90,6 +90,7 @@ cryptography==46.0.7
     #   autobahn
     #   http-ece
     #   jwcrypto
+    #   mozilla-django-oidc
     #   py-vapid
     #   pyopenssl
     #   pywebpush
@@ -112,6 +113,7 @@ django==6.1.1
     #   djangorestframework
     #   drf-spectacular
     #   drf-spectacular-sidecar
+    #   mozilla-django-oidc
 django-axes==8.3.1
     # via
     #   -c requirements/base.txt
@@ -224,6 +226,10 @@ maxminddb==3.2.0
     # via
     #   -c requirements/base.txt
     #   geoip2
+mozilla-django-oidc==5.0.2
+    # via
+    #   -c requirements/base.txt
+    #   -r requirements/base.in
 msgpack==1.2.2
     # via
     #   -c requirements/base.txt
@@ -283,6 +289,10 @@ pycparser==3.0
     #   cffi
 pygments==2.21.0
     # via pytest
+pyjwt==2.15.1
+    # via
+    #   -c requirements/base.txt
+    #   mozilla-django-oidc
 pyopenssl==26.2.0
     # via
     #   -c requirements/base.txt
@@ -328,6 +338,7 @@ requests==2.34.2
     #   -r requirements/dev.in
     #   django-oauth-toolkit
     #   geoip2
+    #   mozilla-django-oidc
     #   pywebpush
 rpds-py==2026.6.3
     # via

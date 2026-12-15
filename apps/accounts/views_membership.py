@@ -22,6 +22,8 @@ from django.utils.translation import gettext as _
 from django.views import View
 
 from apps.accounts.models import AccountAuditLog
+from apps.accounts.oidc.mode import is_client_mode
+from apps.accounts.oidc.sync import membership_level_for
 from apps.accounts.permissions import AreaPermissionMixin
 
 User = get_user_model()
@@ -58,6 +60,17 @@ class MembershipSetView(AreaPermissionMixin, View):
             return HttpResponseBadRequest(_("Cannot change your own membership level."))
 
         new_level = request.POST.get("level", "").strip()
+        if is_client_mode():
+            # Only the technical role is local; "" clears it and falls back to
+            # the club membership (member/applicant).
+            if new_level not in ("", User.MembershipLevel.STAFF, User.MembershipLevel.ADMIN):
+                return HttpResponseBadRequest(_("Invalid level: %s") % new_level)
+            if new_level == "":
+                role_cleared = User(
+                    membership_level=User.MembershipLevel.MEMBER,
+                    is_club_member=target.is_club_member,
+                )
+                new_level = membership_level_for(role_cleared)
         valid_levels = {x.value for x in User.MembershipLevel}
         if new_level not in valid_levels:
             return HttpResponseBadRequest(_("Invalid level: %s") % new_level)

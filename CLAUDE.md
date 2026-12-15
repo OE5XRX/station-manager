@@ -246,6 +246,29 @@ Spec: `docs/superpowers/specs/2026-11-24-i18n-de-design.md` (dort auch Glossar +
   override erzeugen. Plain-Text-Mail-Templates mit `{% autoescape off %}`. Gespeicherte Texte
   (`Alert.title/message`, Audit) bleiben unübersetzt.
 
+### SSO-Client-Modus (`apps/accounts/oidc`)
+Spec: verein-Repo `docs/superpowers/specs/2026-12-14-login-umzug-design.md` + `docs/sso-vertrag.md` (Vertrag §2 Push, §3 Back-Channel).
+Login läuft über die Vereins-App (OIDC); station-manager bleibt auf Wunsch weiter eigener Provider.
+
+- **`SSO_MODE`** (`provider` Default = Prod unverändert, `client`) wird **zur Laufzeit** gelesen (`oidc.mode.is_client_mode`), nie beim Import; Tests schalten per `settings.SSO_MODE`. Env: `SSO_ISSUER`, `OIDC_RP_CLIENT_ID/_SECRET`, `SSO_PROVISIONING_SECRET`, `SSO_PROFILE_URL`.
+- **Verknüpfung nur über `sub`:** `User.oidc_sub` (unique, nullable) — oder ein reiner Ziffern-`sub` = PK eines Bestandsusers mit `oidc_sub` NULL (wird beim ersten Login übernommen). Nie per E-Mail/Username matchen. Technische Rollen (staff/admin) bleiben lokal; der Club liefert Gruppen/`is_club_member`.
+- **Sessions:** `User.session_epoch` fließt in `_get_session_auth_hash` (Epoche 0 = Django-Default, Bestandssessions bleiben gültig); Bump killt alle Sessions. `terminate_user_sessions` schickt zusätzlich an die WS-Gruppe `user-<pk>` → Close **4401**; `area_allows` prüft die Epoche auch ohne Gruppen-Nachricht.
+- **Push** `/oidc/provisioning/` (Vertrag §2): HMAC-SHA256 über `timestamp.` + **empfangene Bytes** (nie re-serialisieren), Skew ±300 s → 408, falsche Signatur → 401, `event_id` dedupliziert (Duplikat = 200 ohne Wirkung), `seq` je `sub` wird nie gesenkt (Stale = ignoriert), `user.state` ist maßgeblich (nicht `action`), Lock/inactive beendet **immer** die Sessions. Unbekannter inaktiver `sub` legt nichts an.
+- **Back-Channel-Logout** `/oidc/backchannel-logout/` (Vertrag §3): nur RS256, JWKS-Refresh höchstens 1×/60 s; unbekannte `kid` im Cooldown → 503 (Retry), sonst Fehler → 400 `invalid_request`.
+- **Step-up:** `stepup.MFA_GUARDED` (`deployments/rollouts/images/modules/provisioning/users/topology/stations/sso` `manage`, `terminal.use`) + `api_tokens.use` ab Staff + `/admin/`; 12 h (`SSO_MFA_MAX_AGE`), `acr=urn:oe5xrx:mfa` + `mfa_time` werden lokal geprüft (Session `sso_mfa_at`). Durchsetzung in `AreaPermissionMixin`/`area_permission` (Redirect über Club-Login, HTMX `HX-Redirect`), DRF (403 `mfa_required`: Session-Auth über `sso_mfa_at`, Personal-Access-Tokens über `PersonalAccessToken.mfa_verified` — nur True, wenn das Token in einer Session mit frischem MFA erzeugt wurde; ältere/vor einer Beförderung erzeugte Tokens kommen an guarded Areas nicht durch) und WS (Frame + 4403). Normale Funknutzung (`control.use`) braucht nie MFA.
+- **Notfall-Account:** `EMERGENCY_ADMIN_USERNAME` + `oidc_sub` NULL (`manage.py emergency_admin`); der Name ist für SSO-User reserviert; im Client-Modus der **einzige** Passwortpfad, `/admin/login/` leitet auf den Notfall-Login; **jeder** Login wird auditiert (`EMERGENCY_LOGIN`) und per Mail an `EMERGENCY_ALERT_EMAILS` **plus alle aktiven Vorstandsmitglieder** (OIDC-Gruppe `vorstand`) gemeldet.
+- **Backends/Sessions:** `EmergencyModelBackend` ersetzt `ModelBackend`; im Client-Modus liefert `get_user` nur den Notfall-Account (Passwort-Sessions aus der Provider-Zeit werden anonym). Migration `accounts.0029` schreibt gespeicherte Sessions von `…ModelBackend` auf den neuen Backend-Pfad um (sonst loggt das Deploy im Provider-Modus alle aus). Tests: `Client.force_login` nimmt im Client-Modus automatisch `OidcBackend` (autouse in `tests/conftest.py`).
+- **Logout:** `post_logout_redirect_uri` ist die locale-freie `/oidc/logged-out/` (leitet in der User-Sprache auf die Login-Seite). **Beim Club-App-Client „SM“ zu registrieren (vier URIs):**
+  - Redirect-URI `https://<host>/oidc/callback/`
+  - Post-Logout-URI `https://<host>/oidc/logged-out/`
+  - Back-Channel-Logout-URI `https://<host>/oidc/backchannel-logout/`
+  - Provisioning-URL `https://<host>/oidc/provisioning/`
+- **Step-up-Frische:** gesendet wird `max_age = SSO_MFA_MAX_AGE - 300` (5 min Reserve gegen Uhren-Skew).
+- **Callback-Drossel:** 20 echte Token-Austausche je IP(/64) in 5 min; hinter einem geteilten NAT kann ein Angreifer mit eigenen gültigen States das Budget kurzzeitig aufbrauchen — bewusster Trade-off gegen Token-Endpunkt-Missbrauch.
+- **Rollback:** die neuen User-Felder haben `db_default`, damit INSERTs des Vorgänger-Releases weiter laufen; ein Zurückmigrieren hinter `0027` scheitert, sobald doppelte E-Mails existieren (der Unique-Constraint kommt zurück). Ein Code-Rollback aufs Vorgänger-Release loggt einmalig alle aus (die Sessions verweisen dann auf `EmergencyModelBackend`, das der alte Code nicht kennt); ein späteres Roll-forward führt `0029` nicht erneut aus — zwischenzeitlich auf dem alten Code angelegte Sessions zeigen auf `ModelBackend` und loggen erneut einmal aus.
+- **Cutover:** `manage.py export_sso_accounts` (apps/sso) exportiert Accounts + Clients für den Import in die Vereins-App.
+- E2E-Referenz: `tests/test_oidc_e2e.py` (Push → Login → Step-up → Terminal-WS → Lock/4401 → Unlock → Back-Channel).
+
 ## station-agent
 
 ### Control-Device Single-Owner-Invariante

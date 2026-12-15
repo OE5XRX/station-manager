@@ -120,6 +120,9 @@ class PersonalAccessToken(models.Model):
     last_used_at = models.DateTimeField(null=True, blank=True)
     expires_at = models.DateTimeField(null=True, blank=True)
     revoked_at = models.DateTimeField(null=True, blank=True)
+    # SSO client mode: minted in a session with a fresh second factor. Tokens
+    # without it cannot reach step-up guarded areas (see AreaPermission).
+    mfa_verified = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         verbose_name = _("personal access token")
@@ -134,7 +137,7 @@ class PersonalAccessToken(models.Model):
         return hashlib.sha256(raw.encode()).hexdigest()
 
     @classmethod
-    def issue(cls, user, name, expires_at=None):
+    def issue(cls, user, name, expires_at=None, mfa_verified=False):
         raw = secrets.token_urlsafe(32)
         token = cls.objects.create(
             user=user,
@@ -142,6 +145,7 @@ class PersonalAccessToken(models.Model):
             prefix=raw[:8],
             token_hash=cls.hash_token(raw),
             expires_at=expires_at,
+            mfa_verified=mfa_verified,
         )
         return token, raw
 

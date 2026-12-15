@@ -8,7 +8,35 @@
       {% trans "Current:" %}
       <strong>{{ object.get_membership_level_display }}</strong>
     </p>
-    {% if not readonly %}
+    {% if sso_client_mode %}
+    <p class="t-muted" style="margin-bottom:12px;">
+      {% trans "Club membership:" %}
+      <strong>{% if object.is_club_member %}{% trans "Member" %}{% else %}{% trans "Not a member" %}{% endif %}</strong>
+      <br><span class="t-mono-sm">{% trans "Managed in the club app." %}</span>
+    </p>
+    {% endif %}
+    {% if not readonly and sso_client_mode %}
+    <form hx-post="{% url 'accounts:membership_set' object.pk %}"
+          hx-on::after-request="if (event.detail.successful) window.location.reload()">
+      {% csrf_token %}
+      <label class="form-label" for="membership-level-select">
+        {% trans "Technical role" %}:
+      </label>
+      <select id="membership-level-select" name="level" class="form-select">
+        {% for value, label in membership_role_choices %}
+          <option value="{{ value }}" {% if membership_role_current == value %}selected{% endif %}>
+            {{ label }}
+          </option>
+        {% endfor %}
+      </select>
+      <div class="row-gap-8" style="margin-top:12px;">
+        <button type="submit" class="btn btn-primary btn-sm">{% trans "Apply" %}</button>
+      </div>
+      <p class="t-muted t-mono-sm" style="margin-top:8px;">
+        {% trans "Without a technical role, the club membership decides the level." %}
+      </p>
+    </form>
+    {% elif not readonly %}
     <form hx-post="{% url 'accounts:membership_set' object.pk %}"
           hx-on::after-request="if (event.detail.successful) window.location.reload()">
       {% csrf_token %}

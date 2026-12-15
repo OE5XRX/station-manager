@@ -1,15 +1,17 @@
 import logging
 from contextlib import nullcontext
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth import login as auth_login
+from django.contrib.auth import logout as auth_logout
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.db import IntegrityError, transaction
 from django.db.models import Q
-from django.http import Http404, HttpResponseRedirect
+from django.http import Http404, HttpResponseNotAllowed, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render, resolve_url
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -40,6 +42,8 @@ from .forms import (
 from .geocoding import geocode_address, lat_lon_to_locator
 from .language import is_supported_language, localized_url, set_language_cookie
 from .models import AccountAuditLog
+from .oidc.mode import is_client_mode
+from .oidc.sync import is_emergency_account
 from .permissions import AreaPermissionMixin, can, permission_exempt
 from .visibility import directory_queryset
 
@@ -114,6 +118,8 @@ class LoginView(auth_views.LoginView):
     redirect_authenticated_user = True
 
     def dispatch(self, request, *args, **kwargs):
+        if is_client_mode():
+            return self._client_mode(request)
         if request.user.is_authenticated:
             # Same precedence as Django's ``get_redirect_url``: POST first.
             raw_next = (
@@ -129,6 +135,28 @@ class LoginView(auth_views.LoginView):
             if wants_reauth(raw_next):
                 self.redirect_authenticated_user = False
         return super().dispatch(request, *args, **kwargs)
+
+    def _client_mode(self, request):
+        """SSO client mode: no password form, sign-in happens at the club app."""
+        if request.method not in ("GET", "HEAD"):
+            return HttpResponseNotAllowed(["GET", "HEAD"])
+        failed = "failed" in request.GET
+        logged_out = "logged_out" in request.GET
+        if failed or logged_out:
+            return render(
+                request,
+                "accounts/login_sso.html",
+                {
+                    "failed": failed,
+                    "logged_out": logged_out,
+                    "sso_login_url": reverse("oidc_authentication_init"),
+                },
+            )
+        url = reverse("oidc_authentication_init")
+        next_url = request.GET.get(self.redirect_field_name)
+        if next_url:
+            url += "?" + urlencode({self.redirect_field_name: next_url})
+        return HttpResponseRedirect(url)
 
     def form_valid(self, form):
         """Log in, then continue in the user's language (cookie + URL prefix).
@@ -178,11 +206,57 @@ def set_language(request):
 class LogoutView(auth_views.LogoutView):
     permission_exempt = "auth-flow"
 
+    def post(self, request, *args, **kwargs):
+        if not is_client_mode():
+            return super().post(request, *args, **kwargs)
+        id_token = request.session.get("oidc_id_token")
+        auth_logout(request)
+        login_url = reverse("accounts:login") + "?logged_out=1"
+        if not id_token:
+            # Emergency (or pre-SSO) session: nothing to end at the club app.
+            return HttpResponseRedirect(login_url)
+        params = {
+            "id_token_hint": id_token,
+            "client_id": settings.OIDC_RP_CLIENT_ID,
+            "post_logout_redirect_uri": request.build_absolute_uri(reverse("oidc_logged_out")),
+        }
+        return HttpResponseRedirect(f"{settings.OIDC_OP_LOGOUT_ENDPOINT}?{urlencode(params)}")
+
+
+class StepUpFailedView(TemplateView):
+    """Step-up at the club app did not yield a fresh second factor."""
+
+    permission_exempt = "auth-flow"
+    template_name = "accounts/stepup_failed.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        if not is_client_mode():
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["profile_url"] = settings.SSO_PROFILE_URL
+        ctx["retry"] = self.request.GET.get("retry") == "1"
+        if ctx["retry"]:
+            from apps.accounts.oidc.stepup import stepup_target
+
+            ctx["retry_url"] = stepup_target(
+                self.request.session, self.request.session.get("oidc_login_next")
+            )
+        return ctx
+
 
 class ProfileView(AreaPermissionMixin, TemplateView):
     area = "profile"
     verb = "use"
     template_name = "accounts/profile.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        # Client mode: identity, password and second factor live at the club app.
+        if is_client_mode() and request.user.is_authenticated:
+            return HttpResponseRedirect(settings.SSO_PROFILE_URL)
+        return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -636,13 +710,9 @@ class PasswordResetRequestView(View):
         except User.DoesNotExist:
             return self._generic_success(request, email)
         except User.MultipleObjectsReturned:
-            # Defensive fail-closed path. accounts.User has a
-            # case-insensitive UniqueConstraint on email (migration
-            # 0013_user_email_ci_unique) so duplicates should be
-            # impossible in steady state — but keep this branch for
-            # legacy data and partially-applied-migration cases. Same
-            # generic-success response so we don't leak the anomaly
-            # to the caller.
+            # E-mail is no longer unique (SSO client mode), so duplicates are
+            # legal. Fail closed with the same generic response: never send a
+            # reset link to an ambiguous account, never leak the anomaly.
             return self._generic_success(request, email)
 
         if _user_rate_exceeded(user):
@@ -833,6 +903,12 @@ class UserCreateView(AreaPermissionMixin, CreateView):
     template_name = "accounts/user_form.html"
     form_class = UserCreationForm
 
+    def dispatch(self, request, *args, **kwargs):
+        # Client mode: accounts are provisioned from the club app only.
+        if is_client_mode():
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
+
     def get_success_url(self):
         return reverse("accounts:user_detail", kwargs={"pk": self.object.pk})
 
@@ -892,6 +968,12 @@ class UserUpdateView(AreaPermissionMixin, UpdateView):
     model = User
     template_name = "accounts/user_form.html"
     form_class = UserChangeForm
+
+    def dispatch(self, request, *args, **kwargs):
+        # Client mode: accounts are provisioned from the club app only.
+        if is_client_mode():
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
 
     def get_success_url(self):
         return reverse("accounts:user_detail", kwargs={"pk": self.object.pk})
@@ -1136,7 +1218,8 @@ class UserRestoreView(AreaPermissionMixin, View):
         # any restore on a no-email user whenever any other active user
         # also has a blank email (which is common for legacy rows).
         clashing_email = None
-        if target.email:
+        # E-mail is only unique in provider mode (client mode: SSO owns identity).
+        if target.email and not is_client_mode():
             clashing_email = (
                 User.objects.active()
                 .filter(email__iexact=target.email)
@@ -1181,19 +1264,24 @@ class UserRestoreView(AreaPermissionMixin, View):
             with transaction.atomic():
                 target.deleted_at = None
                 target.deleted_by = None
-                target.is_active = True
-                target.save(
-                    update_fields=[
-                        "deleted_at",
-                        "deleted_by",
-                        "is_active",
-                    ]
-                )
+                fields = ["deleted_at", "deleted_by"]
+                if not is_client_mode() or is_emergency_account(target):
+                    # Client mode: the club app owns the active state; the next
+                    # login or active push reactivates the account. The emergency
+                    # account is never pushed, so it is reactivated here.
+                    target.is_active = True
+                    fields.append("is_active")
+                target.save(update_fields=fields)
+                restoring_emergency = is_client_mode() and is_emergency_account(target)
                 AccountAuditLog.log(
                     event_type=AccountAuditLog.EventType.USER_RESTORED,
                     actor=request.user,
                     target_user=target,
-                    message=target.username,
+                    message=(
+                        f"{target.username} (emergency account)"
+                        if restoring_emergency
+                        else target.username
+                    ),
                     ip_address=_client_ip(request),
                 )
         except IntegrityError:
@@ -1215,6 +1303,10 @@ class UserRestoreView(AreaPermissionMixin, View):
                 % {"name": target.username},
             )
             return redirect("accounts:user_detail", pk=pk)
+        if restoring_emergency:
+            from apps.accounts.oidc.emergency import send_emergency_restore_alert
+
+            send_emergency_restore_alert(target, request.user)
         messages.success(
             request,
             _(
@@ -1223,6 +1315,14 @@ class UserRestoreView(AreaPermissionMixin, View):
             )
             % {"name": target.username},
         )
+        if is_client_mode() and not is_emergency_account(target):
+            messages.info(
+                request,
+                _(
+                    "The account stays inactive until the club app reports it as "
+                    "active (next login or sync)."
+                ),
+            )
         return redirect("accounts:user_detail", pk=pk)
 
 
@@ -1427,6 +1527,17 @@ class UserDetailView(AreaPermissionMixin, DetailView):
             "app_grants_list": _build_grants_for_user(self.object),
             "user_sessions": _active_sessions_for(self.object),
             "membership_level_choices": User.MembershipLevel.choices,
+            "membership_role_choices": [
+                ("", _("None")),
+                (User.MembershipLevel.STAFF.value, User.MembershipLevel.STAFF.label),
+                (User.MembershipLevel.ADMIN.value, User.MembershipLevel.ADMIN.label),
+            ],
+            "membership_role_current": (
+                self.object.membership_level
+                if self.object.membership_level
+                in (User.MembershipLevel.STAFF, User.MembershipLevel.ADMIN)
+                else ""
+            ),
         }
         member_ids = set(self.object.groups.values_list("pk", flat=True))
         ctx["tag_entries"] = [

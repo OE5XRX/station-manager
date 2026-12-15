@@ -35,6 +35,7 @@ ALLOW = {
     "apps/accounts/models.py",
     "apps/accounts/managers.py",
     "apps/accounts/admin.py",
+    "apps/sso/management/commands/export_sso_accounts.py",  # exports the stored Django flags
 }
 LEVEL_COMPARISON = re.compile(
     r"membership_level\s*[!=]=|MembershipLevel\.\w+\s*[!=]=|[!=]=\s*[\w.]*MembershipLevel\."

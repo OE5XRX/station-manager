@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 22:43+0100\n"
+"POT-Creation-Date: 2026-12-16 00:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -19,6 +19,7 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: apps/accounts/admin.py:21 apps/accounts/admin.py:43
+#: apps/accounts/templates/accounts/auth_base.html:23
 #: apps/accounts/templates/accounts/login.html:23
 #: apps/accounts/templates/accounts/privacy_ack.html:20
 #: templates/includes/sidebar.html:7
@@ -58,12 +59,15 @@ msgid "File is not a valid image."
 msgstr "Datei ist kein gültiges Bild."
 
 #: apps/accounts/forms.py:44
+#: apps/accounts/templates/accounts/emergency_login.html:29
 #: apps/accounts/templates/accounts/user_confirm_hard_purge.html:25
 #: apps/accounts/templates/accounts/user_confirm_soft_delete.html:25
 msgid "Username"
 msgstr "Benutzername"
 
-#: apps/accounts/forms.py:48 apps/accounts/templates/accounts/login.html:51
+#: apps/accounts/forms.py:48
+#: apps/accounts/templates/accounts/emergency_login.html:33
+#: apps/accounts/templates/accounts/login.html:51
 msgid "Password"
 msgstr "Passwort"
 
@@ -93,10 +97,10 @@ msgstr "Ein anderer Benutzer hat bereits diese E-Mail-Adresse."
 #: apps/accounts/templates/accounts/profile.html:41
 #: apps/accounts/templates/accounts/user_confirm_hard_purge.html:26
 #: apps/accounts/templates/accounts/user_confirm_soft_delete.html:26
-#: apps/accounts/templates/accounts/user_detail.html:136
-#: apps/accounts/templates/accounts/user_detail.html:206
-#: apps/accounts/templates/accounts/user_list.html:100
-#: apps/accounts/templates/accounts/user_list.html:140
+#: apps/accounts/templates/accounts/user_detail.html:140
+#: apps/accounts/templates/accounts/user_detail.html:210
+#: apps/accounts/templates/accounts/user_list.html:102
+#: apps/accounts/templates/accounts/user_list.html:142
 msgid "Email"
 msgstr "E-Mail"
 
@@ -120,11 +124,11 @@ msgstr ""
 msgid "A user with that username already exists."
 msgstr "Es gibt bereits einen Benutzer mit diesem Benutzernamen."
 
-#: apps/accounts/models.py:86 config/settings/base.py:163
+#: apps/accounts/models.py:86 config/settings/base.py:215
 msgid "English"
 msgstr "Englisch"
 
-#: apps/accounts/models.py:87 config/settings/base.py:164
+#: apps/accounts/models.py:87 config/settings/base.py:216
 msgid "German"
 msgstr "Deutsch"
 
@@ -153,22 +157,22 @@ msgid "How station alerts reach you: e-mail, push, or both."
 msgstr "Wie dich Stations-Alarme erreichen: per E-Mail, Push oder beides."
 
 #: apps/accounts/models.py:110
-#: apps/accounts/templates/accounts/user_list.html:82
+#: apps/accounts/templates/accounts/user_list.html:84
 msgid "Club applicant"
 msgstr "Vereins-Bewerber"
 
 #: apps/accounts/models.py:111
-#: apps/accounts/templates/accounts/user_list.html:84
+#: apps/accounts/templates/accounts/user_list.html:86
 msgid "Club member"
 msgstr "Vereins-Mitglied"
 
 #: apps/accounts/models.py:112
-#: apps/accounts/templates/accounts/user_list.html:85
+#: apps/accounts/templates/accounts/user_list.html:87
 msgid "Club staff"
 msgstr "Vereins-Staff"
 
 #: apps/accounts/models.py:113
-#: apps/accounts/templates/accounts/user_list.html:86
+#: apps/accounts/templates/accounts/user_list.html:88
 msgid "Club admin"
 msgstr "Vereins-Admin"
 
@@ -238,7 +242,7 @@ msgstr "bestätigte Version der Datenschutzerklärung"
 msgid "privacy policy acknowledged at"
 msgstr "Datenschutzerklärung zur Kenntnis genommen am"
 
-#: apps/accounts/models.py:221 apps/control/models.py:257 apps/sso/models.py:27
+#: apps/accounts/models.py:230 apps/control/models.py:257 apps/sso/models.py:27
 #: apps/sso/models.py:278 apps/sstv/models.py:67 apps/sstv/models.py:121
 #: apps/sstv/models.py:173 apps/stations/models.py:457
 #: apps/stations/models.py:662 apps/stations/models.py:715
@@ -246,164 +250,184 @@ msgstr "Datenschutzerklärung zur Kenntnis genommen am"
 msgid "user"
 msgstr "Benutzer"
 
-#: apps/accounts/models.py:222
+#: apps/accounts/models.py:231
 msgid "users"
 msgstr "Benutzer"
 
-#: apps/accounts/models.py:285
+#: apps/accounts/models.py:293
 msgid "Membership Promoted"
 msgstr "Mitgliedsstufe angehoben"
 
-#: apps/accounts/models.py:286
+#: apps/accounts/models.py:294
 msgid "Membership Demoted"
 msgstr "Mitgliedsstufe herabgesetzt"
 
-#: apps/accounts/models.py:287
+#: apps/accounts/models.py:295
 msgid "Region Assignment Created"
 msgstr "Regions-Zuweisung angelegt"
 
-#: apps/accounts/models.py:288
+#: apps/accounts/models.py:296
 msgid "Region Assignment Revoked"
 msgstr "Regions-Zuweisung widerrufen"
 
-#: apps/accounts/models.py:289
+#: apps/accounts/models.py:297
 msgid "Region Created"
 msgstr "Region angelegt"
 
-#: apps/accounts/models.py:290
+#: apps/accounts/models.py:298
 msgid "Region Updated"
 msgstr "Region aktualisiert"
 
-#: apps/accounts/models.py:291
+#: apps/accounts/models.py:299
 msgid "Region Deleted"
 msgstr "Region gelöscht"
 
-#: apps/accounts/models.py:293
+#: apps/accounts/models.py:301
 msgid "User Created"
 msgstr "Benutzer angelegt"
 
-#: apps/accounts/models.py:294
+#: apps/accounts/models.py:302
 msgid "User Updated"
 msgstr "Benutzer aktualisiert"
 
-#: apps/accounts/models.py:295
+#: apps/accounts/models.py:303
 msgid "User Deleted"
 msgstr "Benutzer gelöscht"
 
-#: apps/accounts/models.py:296
+#: apps/accounts/models.py:304
 msgid "User Activated"
 msgstr "Benutzer aktiviert"
 
-#: apps/accounts/models.py:297
+#: apps/accounts/models.py:305
 msgid "User Deactivated"
 msgstr "Benutzer deaktiviert"
 
-#: apps/accounts/models.py:298
+#: apps/accounts/models.py:306
 msgid "Password Changed"
 msgstr "Passwort geändert"
 
-#: apps/accounts/models.py:299 apps/stations/models.py:389
+#: apps/accounts/models.py:307 apps/stations/models.py:389
 msgid "Station Assignment Created"
 msgstr "Stations-Zuweisung angelegt"
 
-#: apps/accounts/models.py:300 apps/stations/models.py:390
+#: apps/accounts/models.py:308 apps/stations/models.py:390
 msgid "Station Assignment Revoked"
 msgstr "Stations-Zuweisung widerrufen"
 
-#: apps/accounts/models.py:301
+#: apps/accounts/models.py:309
 msgid "Station Assignment Updated"
 msgstr "Stations-Zuweisung aktualisiert"
 
-#: apps/accounts/models.py:302
+#: apps/accounts/models.py:310
 msgid "Region Assignment Updated"
 msgstr "Regions-Zuweisung aktualisiert"
 
-#: apps/accounts/models.py:304
+#: apps/accounts/models.py:312
 msgid "Welcome Token Sent"
 msgstr "Willkommens-Token gesendet"
 
-#: apps/accounts/models.py:305
+#: apps/accounts/models.py:313
 msgid "Password Reset Requested"
 msgstr "Passwort-Reset angefordert"
 
-#: apps/accounts/models.py:308
+#: apps/accounts/models.py:316
 msgid "Password Reset Rate Limited"
 msgstr "Passwort-Reset gedrosselt"
 
-#: apps/accounts/models.py:310
+#: apps/accounts/models.py:318
 msgid "Password Set From Token"
 msgstr "Passwort per Token gesetzt"
 
-#: apps/accounts/models.py:311
+#: apps/accounts/models.py:319
 msgid "Email Verify Requested"
 msgstr "E-Mail-Bestätigung angefordert"
 
-#: apps/accounts/models.py:312
+#: apps/accounts/models.py:320
 msgid "Email Verified"
 msgstr "E-Mail bestätigt"
 
-#: apps/accounts/models.py:318
+#: apps/accounts/models.py:326
 msgid "User Soft-Deleted"
 msgstr "Benutzer soft-gelöscht"
 
-#: apps/accounts/models.py:319
+#: apps/accounts/models.py:327
 msgid "User Restored"
 msgstr "Benutzer wiederhergestellt"
 
-#: apps/accounts/models.py:320
+#: apps/accounts/models.py:328
 msgid "User Hard-Purged"
 msgstr "Benutzer endgültig gelöscht"
 
-#: apps/accounts/models.py:322
+#: apps/accounts/models.py:330
 msgid "Config Changed"
 msgstr "Konfiguration geändert"
 
-#: apps/accounts/models.py:324
+#: apps/accounts/models.py:332
 msgid "Permission Denied"
 msgstr "Berechtigung verweigert"
 
-#: apps/accounts/models.py:326
+#: apps/accounts/models.py:334
 msgid "Repeater Changed"
 msgstr "Repeater geändert"
 
-#: apps/accounts/models.py:328
+#: apps/accounts/models.py:336
 msgid "Privacy Policy Acknowledged"
 msgstr "Datenschutzerklärung zur Kenntnis genommen"
 
-#: apps/accounts/models.py:331 apps/sso/models.py:90
+#: apps/accounts/models.py:338
+msgid "SSO Login"
+msgstr "SSO-Anmeldung"
+
+#: apps/accounts/models.py:339
+msgid "SSO Account Provisioned"
+msgstr "SSO-Konto angelegt"
+
+#: apps/accounts/models.py:340
+msgid "SSO Account Synced"
+msgstr "SSO-Konto synchronisiert"
+
+#: apps/accounts/models.py:341
+msgid "Sessions Terminated"
+msgstr "Sitzungen beendet"
+
+#: apps/accounts/models.py:342
+msgid "Emergency Login"
+msgstr "Notfall-Anmeldung"
+
+#: apps/accounts/models.py:345 apps/sso/models.py:90
 #: apps/stations/models.py:444
 msgid "event type"
 msgstr "Ereignistyp"
 
-#: apps/accounts/models.py:341 apps/sso/models.py:100
+#: apps/accounts/models.py:355 apps/sso/models.py:100
 msgid "actor"
 msgstr "Akteur"
 
-#: apps/accounts/models.py:349 apps/sso/models.py:108
+#: apps/accounts/models.py:363 apps/sso/models.py:108
 msgid "target user"
 msgstr "Ziel-Benutzer"
 
-#: apps/accounts/models.py:357 apps/stations/models.py:32
+#: apps/accounts/models.py:371 apps/stations/models.py:32
 #: apps/stations/models.py:170 apps/stations/models.py:721
 msgid "region"
 msgstr "Region"
 
-#: apps/accounts/models.py:359 apps/monitoring/models.py:143
+#: apps/accounts/models.py:373 apps/monitoring/models.py:143
 #: apps/sso/models.py:117 apps/stations/models.py:349
 #: apps/stations/models.py:448
 msgid "message"
 msgstr "Nachricht"
 
-#: apps/accounts/models.py:360
+#: apps/accounts/models.py:374
 msgid "details"
 msgstr "Details"
 
-#: apps/accounts/models.py:361 apps/sso/models.py:118 apps/sso/models.py:303
+#: apps/accounts/models.py:375 apps/sso/models.py:118 apps/sso/models.py:303
 #: apps/stations/models.py:463
 msgid "IP address"
 msgstr "IP-Adresse"
 
-#: apps/accounts/models.py:362 apps/audio/models.py:51
+#: apps/accounts/models.py:376 apps/audio/models.py:51
 #: apps/control/models.py:54 apps/control/models.py:221
 #: apps/deployments/models.py:88 apps/images/models.py:227
 #: apps/module_firmware/models.py:34 apps/module_firmware/models.py:105
@@ -418,36 +442,42 @@ msgstr "IP-Adresse"
 msgid "created at"
 msgstr "erstellt am"
 
-#: apps/accounts/models.py:365
+#: apps/accounts/models.py:379
 msgid "account audit log"
 msgstr "Konto-Audit-Log"
 
-#: apps/accounts/models.py:366
+#: apps/accounts/models.py:380
 msgid "account audit logs"
 msgstr "Konto-Audit-Logs"
 
-#: apps/accounts/models.py:411
+#: apps/accounts/models.py:425
 msgid "Welcome (set initial password)"
 msgstr "Willkommen (erstes Passwort setzen)"
 
-#: apps/accounts/models.py:412
+#: apps/accounts/models.py:426
 msgid "Password reset"
 msgstr "Passwort zurücksetzen"
 
-#: apps/accounts/models.py:413
+#: apps/accounts/models.py:427
 msgid "Email verification"
 msgstr "E-Mail-Bestätigung"
 
-#: apps/accounts/permissions.py:63 apps/dashboard/apps.py:8
+#: apps/accounts/oidc/stepup.py:48
+msgid "This action needs a second factor confirmed within the last 12 hours."
+msgstr ""
+"Für diese Aktion brauchst Du einen zweiten Faktor, den Du innerhalb der "
+"letzten 12 Stunden bestätigt hast."
+
+#: apps/accounts/permissions.py:66 apps/dashboard/apps.py:8
 msgid "Dashboard"
 msgstr "Dashboard"
 
-#: apps/accounts/permissions.py:64
+#: apps/accounts/permissions.py:67
 msgid "Own profile"
 msgstr "Eigenes Profil"
 
-#: apps/accounts/permissions.py:66
-#: apps/accounts/templates/accounts/user_detail.html:278
+#: apps/accounts/permissions.py:69
+#: apps/accounts/templates/accounts/user_detail.html:282
 #: apps/audit/templates/audit/audit_list.html:30 apps/stations/apps.py:8
 #: apps/stations/templates/stations/group_confirm_delete.html:23
 #: apps/stations/templates/stations/group_list.html:9
@@ -468,41 +498,41 @@ msgstr "Eigenes Profil"
 msgid "Stations"
 msgstr "Stationen"
 
-#: apps/accounts/permissions.py:69
+#: apps/accounts/permissions.py:72
 msgid "Create/edit stations, logbook, photos, station audit"
 msgstr "Stationen anlegen/bearbeiten, Logbuch, Fotos, Stations-Audit"
 
-#: apps/accounts/permissions.py:72
+#: apps/accounts/permissions.py:75
 msgid "Station control"
 msgstr "Stationssteuerung"
 
-#: apps/accounts/permissions.py:77
+#: apps/accounts/permissions.py:80
 msgid "Operate a station (lock, PTT, microphone)"
 msgstr "Station bedienen (Sperre, PTT, Mikrofon)"
 
-#: apps/accounts/permissions.py:78
+#: apps/accounts/permissions.py:81
 msgid "Calibrate a station (filters, volume, audio diagnostics)"
 msgstr "Station kalibrieren (Filter, Lautstärke, Audio-Diagnose)"
 
-#: apps/accounts/permissions.py:81
+#: apps/accounts/permissions.py:84
 #: apps/stations/templates/stations/station_detail.html:114
 #: apps/tunnel/apps.py:8
 msgid "Terminal"
 msgstr "Terminal"
 
-#: apps/accounts/permissions.py:81
+#: apps/accounts/permissions.py:84
 msgid "Open a root shell"
 msgstr "Root-Shell öffnen"
 
-#: apps/accounts/permissions.py:83
+#: apps/accounts/permissions.py:86
 msgid "Regions & assignments"
 msgstr "Regionen & Zuweisungen"
 
-#: apps/accounts/permissions.py:86
+#: apps/accounts/permissions.py:89
 msgid "Manage regions and assignments"
 msgstr "Regionen und Zuweisungen verwalten"
 
-#: apps/accounts/permissions.py:89
+#: apps/accounts/permissions.py:92
 #: apps/dashboard/templates/dashboard/index.html:70 apps/deployments/apps.py:8
 #: apps/deployments/templates/deployments/deployment_detail.html:7
 #: apps/deployments/templates/deployments/deployment_form.html:7
@@ -516,34 +546,34 @@ msgstr "Regionen und Zuweisungen verwalten"
 msgid "Deployments"
 msgstr "Deployments"
 
-#: apps/accounts/permissions.py:92
+#: apps/accounts/permissions.py:95
 msgid "Trigger/cancel deployments"
 msgstr "Deployments auslösen/abbrechen"
 
-#: apps/accounts/permissions.py:95 apps/rollouts/apps.py:8
+#: apps/accounts/permissions.py:98 apps/rollouts/apps.py:8
 msgid "Rollouts"
 msgstr "Rollouts"
 
-#: apps/accounts/permissions.py:98
+#: apps/accounts/permissions.py:101
 msgid "Edit rollout sequence, group upgrade"
 msgstr "Rollout-Sequenz bearbeiten, Gruppen-Upgrade"
 
-#: apps/accounts/permissions.py:101 apps/images/apps.py:8
+#: apps/accounts/permissions.py:104 apps/images/apps.py:8
 #: apps/rollouts/templates/rollouts/upgrade_dashboard.html:43
 #: templates/includes/sidebar.html:165
 msgid "Images"
 msgstr "Images"
 
-#: apps/accounts/permissions.py:104
+#: apps/accounts/permissions.py:107
 msgid "Import/archive images, mark as latest"
 msgstr "Images importieren/archivieren, als neueste markieren"
 
-#: apps/accounts/permissions.py:106 apps/provisioning/apps.py:8
+#: apps/accounts/permissions.py:109 apps/provisioning/apps.py:8
 #: apps/provisioning/templates/provisioning/_provisioning_section.html:5
 msgid "Provisioning"
 msgstr "Provisionierung"
 
-#: apps/accounts/permissions.py:108
+#: apps/accounts/permissions.py:111
 #: apps/monitoring/templates/monitoring/alert_list.html:4
 #: apps/monitoring/templates/monitoring/alert_list.html:9
 #: apps/monitoring/templates/monitoring/alert_list.html:16
@@ -553,25 +583,25 @@ msgstr "Provisionierung"
 msgid "Alerts"
 msgstr "Alarme"
 
-#: apps/accounts/permissions.py:108
+#: apps/accounts/permissions.py:111
 msgid "Acknowledge/resolve alerts"
 msgstr "Alarme quittieren/auflösen"
 
-#: apps/accounts/permissions.py:111
+#: apps/accounts/permissions.py:114
 #: apps/monitoring/templates/monitoring/alert_settings.html:4
 #: apps/monitoring/templates/monitoring/alert_settings.html:16
 msgid "Alert rules"
 msgstr "Alarmregeln"
 
-#: apps/accounts/permissions.py:114
+#: apps/accounts/permissions.py:117
 msgid "Configure alert rules and notifications"
 msgstr "Alarmregeln und Benachrichtigungen konfigurieren"
 
-#: apps/accounts/permissions.py:117
+#: apps/accounts/permissions.py:120
 msgid "Modules & firmware"
 msgstr "Module & Firmware"
 
-#: apps/accounts/permissions.py:122
+#: apps/accounts/permissions.py:125
 msgid ""
 "Confirm modules, import/archive firmware, module types, target versions, "
 "release quarantine"
@@ -579,7 +609,7 @@ msgstr ""
 "Module bestätigen, Firmware importieren/archivieren, Modultypen, Soll-"
 "Versionen, Release-Quarantäne"
 
-#: apps/accounts/permissions.py:128
+#: apps/accounts/permissions.py:131
 #: apps/control/templates/control/_repeater_panel.html:21
 #: apps/repeaters/apps.py:9
 #: apps/repeaters/templates/repeaters/repeater_confirm_deactivate.html:9
@@ -592,11 +622,11 @@ msgstr ""
 msgid "Repeaters"
 msgstr "Repeater"
 
-#: apps/accounts/permissions.py:131
+#: apps/accounts/permissions.py:134
 msgid "Create/edit repeaters"
 msgstr "Repeater anlegen/bearbeiten"
 
-#: apps/accounts/permissions.py:134 apps/passive/apps.py:9
+#: apps/accounts/permissions.py:137 apps/passive/apps.py:9
 #: apps/passive/templates/passive/aprs.html:4
 #: apps/passive/templates/passive/aprs.html:9
 #: apps/stations/templates/stations/station_form.html:106
@@ -604,33 +634,33 @@ msgstr "Repeater anlegen/bearbeiten"
 msgid "Passive services"
 msgstr "Passive Dienste"
 
-#: apps/accounts/permissions.py:137
+#: apps/accounts/permissions.py:140
 msgid "Manage passive services"
 msgstr "Passive Dienste verwalten"
 
-#: apps/accounts/permissions.py:140
+#: apps/accounts/permissions.py:143
 #: apps/control/templates/control/_sstv_panel.html:19
 #: apps/control/templates/control/_sstv_panel.html:46 apps/sstv/apps.py:9
 msgid "SSTV"
 msgstr "SSTV"
 
-#: apps/accounts/permissions.py:145
+#: apps/accounts/permissions.py:148
 msgid "Receive and send SSTV pictures"
 msgstr "SSTV-Bilder empfangen und senden"
 
-#: apps/accounts/permissions.py:146
+#: apps/accounts/permissions.py:149
 msgid "Delete any SSTV picture"
 msgstr "Beliebige SSTV-Bilder löschen"
 
-#: apps/accounts/permissions.py:150
+#: apps/accounts/permissions.py:153
 msgid "SSTV diagnostics"
 msgstr "SSTV-Diagnose"
 
-#: apps/accounts/permissions.py:152
+#: apps/accounts/permissions.py:155
 msgid "Record and download SSTV receive audio"
 msgstr "SSTV-Empfangsaudio aufnehmen und herunterladen"
 
-#: apps/accounts/permissions.py:154
+#: apps/accounts/permissions.py:157
 #: apps/accounts/templates/accounts/user_confirm_soft_delete.html:7
 #: apps/accounts/templates/accounts/user_detail.html:13
 #: apps/accounts/templates/accounts/user_form.html:7
@@ -641,22 +671,22 @@ msgstr "SSTV-Empfangsaudio aufnehmen und herunterladen"
 msgid "Users"
 msgstr "Benutzer"
 
-#: apps/accounts/permissions.py:154
+#: apps/accounts/permissions.py:157
 msgid "Manage users"
 msgstr "Benutzer verwalten"
 
-#: apps/accounts/permissions.py:155
+#: apps/accounts/permissions.py:158
 #: apps/accounts/templates/accounts/api_token_created.html:11
-#: apps/accounts/templates/accounts/user_detail.html:184
+#: apps/accounts/templates/accounts/user_detail.html:188
 msgid "API tokens"
 msgstr "API-Tokens"
 
-#: apps/accounts/permissions.py:155
+#: apps/accounts/permissions.py:158
 msgid "Create API tokens"
 msgstr "API-Tokens erstellen"
 
-#: apps/accounts/permissions.py:156
-#: apps/accounts/templates/accounts/user_detail.html:375
+#: apps/accounts/permissions.py:159
+#: apps/accounts/templates/accounts/user_detail.html:379
 #: apps/audit/templates/audit/audit_list.html:4
 #: apps/audit/templates/audit/audit_list.html:9
 #: apps/audit/templates/audit/audit_list.html:16
@@ -664,32 +694,32 @@ msgstr "API-Tokens erstellen"
 msgid "Audit log"
 msgstr "Audit-Log"
 
-#: apps/accounts/permissions.py:157
+#: apps/accounts/permissions.py:160
 msgid "SSO administration"
 msgstr "SSO-Verwaltung"
 
-#: apps/accounts/permissions.py:160
+#: apps/accounts/permissions.py:163
 msgid "view"
 msgstr "ansehen"
 
-#: apps/accounts/permissions.py:160
+#: apps/accounts/permissions.py:163
 msgid "operate"
 msgstr "bedienen"
 
-#: apps/accounts/permissions.py:160
+#: apps/accounts/permissions.py:163
 msgid "manage"
 msgstr "verwalten"
 
-#: apps/accounts/permissions.py:202
+#: apps/accounts/permissions.py:205
 msgid "nobody"
 msgstr "niemand"
 
-#: apps/accounts/permissions.py:288
+#: apps/accounts/permissions.py:291
 #, python-format
 msgid "Permission denied — %(what)s is not available to anyone."
 msgstr "Keine Berechtigung — %(what)s ist für niemanden freigegeben."
 
-#: apps/accounts/permissions.py:292
+#: apps/accounts/permissions.py:295
 #, python-format
 msgid ""
 "Permission denied — %(what)s requires %(need)s, you are %(have)s. If you "
@@ -698,7 +728,7 @@ msgstr ""
 "Keine Berechtigung — %(what)s erfordert %(need)s, du bist %(have)s. Wenn du "
 "glaubst, dass das falsch ist, wende dich an einen Admin."
 
-#: apps/accounts/permissions.py:582
+#: apps/accounts/permissions.py:663
 msgid "Permission could not be checked."
 msgstr "Berechtigung konnte nicht geprüft werden."
 
@@ -727,7 +757,7 @@ msgid "Active tokens"
 msgstr "Aktive Tokens"
 
 #: apps/accounts/templates/accounts/_api_tokens_tab.html:41
-#: apps/accounts/templates/accounts/user_detail.html:200
+#: apps/accounts/templates/accounts/user_detail.html:204
 #: apps/repeaters/templates/repeaters/scanlist_list.html:34
 #: apps/repeaters/templates/repeaters/scanlist_list.html:41
 #: apps/sso/templates/sso/tag_list.html:40
@@ -767,7 +797,7 @@ msgid "Expires"
 msgstr "Läuft ab"
 
 #: apps/accounts/templates/accounts/_api_tokens_tab.html:56
-#: apps/accounts/templates/accounts/user_list.html:162
+#: apps/accounts/templates/accounts/user_list.html:164
 #: apps/module_firmware/templates/module_firmware/module_list.html:109
 #: apps/stations/templates/stations/_station_table.html:48
 msgid "never"
@@ -800,15 +830,41 @@ msgstr "Vereins-Rolle"
 msgid "Current:"
 msgstr "Aktuell:"
 
-#: apps/accounts/templates/accounts/_membership_card.html:16
-msgid "Set membership level"
-msgstr "Mitgliedsstufe festlegen"
+#: apps/accounts/templates/accounts/_membership_card.html:13
+msgid "Club membership:"
+msgstr "Vereinsmitgliedschaft:"
 
-#: apps/accounts/templates/accounts/_membership_card.html:26
+#: apps/accounts/templates/accounts/_membership_card.html:14
+#: apps/accounts/templates/accounts/user_detail.html:36
+msgid "Member"
+msgstr "Mitglied"
+
+#: apps/accounts/templates/accounts/_membership_card.html:14
+msgid "Not a member"
+msgstr "Kein Mitglied"
+
+#: apps/accounts/templates/accounts/_membership_card.html:15
+msgid "Managed in the club app."
+msgstr "Wird in der Vereins-App verwaltet."
+
+#: apps/accounts/templates/accounts/_membership_card.html:23
+msgid "Technical role"
+msgstr "Technische Rolle"
+
+#: apps/accounts/templates/accounts/_membership_card.html:33
+#: apps/accounts/templates/accounts/_membership_card.html:54
 msgid "Apply"
 msgstr "Übernehmen"
 
-#: apps/accounts/templates/accounts/_membership_card.html:29
+#: apps/accounts/templates/accounts/_membership_card.html:36
+msgid "Without a technical role, the club membership decides the level."
+msgstr "Ohne technische Rolle bestimmt die Vereinsmitgliedschaft die Stufe."
+
+#: apps/accounts/templates/accounts/_membership_card.html:44
+msgid "Set membership level"
+msgstr "Mitgliedsstufe festlegen"
+
+#: apps/accounts/templates/accounts/_membership_card.html:57
 msgid ""
 "Demote to Club applicant requires removing all topology assignments first."
 msgstr ""
@@ -942,10 +998,28 @@ msgstr "Präfix zur Wiedererkennung"
 msgid "Back to the token list"
 msgstr "Zurück zur Token-Liste"
 
+#: apps/accounts/templates/accounts/auth_base.html:7
 #: apps/accounts/templates/accounts/login.html:7
 #: apps/accounts/templates/accounts/login.html:59
 msgid "Sign in"
 msgstr "Anmelden"
+
+#: apps/accounts/templates/accounts/emergency_login.html:4
+#: apps/accounts/templates/accounts/emergency_login.html:8
+msgid "Emergency access"
+msgstr "Notfallzugang"
+
+#: apps/accounts/templates/accounts/emergency_login.html:13
+msgid "Only for when the club app is unavailable."
+msgstr "Nur für den Fall, dass die Vereins-App nicht erreichbar ist."
+
+#: apps/accounts/templates/accounts/emergency_login.html:14
+msgid "Every use is logged and reported to the board."
+msgstr "Jede Nutzung wird protokolliert und dem Vorstand gemeldet."
+
+#: apps/accounts/templates/accounts/emergency_login.html:37
+msgid "Sign in with emergency access"
+msgstr "Mit Notfallzugang anmelden"
 
 #: apps/accounts/templates/accounts/login.html:28
 msgid "Secure Access"
@@ -979,33 +1053,39 @@ msgstr "Passwort vergessen?"
 msgid "TLS · CSRF · Rate limited · 7d session"
 msgstr "TLS · CSRF · Rate-Limit · 7-Tage-Sitzung"
 
-#: apps/accounts/templates/accounts/login.html:114
-msgid "remote stations"
-msgstr "Remote-Stationen"
+#: apps/accounts/templates/accounts/login_sso.html:7
+msgid "Sign-in failed."
+msgstr "Anmeldung fehlgeschlagen."
 
-#: apps/accounts/templates/accounts/login.html:115
-msgid "on-air across Austria."
-msgstr "on air in ganz Österreich."
+#: apps/accounts/templates/accounts/login_sso.html:7
+msgid "You are signed out."
+msgstr "Du bist abgemeldet."
 
-#: apps/accounts/templates/accounts/login.html:116
-msgid "Amateur radio club for remote stations"
-msgstr "Amateurfunkverein für Remote-Stationen"
+#: apps/accounts/templates/accounts/login_sso.html:11
+msgid ""
+"Your session at the Station Manager has ended. Sign in again with your club "
+"account to continue."
+msgstr ""
+"Deine Sitzung im Station Manager ist beendet. Melde dich erneut mit deinem "
+"Vereinskonto an, um weiterzumachen."
 
-#: apps/accounts/templates/accounts/login.html:120
-msgid "SERVICE"
-msgstr "DIENST"
+#: apps/accounts/templates/accounts/login_sso.html:13
+msgid ""
+"We could not sign you in with your club account. Try again. If it keeps "
+"failing, ask the board to check your account."
+msgstr ""
+"Wir konnten dich nicht mit deinem Vereinskonto anmelden. Versuche es noch "
+"einmal. Klappt es weiterhin nicht, bitte den Vorstand, dein Konto zu prüfen."
 
-#: apps/accounts/templates/accounts/login.html:121
-msgid "HARDWARE"
-msgstr "HARDWARE"
+#: apps/accounts/templates/accounts/login_sso.html:22
+msgid "Sign in with the club account"
+msgstr "Mit dem Vereinskonto anmelden"
 
-#: apps/accounts/templates/accounts/login.html:122
-msgid "TRANSPORT"
-msgstr "TRANSPORT"
-
-#: apps/accounts/templates/accounts/login.html:123
-msgid "TIME REF"
-msgstr "ZEITBASIS"
+#: apps/accounts/templates/accounts/login_sso.html:28
+msgid "You sign in with your club account. Passwords are not managed here."
+msgstr ""
+"Du meldest dich mit deinem Vereinskonto an. Passwörter werden hier nicht "
+"verwaltet."
 
 #: apps/accounts/templates/accounts/password_reset_request.html:4
 msgid "Password Reset"
@@ -1167,7 +1247,7 @@ msgstr "Verwalte deine Identität, Profil, Kontaktdaten und Standort."
 
 #: apps/accounts/templates/accounts/profile.html:29
 #: apps/accounts/templates/accounts/profile.html:197
-#: apps/accounts/templates/accounts/user_detail.html:194
+#: apps/accounts/templates/accounts/user_detail.html:198
 #: apps/accounts/templates/accounts/user_form.html:27
 #: apps/repeaters/templates/repeaters/repeater_form.html:26
 #: apps/stations/templates/stations/station_form.html:26
@@ -1188,7 +1268,7 @@ msgid "Last name"
 msgstr "Nachname"
 
 #: apps/accounts/templates/accounts/profile.html:56
-#: apps/accounts/templates/accounts/user_detail.html:224
+#: apps/accounts/templates/accounts/user_detail.html:228
 msgid "Language"
 msgstr "Sprache"
 
@@ -1213,12 +1293,12 @@ msgid "Avatar"
 msgstr "Avatar"
 
 #: apps/accounts/templates/accounts/profile.html:99
-#: apps/accounts/templates/accounts/user_detail.html:203
+#: apps/accounts/templates/accounts/user_detail.html:207
 msgid "Bio"
 msgstr "Bio"
 
 #: apps/accounts/templates/accounts/profile.html:113
-#: apps/accounts/templates/accounts/user_detail.html:209
+#: apps/accounts/templates/accounts/user_detail.html:213
 msgid "Phone"
 msgstr "Telefon"
 
@@ -1245,7 +1325,7 @@ msgstr ""
 "Trag deine Adresse ein — Locator und lat/lon werden automatisch berechnet."
 
 #: apps/accounts/templates/accounts/profile.html:148
-#: apps/accounts/templates/accounts/user_detail.html:212
+#: apps/accounts/templates/accounts/user_detail.html:216
 msgid "Address"
 msgstr "Adresse"
 
@@ -1255,8 +1335,8 @@ msgid "Locator + lat/lon are calculated from the address on save."
 msgstr "Locator + lat/lon werden beim Speichern aus der Adresse berechnet."
 
 #: apps/accounts/templates/accounts/profile.html:157
-#: apps/accounts/templates/accounts/user_detail.html:142
-#: apps/accounts/templates/accounts/user_detail.html:218
+#: apps/accounts/templates/accounts/user_detail.html:146
+#: apps/accounts/templates/accounts/user_detail.html:222
 msgid "Locator"
 msgstr "Locator"
 
@@ -1275,7 +1355,7 @@ msgid "Change password"
 msgstr "Passwort ändern"
 
 #: apps/accounts/templates/accounts/profile.html:201
-#: apps/accounts/templates/accounts/user_detail.html:198
+#: apps/accounts/templates/accounts/user_detail.html:202
 #: apps/dashboard/templates/dashboard/index.html:149
 #: apps/repeaters/templates/repeaters/repeater_list.html:51
 #: apps/repeaters/templates/repeaters/repeater_list.html:63
@@ -1288,17 +1368,17 @@ msgstr "Rufzeichen"
 #: apps/accounts/templates/accounts/profile.html:202
 #: apps/accounts/templates/accounts/user_confirm_soft_delete.html:27
 #: apps/accounts/templates/accounts/user_form.html:210
-#: apps/accounts/templates/accounts/user_list.html:99
-#: apps/accounts/templates/accounts/user_list.html:129
+#: apps/accounts/templates/accounts/user_list.html:101
+#: apps/accounts/templates/accounts/user_list.html:131
 msgid "Role"
 msgstr "Rolle"
 
 #: apps/accounts/templates/accounts/profile.html:213
-#: apps/accounts/templates/accounts/user_detail.html:160
-#: apps/accounts/templates/accounts/user_detail.html:230
+#: apps/accounts/templates/accounts/user_detail.html:164
+#: apps/accounts/templates/accounts/user_detail.html:234
 #: apps/accounts/templates/accounts/user_form.html:208
-#: apps/accounts/templates/accounts/user_list.html:104
-#: apps/accounts/templates/accounts/user_list.html:161
+#: apps/accounts/templates/accounts/user_list.html:106
+#: apps/accounts/templates/accounts/user_list.html:163
 msgid "Last login"
 msgstr "Letzte Anmeldung"
 
@@ -1316,6 +1396,49 @@ msgstr "Passwort festlegen"
 #: apps/accounts/templates/accounts/set_password.html:34
 msgid "Set password and sign in"
 msgstr "Passwort festlegen und anmelden"
+
+#: apps/accounts/templates/accounts/stepup_failed.html:4
+#: apps/accounts/templates/accounts/stepup_failed.html:9
+msgid "Second factor required"
+msgstr "Zweiter Faktor erforderlich"
+
+#: apps/accounts/templates/accounts/stepup_failed.html:13
+msgid "Confirming your second factor failed — please try again."
+msgstr ""
+"Die Bestätigung deines zweiten Faktors ist fehlgeschlagen – bitte versuche "
+"es erneut."
+
+#: apps/accounts/templates/accounts/stepup_failed.html:15
+msgid ""
+"This function needs a second factor (passkey or authenticator app). Set it "
+"up in the club app (approval by the board)."
+msgstr ""
+"Für diese Funktion brauchst du einen zweiten Faktor (Passkey oder "
+"Authenticator-App). Richte ihn in der Vereins-App ein (Freigabe durch den "
+"Vorstand)."
+
+#: apps/accounts/templates/accounts/stepup_failed.html:16
+msgid ""
+"Once the second factor is set up, try again. A second factor you confirmed "
+"within the last 12 hours is enough."
+msgstr ""
+"Sobald der zweite Faktor eingerichtet ist, versuche es erneut. Ein zweiter "
+"Faktor, den du in den letzten 12 Stunden bestätigt hast, genügt."
+
+#: apps/accounts/templates/accounts/stepup_failed.html:19
+#: apps/control/templates/control/_repeater_panel.html:105
+#: apps/images/templates/images/_github_error.html:10
+#: apps/module_firmware/templates/module_firmware/_github_releases.html:15
+msgid "Try again"
+msgstr "Erneut versuchen"
+
+#: apps/accounts/templates/accounts/stepup_failed.html:19
+msgid "Open club app"
+msgstr "Vereins-App öffnen"
+
+#: apps/accounts/templates/accounts/stepup_failed.html:20
+msgid "Back to the dashboard"
+msgstr "Zurück zum Dashboard"
 
 #: apps/accounts/templates/accounts/user_confirm_hard_purge.html:4
 msgid "Hard-purge user"
@@ -1508,13 +1631,9 @@ msgstr "von"
 msgid "Club"
 msgstr "Verein"
 
-#: apps/accounts/templates/accounts/user_detail.html:36
-msgid "Member"
-msgstr "Mitglied"
-
 #: apps/accounts/templates/accounts/user_detail.html:38
 #: apps/accounts/templates/accounts/user_form.html:4
-#: apps/accounts/templates/accounts/user_list.html:98
+#: apps/accounts/templates/accounts/user_list.html:100
 #: apps/audit/templates/audit/_audit_table.html:12
 #: apps/audit/templates/audit/_audit_table.html:35
 #: apps/audit/templates/audit/_audit_table.html:56
@@ -1527,8 +1646,8 @@ msgid "User"
 msgstr "Benutzer"
 
 #: apps/accounts/templates/accounts/user_detail.html:72
-#: apps/accounts/templates/accounts/user_detail.html:236
-#: apps/accounts/templates/accounts/user_list.html:170
+#: apps/accounts/templates/accounts/user_detail.html:240
+#: apps/accounts/templates/accounts/user_list.html:172
 msgid "INACTIVE"
 msgstr "INAKTIV"
 
@@ -1552,15 +1671,16 @@ msgstr "Zuerst wiederherstellen"
 msgid "Edit identity"
 msgstr "Identität bearbeiten"
 
-#: apps/accounts/templates/accounts/user_detail.html:98
+#: apps/accounts/templates/accounts/user_detail.html:99
+#: apps/accounts/templates/accounts/user_detail.html:101
 msgid "Edit profile"
 msgstr "Profil bearbeiten"
 
-#: apps/accounts/templates/accounts/user_detail.html:106
+#: apps/accounts/templates/accounts/user_detail.html:110
 msgid "Pending Welcome"
 msgstr "Willkommen ausstehend"
 
-#: apps/accounts/templates/accounts/user_detail.html:109
+#: apps/accounts/templates/accounts/user_detail.html:113
 msgid ""
 "This user has not set a password yet. The Welcome link expires 7 days after "
 "issue."
@@ -1568,20 +1688,20 @@ msgstr ""
 "Dieser Benutzer hat noch kein Passwort gesetzt. Der Willkommens-Link läuft 7 "
 "Tage nach Ausstellung ab."
 
-#: apps/accounts/templates/accounts/user_detail.html:114
+#: apps/accounts/templates/accounts/user_detail.html:118
 msgid "Resend Welcome Mail"
 msgstr "Willkommens-Mail erneut senden"
 
-#: apps/accounts/templates/accounts/user_detail.html:126
+#: apps/accounts/templates/accounts/user_detail.html:130
 msgid "This member has hidden their profile from the directory."
 msgstr "Dieses Mitglied hat sein Profil im Verzeichnis verborgen."
 
-#: apps/accounts/templates/accounts/user_detail.html:154
-#: apps/accounts/templates/accounts/user_detail.html:227
+#: apps/accounts/templates/accounts/user_detail.html:158
+#: apps/accounts/templates/accounts/user_detail.html:231
 msgid "Member since"
 msgstr "Mitglied seit"
 
-#: apps/accounts/templates/accounts/user_detail.html:169
+#: apps/accounts/templates/accounts/user_detail.html:173
 #: apps/dashboard/templates/dashboard/index.html:4
 #: apps/dashboard/templates/dashboard/index.html:9
 #: apps/stations/templates/stations/station_detail.html:101
@@ -1589,22 +1709,22 @@ msgstr "Mitglied seit"
 msgid "Overview"
 msgstr "Übersicht"
 
-#: apps/accounts/templates/accounts/user_detail.html:172
+#: apps/accounts/templates/accounts/user_detail.html:176
 msgid "Roles & topology"
 msgstr "Rollen & Topologie"
 
-#: apps/accounts/templates/accounts/user_detail.html:176
+#: apps/accounts/templates/accounts/user_detail.html:180
 #: apps/sso/templates/sso/dashboard.html:16
 msgid "Single Sign-On"
 msgstr "Single Sign-On"
 
-#: apps/accounts/templates/accounts/user_detail.html:179
+#: apps/accounts/templates/accounts/user_detail.html:183
 #: apps/stations/templates/stations/station_detail.html:111
 msgid "Audit"
 msgstr "Audit"
 
-#: apps/accounts/templates/accounts/user_detail.html:233
-#: apps/accounts/templates/accounts/user_list.html:54
+#: apps/accounts/templates/accounts/user_detail.html:237
+#: apps/accounts/templates/accounts/user_list.html:56
 #: apps/monitoring/templates/monitoring/_threshold_rule_fields.html:49
 #: apps/monitoring/templates/monitoring/alert_list.html:28
 #: apps/monitoring/templates/monitoring/alert_settings.html:37
@@ -1612,30 +1732,30 @@ msgstr "Audit"
 msgid "Active"
 msgstr "Aktiv"
 
-#: apps/accounts/templates/accounts/user_detail.html:235
-#: apps/accounts/templates/accounts/user_list.html:168
+#: apps/accounts/templates/accounts/user_detail.html:239
+#: apps/accounts/templates/accounts/user_list.html:170
 msgid "ACTIVE"
 msgstr "AKTIV"
 
-#: apps/accounts/templates/accounts/user_detail.html:241
+#: apps/accounts/templates/accounts/user_detail.html:245
 msgid "Lat/Lon (debug)"
 msgstr "Lat/Lon (Debug)"
 
-#: apps/accounts/templates/accounts/user_detail.html:246
+#: apps/accounts/templates/accounts/user_detail.html:250
 msgid "Directory visible"
 msgstr "Im Verzeichnis sichtbar"
 
-#: apps/accounts/templates/accounts/user_detail.html:247
+#: apps/accounts/templates/accounts/user_detail.html:251
 msgid "yes"
 msgstr "ja"
 
-#: apps/accounts/templates/accounts/user_detail.html:247
+#: apps/accounts/templates/accounts/user_detail.html:251
 msgid "no"
 msgstr "nein"
 
-#: apps/accounts/templates/accounts/user_detail.html:265
-#: apps/accounts/templates/accounts/user_list.html:105
-#: apps/accounts/templates/accounts/user_list.html:164
+#: apps/accounts/templates/accounts/user_detail.html:269
+#: apps/accounts/templates/accounts/user_list.html:107
+#: apps/accounts/templates/accounts/user_list.html:166
 #: apps/dashboard/templates/dashboard/index.html:150
 #: apps/dashboard/templates/dashboard/index.html:166
 #: apps/deployments/templates/deployments/deployment_detail.html:87
@@ -1656,7 +1776,7 @@ msgstr "nein"
 msgid "Status"
 msgstr "Status"
 
-#: apps/accounts/templates/accounts/user_detail.html:270
+#: apps/accounts/templates/accounts/user_detail.html:274
 #: apps/stations/templates/stations/region_confirm_delete.html:9
 #: apps/stations/templates/stations/region_form.html:9
 #: apps/stations/templates/stations/region_list.html:4
@@ -1666,7 +1786,7 @@ msgstr "Status"
 msgid "Regions"
 msgstr "Regionen"
 
-#: apps/accounts/templates/accounts/user_detail.html:301
+#: apps/accounts/templates/accounts/user_detail.html:305
 msgid ""
 "Topology and group cards are disabled for soft-deleted users. Restore first "
 "to manage membership, assignments, and groups."
@@ -1675,7 +1795,7 @@ msgstr ""
 "Stelle den Benutzer zuerst wieder her, um Mitgliedschaft, Zuweisungen und "
 "Gruppen zu verwalten."
 
-#: apps/accounts/templates/accounts/user_detail.html:350
+#: apps/accounts/templates/accounts/user_detail.html:354
 msgid ""
 "SSO grants, sessions, and group tags were revoked at soft-delete time and "
 "are not mutable until the user is restored."
@@ -1683,20 +1803,20 @@ msgstr ""
 "SSO-Freigaben, Sitzungen und Gruppen-Tags wurden beim Soft-Delete widerrufen "
 "und lassen sich erst nach dem Wiederherstellen wieder ändern."
 
-#: apps/accounts/templates/accounts/user_detail.html:376
+#: apps/accounts/templates/accounts/user_detail.html:380
 msgid "entries shown"
 msgstr "Einträge angezeigt"
 
-#: apps/accounts/templates/accounts/user_detail.html:383
+#: apps/accounts/templates/accounts/user_detail.html:387
 #: apps/stations/templates/stations/station_detail.html:520
 msgid "No audit entries yet"
 msgstr "Noch keine Audit-Einträge"
 
-#: apps/accounts/templates/accounts/user_detail.html:388
+#: apps/accounts/templates/accounts/user_detail.html:392
 msgid "Top 50 events — older entries via global audit log"
 msgstr "Die 50 neuesten Ereignisse — ältere Einträge im globalen Audit-Log"
 
-#: apps/accounts/templates/accounts/user_detail.html:392
+#: apps/accounts/templates/accounts/user_detail.html:396
 msgid "Open in global audit log"
 msgstr "Im globalen Audit-Log öffnen"
 
@@ -1758,36 +1878,36 @@ msgstr ""
 msgid "Club members with contact details and roles."
 msgstr "Vereinsmitglieder mit Kontaktdaten und Funktionen."
 
-#: apps/accounts/templates/accounts/user_list.html:41
+#: apps/accounts/templates/accounts/user_list.html:43
 msgid "New user"
 msgstr "Neuer Benutzer"
 
-#: apps/accounts/templates/accounts/user_list.html:59
+#: apps/accounts/templates/accounts/user_list.html:61
 msgid "Inactive"
 msgstr "Inaktiv"
 
-#: apps/accounts/templates/accounts/user_list.html:64
+#: apps/accounts/templates/accounts/user_list.html:66
 #: apps/stations/models.py:378
 msgid "Deleted"
 msgstr "Gelöscht"
 
-#: apps/accounts/templates/accounts/user_list.html:69
+#: apps/accounts/templates/accounts/user_list.html:71
 msgid "All"
 msgstr "Alle"
 
-#: apps/accounts/templates/accounts/user_list.html:77
+#: apps/accounts/templates/accounts/user_list.html:79
 msgid "Search callsign, email, name"
 msgstr "Rufzeichen, E-Mail, Name suchen"
 
-#: apps/accounts/templates/accounts/user_list.html:77
+#: apps/accounts/templates/accounts/user_list.html:79
 msgid "Search callsign"
 msgstr "Rufzeichen suchen"
 
-#: apps/accounts/templates/accounts/user_list.html:80
+#: apps/accounts/templates/accounts/user_list.html:82
 msgid "All roles"
 msgstr "Alle Rollen"
 
-#: apps/accounts/templates/accounts/user_list.html:88
+#: apps/accounts/templates/accounts/user_list.html:90
 #: apps/module_firmware/templates/module_firmware/convergence.html:69
 #: apps/module_firmware/templates/module_firmware/module_list.html:66
 #: apps/module_firmware/templates/module_firmware/release_list.html:55
@@ -1796,26 +1916,26 @@ msgstr "Alle Rollen"
 msgid "Filter"
 msgstr "Filtern"
 
-#: apps/accounts/templates/accounts/user_list.html:90
+#: apps/accounts/templates/accounts/user_list.html:92
 msgid "Reset"
 msgstr "Zurücksetzen"
 
-#: apps/accounts/templates/accounts/user_list.html:102
-#: apps/accounts/templates/accounts/user_list.html:148
+#: apps/accounts/templates/accounts/user_list.html:104
+#: apps/accounts/templates/accounts/user_list.html:150
 #: apps/stations/templates/stations/region_list.html:15
 msgid "Topology"
 msgstr "Topologie"
 
-#: apps/accounts/templates/accounts/user_list.html:166
+#: apps/accounts/templates/accounts/user_list.html:168
 #, python-format
 msgid "DELETED %(date)s"
 msgstr "GELÖSCHT %(date)s"
 
-#: apps/accounts/views.py:209
+#: apps/accounts/views.py:283
 msgid "Unknown form."
 msgstr "Unbekanntes Formular."
 
-#: apps/accounts/views.py:236
+#: apps/accounts/views.py:310
 #, python-format
 msgid ""
 "Confirmation link sent to %(new)s. Until you click it, %(old)s stays active."
@@ -1823,27 +1943,27 @@ msgstr ""
 "Bestätigungslink an %(new)s gesendet. Bis du ihn anklickst, bleibt %(old)s "
 "aktiv."
 
-#: apps/accounts/views.py:243
+#: apps/accounts/views.py:317
 msgid "Identity updated."
 msgstr "Identität aktualisiert."
 
-#: apps/accounts/views.py:292
+#: apps/accounts/views.py:366
 msgid "Profile updated."
 msgstr "Profil aktualisiert."
 
-#: apps/accounts/views.py:312
+#: apps/accounts/views.py:386
 msgid "Address updated."
 msgstr "Adresse aktualisiert."
 
-#: apps/accounts/views.py:396
+#: apps/accounts/views.py:470
 msgid "Password updated successfully."
 msgstr "Passwort erfolgreich aktualisiert."
 
-#: apps/accounts/views.py:451
+#: apps/accounts/views.py:525
 msgid "Password set. Welcome to OE5XRX."
 msgstr "Passwort gesetzt. Willkommen bei OE5XRX."
 
-#: apps/accounts/views.py:476
+#: apps/accounts/views.py:550
 msgid ""
 "Link invalid or expired. Ask an admin for a new Welcome link, or request a "
 "password reset."
@@ -1851,28 +1971,28 @@ msgstr ""
 "Link ungültig oder abgelaufen. Bitte einen Admin um einen neuen Willkommens-"
 "Link oder fordere ein Zurücksetzen des Passworts an."
 
-#: apps/accounts/views.py:514 apps/accounts/views.py:540
-#: apps/accounts/views.py:543
+#: apps/accounts/views.py:588 apps/accounts/views.py:614
+#: apps/accounts/views.py:617
 msgid "Email verification link invalid or expired."
 msgstr "Link zur E-Mail-Bestätigung ungültig oder abgelaufen."
 
-#: apps/accounts/views.py:519
+#: apps/accounts/views.py:593
 msgid "Email verification token has no target address."
 msgstr "Das Token zur E-Mail-Bestätigung hat keine Zieladresse."
 
-#: apps/accounts/views.py:551 apps/accounts/views.py:571
+#: apps/accounts/views.py:625 apps/accounts/views.py:645
 #, python-format
 msgid "Cannot verify: another account is already using %(email)s."
 msgstr ""
 "Bestätigung nicht möglich: %(email)s wird bereits von einem anderen Konto "
 "verwendet."
 
-#: apps/accounts/views.py:585
+#: apps/accounts/views.py:659
 #, python-format
 msgid "Email updated to %(email)s."
 msgstr "E-Mail-Adresse auf %(email)s geändert."
 
-#: apps/accounts/views.py:670
+#: apps/accounts/views.py:740
 #, python-format
 msgid ""
 "If %(email)s is a registered account, a password reset link has been sent. "
@@ -1881,48 +2001,48 @@ msgstr ""
 "Falls %(email)s zu einem registrierten Konto gehört, wurde ein Link zum "
 "Zurücksetzen des Passworts gesendet. Sieh in deinem Posteingang nach."
 
-#: apps/accounts/views.py:714
+#: apps/accounts/views.py:784
 msgid "User already has a password set."
 msgstr "Der Benutzer hat bereits ein Passwort gesetzt."
 
-#: apps/accounts/views.py:719
+#: apps/accounts/views.py:789
 msgid "Cannot resend Welcome: user is deactivated. Re-activate first."
 msgstr ""
 "Willkommens-Mail kann nicht erneut gesendet werden: Benutzer ist "
 "deaktiviert. Aktiviere ihn zuerst wieder."
 
-#: apps/accounts/views.py:725
+#: apps/accounts/views.py:795
 msgid "Cannot resend Welcome: user has no email address. Set one first."
 msgstr ""
 "Willkommens-Mail kann nicht erneut gesendet werden: Benutzer hat keine E-"
 "Mail-Adresse. Trag zuerst eine ein."
 
-#: apps/accounts/views.py:746
+#: apps/accounts/views.py:816
 msgid "Welcome link re-sent."
 msgstr "Willkommens-Link erneut gesendet."
 
-#: apps/accounts/views.py:879
+#: apps/accounts/views.py:955
 #, python-format
 msgid "User created. Welcome link sent to %(email)s."
 msgstr "Benutzer angelegt. Willkommens-Link an %(email)s gesendet."
 
-#: apps/accounts/views.py:885
+#: apps/accounts/views.py:961
 msgid "Create User"
 msgstr "Benutzer anlegen"
 
-#: apps/accounts/views.py:927
+#: apps/accounts/views.py:1009
 msgid "User updated successfully."
 msgstr "Benutzer erfolgreich aktualisiert."
 
-#: apps/accounts/views.py:951
+#: apps/accounts/views.py:1033
 msgid "Edit User"
 msgstr "Benutzer bearbeiten"
 
-#: apps/accounts/views.py:1071
+#: apps/accounts/views.py:1153
 msgid "You cannot delete your own account."
 msgstr "Du kannst dein eigenes Konto nicht löschen."
 
-#: apps/accounts/views.py:1101
+#: apps/accounts/views.py:1183
 #, python-format
 msgid ""
 "User soft-deleted. Free positions:\n"
@@ -1933,11 +2053,11 @@ msgstr ""
 "%(lines)s\n"
 "Bei Bedarf neu zuweisen."
 
-#: apps/accounts/views.py:1105
+#: apps/accounts/views.py:1187
 msgid "User soft-deleted."
 msgstr "Benutzer soft-gelöscht."
 
-#: apps/accounts/views.py:1150
+#: apps/accounts/views.py:1233
 #, python-format
 msgid ""
 "Cannot restore: another active user (%(other)s) is using %(email)s. Either "
@@ -1947,7 +2067,7 @@ msgstr ""
 "verwendet %(email)s. Ändere zuerst die E-Mail-Adresse von %(other)s oder "
 "aktualisiere die E-Mail-Adresse von %(name)s vor dem Wiederherstellen."
 
-#: apps/accounts/views.py:1173
+#: apps/accounts/views.py:1256
 #, python-format
 msgid ""
 "Cannot restore: another active user is using callsign %(name)s. Soft-delete "
@@ -1956,7 +2076,7 @@ msgstr ""
 "Wiederherstellen nicht möglich: Ein anderer aktiver Benutzer verwendet das "
 "Rufzeichen %(name)s. Soft-lösche oder benenne ihn zuerst um."
 
-#: apps/accounts/views.py:1211
+#: apps/accounts/views.py:1299
 #, python-format
 msgid ""
 "Cannot restore %(name)s: a conflicting active user was created in the "
@@ -1966,7 +2086,7 @@ msgstr ""
 "kollidierender aktiver Benutzer angelegt. Lade die Seite neu, um den "
 "aktuellen Stand zu sehen."
 
-#: apps/accounts/views.py:1221
+#: apps/accounts/views.py:1313
 #, python-format
 msgid ""
 "User %(name)s restored. Topology assignments were revoked at delete-time and "
@@ -1975,29 +2095,45 @@ msgstr ""
 "Benutzer %(name)s wiederhergestellt. Topologie-Zuweisungen wurden beim "
 "Löschen widerrufen und müssen neu vergeben werden."
 
-#: apps/accounts/views.py:1316
+#: apps/accounts/views.py:1322
+msgid ""
+"The account stays inactive until the club app reports it as active (next "
+"login or sync)."
+msgstr ""
+"Das Konto bleibt inaktiv, bis die Vereins-App es als aktiv meldet (nächster "
+"Login oder Abgleich)."
+
+#: apps/accounts/views.py:1416
 msgid "User permanently purged."
 msgstr "Benutzer endgültig gelöscht."
 
-#: apps/accounts/views_api_tokens.py:33
+#: apps/accounts/views.py:1531
+msgid "None"
+msgstr "Keine"
+
+#: apps/accounts/views_api_tokens.py:38
+msgid "The emergency account cannot create API tokens."
+msgstr "Das Notfall-Konto kann keine API-Tokens erstellen."
+
+#: apps/accounts/views_api_tokens.py:42
 msgid "Name is required."
 msgstr "Name ist erforderlich."
 
-#: apps/accounts/views_api_tokens.py:37
+#: apps/accounts/views_api_tokens.py:46
 #, python-format
 msgid "Name must be at most %(max)d characters long."
 msgstr "Name darf höchstens %(max)d Zeichen lang sein."
 
-#: apps/accounts/views_membership.py:58
+#: apps/accounts/views_membership.py:60
 msgid "Cannot change your own membership level."
 msgstr "Du kannst deine eigene Mitgliedsstufe nicht ändern."
 
-#: apps/accounts/views_membership.py:63
+#: apps/accounts/views_membership.py:67 apps/accounts/views_membership.py:76
 #, python-format
 msgid "Invalid level: %s"
 msgstr "Ungültige Stufe: %s"
 
-#: apps/accounts/views_membership.py:79
+#: apps/accounts/views_membership.py:92
 #, python-format
 msgid ""
 "Cannot demote to Applicant: user has %(s)d station + %(r)d region "
@@ -2035,11 +2171,11 @@ msgstr "Geräteschlüssel"
 msgid "device keys"
 msgstr "Geräteschlüssel"
 
-#: apps/api/models.py:125
+#: apps/api/models.py:128
 msgid "personal access token"
 msgstr "persönliches Zugriffs-Token"
 
-#: apps/api/models.py:126
+#: apps/api/models.py:129
 msgid "personal access tokens"
 msgstr "persönliche Zugriffs-Tokens"
 
@@ -2952,12 +3088,6 @@ msgstr "Kein Repeater passt zu den Bändern der online Module dieser Station."
 #: apps/control/templates/control/_repeater_panel.html:104
 msgid "The repeater list could not be loaded."
 msgstr "Die Repeater-Liste konnte nicht geladen werden."
-
-#: apps/control/templates/control/_repeater_panel.html:105
-#: apps/images/templates/images/_github_error.html:10
-#: apps/module_firmware/templates/module_firmware/_github_releases.html:15
-msgid "Try again"
-msgstr "Erneut versuchen"
 
 #: apps/control/templates/control/_scanner_panel.html:22
 msgid "Scanner"
@@ -9115,20 +9245,20 @@ msgstr "Kein Modul dieser Station kann senden."
 msgid "You do not hold the lock."
 msgstr "Du hältst die Bedien-Sperre nicht."
 
-#: apps/sstv/views_diag.py:24
+#: apps/sstv/views_diag.py:25
 msgid "No SSTV reception is running. Start receiving first."
 msgstr "Es läuft kein SSTV-Empfang. Starte zuerst den Empfang."
 
-#: apps/sstv/views_diag.py:25
+#: apps/sstv/views_diag.py:26
 msgid "The station is offline."
 msgstr "Die Station ist offline."
 
-#: apps/sstv/views_diag.py:26
+#: apps/sstv/views_diag.py:27
 msgid "A recording is already on its way. Try again in a minute."
 msgstr ""
 "Ein Mitschnitt ist bereits unterwegs. Versuch es in einer Minute noch einmal."
 
-#: apps/sstv/views_diag.py:77
+#: apps/sstv/views_diag.py:78
 msgid "Recording requested. It appears here in a few seconds."
 msgstr "Mitschnitt angefordert. Er erscheint in ein paar Sekunden hier."
 
@@ -10593,6 +10723,79 @@ msgstr ""
 msgid "Continue"
 msgstr "Weiter"
 
+#: templates/accounts/emails/emergency_login.body.txt:1
+#, python-format
+msgid ""
+"The local emergency admin account \"%(username)s\" just signed in to the "
+"station-manager."
+msgstr ""
+"Das lokale Notfall-Admin-Konto „%(username)s“ hat sich soeben im station-"
+"manager angemeldet."
+
+#: templates/accounts/emails/emergency_login.body.txt:3
+#: templates/accounts/emails/emergency_restored.body.txt:3
+#, python-format
+msgid "Time: %(ts)s"
+msgstr "Zeit: %(ts)s"
+
+#: templates/accounts/emails/emergency_login.body.txt:4
+#, python-format
+msgid "IP address: %(ip)s"
+msgstr "IP-Adresse: %(ip)s"
+
+#: templates/accounts/emails/emergency_login.body.txt:6
+msgid ""
+"This account is only meant for when the club app is unavailable. If nobody "
+"on the board expected this login, change the emergency password and check "
+"the audit log."
+msgstr ""
+"Dieses Konto ist nur für den Fall gedacht, dass die Vereins-App nicht "
+"verfügbar ist. Wenn niemand im Vorstand mit dieser Anmeldung gerechnet hat, "
+"ändere das Notfall-Passwort und prüfe das Audit-Log."
+
+#: templates/accounts/emails/emergency_login.body.txt:8
+#: templates/accounts/emails/emergency_restored.body.txt:7
+#: templates/accounts/emails/reset.body.txt:11
+#: templates/accounts/emails/verify.body.txt:14
+#: templates/accounts/emails/welcome.body.txt:11
+msgid "73,"
+msgstr "73,"
+
+#: templates/accounts/emails/emergency_login.body.txt:9
+#: templates/accounts/emails/emergency_restored.body.txt:8
+#: templates/accounts/emails/reset.body.txt:12
+#: templates/accounts/emails/verify.body.txt:15
+#: templates/accounts/emails/welcome.body.txt:12
+msgid "The OE5XRX team"
+msgstr "Das OE5XRX-Team"
+
+#: templates/accounts/emails/emergency_login.subject.txt:1
+msgid "Emergency login to station-manager"
+msgstr "Notfall-Login im station-manager"
+
+#: templates/accounts/emails/emergency_restored.body.txt:1
+#, python-format
+msgid ""
+"The local emergency admin account \"%(username)s\" was just restored by "
+"\"%(actor)s\" in the station-manager."
+msgstr ""
+"Das lokale Notfall-Admin-Konto „%(username)s“ wurde soeben von „%(actor)s“ "
+"im station-manager wiederhergestellt."
+
+#: templates/accounts/emails/emergency_restored.body.txt:5
+msgid ""
+"This account is only meant for when the club app is unavailable. If nobody "
+"on the board expected this, check the audit log and change the emergency "
+"password."
+msgstr ""
+"Dieses Konto ist nur für den Fall gedacht, dass die Vereins-App nicht "
+"verfügbar ist. Wenn niemand im Vorstand damit gerechnet hat, prüfe das Audit-"
+"Log und ändere das Notfall-Passwort."
+
+#: templates/accounts/emails/emergency_restored.subject.txt:1
+msgid "Emergency account restored in station-manager"
+msgstr "Notfall-Konto im station-manager wiederhergestellt"
+
 #: templates/accounts/emails/reset.body.txt:1
 #: templates/accounts/emails/verify.body.txt:1
 #: templates/accounts/emails/welcome.body.txt:1
@@ -10617,18 +10820,6 @@ msgstr ""
 "Dieser Link ist 24 Stunden gültig. Wenn du das nicht angefordert hast,\n"
 "kannst du diese E-Mail ignorieren — dein aktuelles Passwort bleibt "
 "unverändert."
-
-#: templates/accounts/emails/reset.body.txt:11
-#: templates/accounts/emails/verify.body.txt:14
-#: templates/accounts/emails/welcome.body.txt:11
-msgid "73,"
-msgstr "73,"
-
-#: templates/accounts/emails/reset.body.txt:12
-#: templates/accounts/emails/verify.body.txt:15
-#: templates/accounts/emails/welcome.body.txt:12
-msgid "The OE5XRX team"
-msgstr "Das OE5XRX-Team"
 
 #: templates/accounts/emails/reset.subject.txt:1
 msgid "Password reset for your OE5XRX account"
@@ -10741,6 +10932,34 @@ msgstr "OE5XRX Station Manager"
 #: templates/base.html:8
 msgid "Remote amateur radio station fleet manager for OE5XRX."
 msgstr "Fleet-Manager für die Remote-Amateurfunkstationen von OE5XRX."
+
+#: templates/includes/auth_side.html:39
+msgid "remote stations"
+msgstr "Remote-Stationen"
+
+#: templates/includes/auth_side.html:40
+msgid "on-air across Austria."
+msgstr "on air in ganz Österreich."
+
+#: templates/includes/auth_side.html:41
+msgid "Amateur radio club for remote stations"
+msgstr "Amateurfunkverein für Remote-Stationen"
+
+#: templates/includes/auth_side.html:45
+msgid "SERVICE"
+msgstr "DIENST"
+
+#: templates/includes/auth_side.html:46
+msgid "HARDWARE"
+msgstr "HARDWARE"
+
+#: templates/includes/auth_side.html:47
+msgid "TRANSPORT"
+msgstr "TRANSPORT"
+
+#: templates/includes/auth_side.html:48
+msgid "TIME REF"
+msgstr "ZEITBASIS"
 
 #: templates/includes/readonly_badge.html:1
 msgid "You can view this area but not change it."

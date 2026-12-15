@@ -1,0 +1,39 @@
+{% extends "accounts/auth_base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Emergency access" %}{% endblock %}
+
+{% block auth_content %}
+  <div>
+    <h1 class="auth-title">{% trans "Emergency access" %}</h1>
+  </div>
+
+  <div class="flash flash-inline warning" role="alert">
+    <div>
+      <strong>{% trans "Only for when the club app is unavailable." %}</strong>
+      {% trans "Every use is logged and reported to the board." %}
+    </div>
+  </div>
+
+  {% include "includes/messages.html" %}
+
+  {% if form.non_field_errors %}
+    <div class="flash flash-inline error" role="alert">
+      {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+    </div>
+  {% endif %}
+
+  <form method="post" class="stack-gap-14" novalidate>
+    {% csrf_token %}
+    <div class="form-group">
+      <label for="{{ form.username.id_for_label }}" class="form-label">{% trans "Username" %}</label>
+      {{ form.username }}
+    </div>
+    <div class="form-group">
+      <label for="{{ form.password.id_for_label }}" class="form-label">{% trans "Password" %}</label>
+      {{ form.password }}
+    </div>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit" class="btn btn-danger btn-lg btn-block">{% trans "Sign in with emergency access" %}</button>
+  </form>
+{% endblock %}

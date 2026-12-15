@@ -19,6 +19,7 @@ app_name = "accounts"
 urlpatterns = [
     path("login/", views.LoginView.as_view(), name="login"),
     path("logout/", views.LogoutView.as_view(), name="logout"),
+    path("stepup-failed/", views.StepUpFailedView.as_view(), name="stepup_failed"),
     path("profile/", views.ProfileView.as_view(), name="profile"),
     path("privacy/ack/", PrivacyAckView.as_view(), name="privacy_ack"),
     path(

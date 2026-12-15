@@ -23,7 +23,10 @@ from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.db import transaction
 from django.utils import translation
 from django.utils.translation import gettext_lazy as _
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import BasePermission
+
+from apps.accounts.oidc.stepup import MfaRequired  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -390,6 +393,14 @@ def resolve_verb(view, method: str) -> str:
     return "view" if method in SAFE_METHODS else "manage"
 
 
+def _needs_stepup(request, area: str, verb: str) -> bool:
+    """Client mode: guarded admin function without a fresh second factor."""
+    from apps.accounts.oidc.mfa import mfa_fresh
+    from apps.accounts.oidc.stepup import mfa_required
+
+    return mfa_required(request.user, area, verb) and not mfa_fresh(request.session)
+
+
 class AreaPermissionMixin:
     """Leftmost base of every Django CBV. Declare ``area`` (+ optional ``verb``/``verbs``)."""
 
@@ -413,6 +424,10 @@ class AreaPermissionMixin:
             return self.http_method_not_allowed(request, *args, **kwargs)
         area, verb = self.get_area_verb()
         require(request.user, area, verb, request=request, channel="web")
+        if _needs_stepup(request, area, verb):
+            from apps.accounts.oidc.stepup import stepup_redirect
+
+            return stepup_redirect(request)
         return super().dispatch(request, *args, **kwargs)
 
 
@@ -428,6 +443,10 @@ def area_permission(area: str, verb: str | None = None):
                 return redirect_to_login(request.get_full_path())
             used = verb or ("view" if request.method.upper() in SAFE_METHODS else "manage")
             require(request.user, area, used, request=request, channel="web")
+            if _needs_stepup(request, area, used):
+                from apps.accounts.oidc.stepup import stepup_redirect
+
+                return stepup_redirect(request)
             return func(request, *args, **kwargs)
 
         wrapper.area = area
@@ -477,14 +496,37 @@ class AreaPermission(BasePermission):
         if allowed is not None and request.method.upper() not in allowed:
             return True
         require(user, view.area, verb, request=request, channel="api")
+        from apps.api.authentication import PersonalAccessTokenAuthentication
+
+        authenticator = getattr(request, "successful_authenticator", None)
+        if isinstance(authenticator, SessionAuthentication):
+            from apps.accounts.oidc.stepup import check_session_mfa
+
+            check_session_mfa(request.session, user, view.area, verb)
+        elif isinstance(authenticator, PersonalAccessTokenAuthentication):
+            # A token minted without a fresh second factor (before the cutover or
+            # before a promotion) must not carry admin power.
+            from apps.accounts.oidc.stepup import mfa_required
+
+            token = request.auth
+            if not getattr(token, "mfa_verified", False) and mfa_required(user, view.area, verb):
+                raise MfaRequired
         return True
 
     def has_object_permission(self, request, view, obj):
         return True
 
 
-def ws_denied_frame(exc: AreaDenied, request_id=None) -> dict:
-    frame = {"type": "error", "code": "forbidden", "message": str(exc)}
+def ws_denied_frame(
+    exc: PermissionDenied, request_id=None, stepup_next: str = "/", session=None
+) -> dict:
+    code = getattr(exc, "code", "forbidden")
+    frame = {"type": "error", "code": code, "message": str(exc)}
+    if code == "mfa_required":
+        # The page cannot redirect mid-session: hand it the step-up link.
+        from apps.accounts.oidc.stepup import stepup_target
+
+        frame["stepup_url"] = stepup_target(session if session is not None else {}, stepup_next)
     if request_id is not None:
         frame["request_id"] = request_id
     return frame
@@ -513,15 +555,54 @@ class AreaConsumerMixin:
     area: str | None = None
     connect_verb: str = "view"
     _recheck_task: asyncio.Task | None = None
+    _auth_epoch: int | None = None
+    _session_ended = False
+    _connect_user = None
+
+    async def _session_terminated(self, fresh) -> bool:
+        """True if the session epoch moved since this socket authenticated."""
+        return (
+            fresh is not None
+            and self._auth_epoch is not None
+            and fresh.session_epoch != self._auth_epoch
+        )
 
     async def dispatch(self, message):
         # WS frames carry no locale prefix: user-visible texts (denied frames,
         # error messages) follow the user's User.language. asyncio tasks spawned
         # while handling a frame (rechecks, timeouts) inherit the context.
         from apps.accounts.language import is_supported_language
+        from apps.accounts.oidc.sessions import (
+            SESSIONS_TERMINATED_TYPE,
+            WS_CLOSE_SESSION_TERMINATED,
+            user_group_name,
+        )
 
         user = self.scope.get("user")
-        language = getattr(user, "language", None) if user and user.is_authenticated else None
+        authenticated = bool(user and user.is_authenticated)
+        layer = getattr(self, "channel_layer", None)
+        mtype = message.get("type")
+        if authenticated and layer is not None:
+            if mtype == "websocket.connect":
+                # Before super(): a consumer that closes/denies during connect
+                # is still in the group, which disconnect's discard handles.
+                self._auth_epoch = getattr(user, "session_epoch", None)
+                await layer.group_add(user_group_name(user.pk), self.channel_name)
+                # A terminate between AuthMiddleware and group_add is missed by
+                # the push: compare against the DB right after joining.
+                fresh = await self.fresh_user()
+                if await self._session_terminated(fresh):
+                    await self.close(code=WS_CLOSE_SESSION_TERMINATED)
+                    return
+                # Reused by the connect gate: one user load per connect.
+                self._connect_user = fresh
+            elif mtype == "websocket.disconnect":
+                await layer.group_discard(user_group_name(user.pk), self.channel_name)
+        if mtype == SESSIONS_TERMINATED_TYPE:
+            self._session_ended = True
+            await self.close(code=WS_CLOSE_SESSION_TERMINATED)
+            return
+        language = getattr(user, "language", None) if authenticated else None
         if not is_supported_language(language):
             await super().dispatch(message)
             return
@@ -590,7 +671,8 @@ class AreaConsumerMixin:
             if not allowed:
                 # One denial (audited once), then the feed ends: no further checks.
                 self._recheck_task = None
-                await self.close(code=4403)
+                if not self._session_ended:
+                    await self.close(code=4403)
                 return
 
     def _check(self, user, area, verb):
@@ -603,6 +685,18 @@ class AreaConsumerMixin:
             method=f"WS {verb}",
             ip=_ws_client_ip(self.scope),
         )
+        from apps.accounts.oidc.stepup import check_session_mfa
+
+        # Runs in a sync thread: the lazy session may hit the DB here.
+        check_session_mfa(self.scope.get("session"), user, area, verb)
+
+    def _stepup_session(self) -> dict:
+        session = self.scope.get("session")
+        return {"sso_emergency": bool(session and session.get("sso_emergency"))}
+
+    def stepup_next_path(self) -> str:
+        """Page to return to after a step-up (consumers override with their page)."""
+        return "/"
 
     async def area_allows(
         self, verb, *, area=None, request_id=None, notify=True, user=None
@@ -612,20 +706,35 @@ class AreaConsumerMixin:
 
         if user is None:
             user = await self.fresh_user()
+        if await self._session_terminated(user):
+            # Fallback for a lost group push (e.g. channels_redis group expiry).
+            from apps.accounts.oidc.sessions import WS_CLOSE_SESSION_TERMINATED
+
+            if not self._session_ended:
+                self._session_ended = True
+                await self.close(code=WS_CLOSE_SESSION_TERMINATED)
+            return False
         user = user or AnonymousUser()
         try:
             await database_sync_to_async(self._check)(user, area or self.area, verb)
-        except AreaDenied as exc:
+        except (AreaDenied, MfaRequired) as exc:
             if notify:
-                await self.send(text_data=json.dumps(ws_denied_frame(exc, request_id)))
+                session = None
+                if isinstance(exc, MfaRequired):
+                    # The lazy session store hits the DB: read it off the loop.
+                    session = await database_sync_to_async(self._stepup_session)()
+                frame = ws_denied_frame(exc, request_id, self.stepup_next_path(), session)
+                await self.send(text_data=json.dumps(frame))
             return False
         return True
 
     async def area_connect_gate(self) -> bool:
         """Call right after ``accept()``; closes with 4403 when denied."""
-        if await self.area_allows(self.connect_verb, notify=True):
+        fresh, self._connect_user = self._connect_user, None
+        if await self.area_allows(self.connect_verb, notify=True, user=fresh):
             return True
-        await self.close(code=4403)
+        if not self._session_ended:
+            await self.close(code=4403)
         return False
 
 

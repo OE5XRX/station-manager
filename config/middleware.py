@@ -9,11 +9,15 @@
 * ``PrivacyAckMiddleware`` — sends logged-in users who have not yet
   acknowledged the current privacy-policy version to the acknowledgement
   page (browser UI only).
+* ``SsoModeMiddleware`` — in SSO client mode hides the provider-only and
+  password surfaces (404) and asks for a fresh second factor before the
+  Django admin.
 
 See the docstrings on the classes for the rationale.
 """
 
 import posixpath
+import re
 from typing import Final
 from urllib.parse import urlencode, urlsplit
 
@@ -21,9 +25,11 @@ from django.conf import settings
 from django.contrib.auth.middleware import (
     LoginRequiredMiddleware as DjangoLoginRequiredMiddleware,
 )
+from django.http import Http404
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.deprecation import MiddlewareMixin
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import get_language_from_path
 from django_htmx.http import HttpResponseClientRedirect
 
@@ -130,6 +136,15 @@ class LoginRequiredMiddleware(DjangoLoginRequiredMiddleware):
     #: requests without a session to be redirected to the post-logout
     #: URI; the view must run to honour that contract.
     #:
+    #: ``/oidc/authenticate/``, ``/oidc/callback/`` — SSO client mode:
+    #: start and end of the login at the club app (anonymous by nature).
+    #: ``/oidc/logged-out/`` — post-logout landing (locale-free URI the club
+    #: app registers); forwards to the login page.
+    #: ``/oidc/backchannel-logout/``, ``/oidc/provisioning/`` — club app
+    #: server-to-server calls, authenticated by a signed token / HMAC.
+    #: ``/emergency-login/`` — the local emergency admin login.
+    #: All of these answer 404 outside client mode.
+    #:
     #: Not on this list: OAuth 2.0 Device Authorization Grant
     #: (RFC 8628) endpoints. ``config/urls.py`` does not mount them at
     #: all (they bypass the per-app SSO policy and no RP uses them).
@@ -141,6 +156,12 @@ class LoginRequiredMiddleware(DjangoLoginRequiredMiddleware):
             "/sso/introspect/",
             "/sso/userinfo/",
             "/sso/logout/",
+            "/oidc/authenticate/",
+            "/oidc/callback/",
+            "/oidc/logged-out/",
+            "/oidc/backchannel-logout/",
+            "/oidc/provisioning/",
+            "/emergency-login/",
         }
     )
 
@@ -231,6 +252,7 @@ class PrivacyAckMiddleware(MiddlewareMixin):
     #: cannot digest an HTML redirect either.
     EXEMPT_PATH_PREFIXES: Final[tuple[str, ...]] = (
         "/api/",
+        "/oidc/",
         "/static/",
         "/media/",
         "/i18n/",
@@ -335,6 +357,8 @@ class UserLanguageMiddleware:
     EXEMPT_PATH_PREFIXES: Final[tuple[str, ...]] = (
         "/api/",
         "/sso/",
+        "/oidc/",
+        "/emergency-login/",
         "/i18n/",
         "/jsi18n/",
         "/static/",
@@ -395,3 +419,93 @@ class UserLanguageMiddleware:
         if settings.LANGUAGE_COOKIE_NAME not in response.cookies:
             set_language_cookie(response, language)
         return response
+
+
+def strip_locale_prefix(path: str) -> str:
+    """:func:`normalise_path` of ``path`` without its ``/<lang>`` prefix."""
+    normalised = normalise_path(path)
+    language = get_language_from_path(normalised)
+    if language:
+        normalised = normalised[len(language) + 1 :]
+    return normalised
+
+
+class SsoModeMiddleware:
+    """SSO client mode: hide provider/password surfaces, guard the admin.
+
+    In client mode the club app is the identity provider, so this app's own
+    OIDC provider (``/sso/``), its client management (``sso-admin``) and the
+    local password flows (set/reset password, e-mail verification, welcome
+    mail) answer 404 — for everyone, before the login gate. Matching is on the
+    normalised, locale-stripped path.
+
+    The Django admin needs a fresh second factor (``mfa.mfa_fresh``): a
+    logged-in user without one is sent through the step-up login. That check
+    runs in ``process_view``, i.e. after ``PrivacyAckMiddleware``.
+
+    Provider mode: no-op.
+    """
+
+    CLIENT_MODE_404_PREFIXES: Final[tuple[str, ...]] = (
+        "/sso/",
+        "/sso-admin/",
+        "/accounts/set-password/",
+        "/accounts/password-reset/",
+        "/accounts/verify-email/",
+        "/accounts/profile/password/",
+    )
+    CLIENT_MODE_404_PATTERNS: Final[tuple[re.Pattern, ...]] = (
+        re.compile(r"^/accounts/users/[^/]+/welcome/"),
+    )
+    ADMIN_PREFIX: Final[str] = "/admin/"
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from apps.accounts.oidc.mode import is_client_mode
+
+        if is_client_mode() and self._is_hidden_path(request.path):
+            raise Http404
+        if is_client_mode() and self._is_admin_login(request):
+            return self._to_emergency_login(request)
+        return self.get_response(request)
+
+    @staticmethod
+    def _is_admin_login(request):
+        if strip_locale_prefix(request.path) != "/admin/login/":
+            return False  # never touch the lazy request.user (session/DB) elsewhere
+        user = getattr(request, "user", None)
+        return not (user is not None and user.is_authenticated)
+
+    @staticmethod
+    def _to_emergency_login(request):
+        """The admin login form is no password path in client mode: use the audited one."""
+        url = reverse("emergency_login")
+        nxt = request.GET.get("next", "")
+        if nxt and url_has_allowed_host_and_scheme(
+            nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        ):
+            url += "?" + urlencode({"next": nxt})
+        return redirect(url)
+
+    @classmethod
+    def _is_hidden_path(cls, path: str) -> bool:
+        stripped = strip_locale_prefix(path)
+        if stripped.startswith(cls.CLIENT_MODE_404_PREFIXES):
+            return True
+        return any(p.match(stripped) for p in cls.CLIENT_MODE_404_PATTERNS)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        from apps.accounts.oidc.mfa import mfa_fresh
+        from apps.accounts.oidc.mode import is_client_mode
+        from apps.accounts.oidc.stepup import stepup_redirect
+
+        if not is_client_mode():
+            return None
+        if not strip_locale_prefix(request.path).startswith(self.ADMIN_PREFIX):
+            return None
+        user = getattr(request, "user", None)
+        if user is None or not user.is_authenticated or mfa_fresh(request.session):
+            return None
+        return stepup_redirect(request)

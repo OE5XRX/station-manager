@@ -1,0 +1,31 @@
+{% extends "accounts/auth_base.html" %}
+{% load i18n %}
+
+{% block auth_content %}
+  <div>
+    <h1 class="auth-title">
+      {% if failed %}{% trans "Sign-in failed." %}{% else %}{% trans "You are signed out." %}{% endif %}
+    </h1>
+    <p class="auth-sub">
+      {% if not failed %}
+        {% trans "Your session at the Station Manager has ended. Sign in again with your club account to continue." %}
+      {% else %}
+        {% trans "We could not sign you in with your club account. Try again. If it keeps failing, ask the board to check your account." %}
+      {% endif %}
+    </p>
+  </div>
+
+  {% include "includes/messages.html" %}
+
+  <div class="stack-gap-14">
+    <a class="btn btn-primary btn-lg btn-block" href="{{ sso_login_url }}">
+      <span>{% trans "Sign in with the club account" %}</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>
+      </svg>
+    </a>
+    <p class="t-muted" style="text-align:center;margin:0;">
+      {% trans "You sign in with your club account. Passwords are not managed here." %}
+    </p>
+  </div>
+{% endblock %}

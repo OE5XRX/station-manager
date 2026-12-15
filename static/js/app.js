@@ -366,6 +366,22 @@
 
     function color(s, c) { return "\x1b[" + c + "m" + s + "\x1b[0m"; }
 
+    // The shell needs a fresh second factor: offer the link, never redirect
+    // mid-session (the user may have unsaved terminal state).
+    function showStepUp(url) {
+      if (document.getElementById("xterm-stepup")) return;
+      var notice = document.createElement("div");
+      notice.id = "xterm-stepup";
+      notice.className = "mt-2";
+      notice.setAttribute("role", "alert");
+      var link = document.createElement("a");
+      link.className = "btn btn-primary btn-sm";
+      link.href = url;
+      link.textContent = gettext("Confirm second factor");
+      notice.appendChild(link);
+      host.parentNode.insertBefore(notice, host.nextSibling);
+    }
+
     function connect() {
       var proto = location.protocol === "https:" ? "wss:" : "ws:";
       term.write(color(fmt(gettext("Connecting to station #%(id)s..."), { id: stationId }), "90") + "\r\n");
@@ -383,6 +399,7 @@
             term.write("\r\n" + color(fmt(gettext("[ closed: %(reason)s ]"), { reason: payload.reason || "" }), "31") + "\r\n");
           else if (payload.type === "error") {
             userClosed = true;  // an operational reject is not worth retrying
+            if (payload.code === "mfa_required" && payload.stepup_url) showStepUp(payload.stepup_url);
             term.write("\r\n" + color("[ " + (payload.message || payload.reason || gettext("rejected")) + " ]", "31") + "\r\n");
           }
         } catch (_) {}

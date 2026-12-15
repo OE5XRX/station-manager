@@ -8,6 +8,10 @@ services:
       - DJANGO_SETTINGS_MODULE=config.settings.prod
       # Behind the nginx below (sets X-Real-IP), not Cloudflare — see deploy/nginx.conf.
       - CLIENT_IP_HEADER=X-Real-IP
+      # SSO client mode (login via the club app) — set these in .env, default stays provider:
+      #   SSO_MODE=client  SSO_ISSUER  OIDC_RP_CLIENT_ID  OIDC_RP_CLIENT_SECRET
+      #   SSO_PROVISIONING_SECRET  SSO_PROFILE_URL  EMERGENCY_ADMIN_USERNAME
+      #   EMERGENCY_ALERT_EMAILS  EMAIL_TIMEOUT
     volumes:
       - oidc_keys:/app/oidc_keys
     depends_on:

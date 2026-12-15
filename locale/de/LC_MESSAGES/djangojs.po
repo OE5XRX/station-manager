@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 22:43+0100\n"
+"POT-Creation-Date: 2026-12-15 23:29+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -62,37 +62,41 @@ msgstr "vor %(n)s Tg."
 msgid "%(completed)s / %(total)s OK · %(failed)s FAIL"
 msgstr "%(completed)s / %(total)s OK · %(failed)s FEHLER"
 
-#: static/js/app.js:371
+#: static/js/app.js:380
+msgid "Confirm second factor"
+msgstr "Zweiten Faktor bestätigen"
+
+#: static/js/app.js:387
 msgid "Connecting to station #%(id)s..."
 msgstr "Verbinde mit Station #%(id)s..."
 
-#: static/js/app.js:376
+#: static/js/app.js:392
 msgid "[ connected ]"
 msgstr "[ verbunden ]"
 
-#: static/js/app.js:383
+#: static/js/app.js:399
 msgid "[ closed: %(reason)s ]"
 msgstr "[ geschlossen: %(reason)s ]"
 
-#: static/js/app.js:386
+#: static/js/app.js:403
 msgid "rejected"
 msgstr "abgelehnt"
 
-#: static/js/app.js:392
+#: static/js/app.js:409
 msgid "[ disconnected: %(code)s ]"
 msgstr "[ getrennt: %(code)s ]"
 
-#: static/js/app.js:397
+#: static/js/app.js:414
 msgid "[ disconnected — giving up after %(n)s attempts; refresh to retry ]"
 msgstr ""
 "[ getrennt — Abbruch nach %(n)s Versuchen; Seite neu laden für einen neuen "
 "Versuch ]"
 
-#: static/js/app.js:402
+#: static/js/app.js:419
 msgid "[ reconnecting… (%(n)s/%(max)s) ]"
 msgstr "[ verbinde neu… (%(n)s/%(max)s) ]"
 
-#: static/js/app.js:417
+#: static/js/app.js:434
 msgid "[ restarting shell… ]"
 msgstr "[ starte Shell neu… ]"
 
@@ -650,51 +654,51 @@ msgstr "Bild wird auf die Station geladen"
 msgid "On the air"
 msgstr "Auf Sendung"
 
-#: static/js/sstv-panel.js:303
+#: static/js/sstv-panel.js:320
 msgid "Slot %(slot)s (%(module)s)"
 msgstr "Slot %(slot)s (%(module)s)"
 
-#: static/js/sstv-panel.js:346
+#: static/js/sstv-panel.js:363
 msgid "Take control of the station to send a picture."
 msgstr "Übernimm die Steuerung der Station, um ein Bild zu senden."
 
-#: static/js/sstv-panel.js:348
+#: static/js/sstv-panel.js:365
 msgid "Create a preview first. It shows exactly what will be sent."
 msgstr "Erstelle zuerst eine Vorschau. Sie zeigt genau, was gesendet wird."
 
-#: static/js/sstv-panel.js:354
+#: static/js/sstv-panel.js:371
 msgid "Not receiving"
 msgstr "Kein Empfang aktiv"
 
-#: static/js/sstv-panel.js:355
+#: static/js/sstv-panel.js:372
 msgid "Starting receiver"
 msgstr "Empfänger startet"
 
-#: static/js/sstv-panel.js:356
+#: static/js/sstv-panel.js:373
 msgid "Paused while sending"
 msgstr "Pausiert während des Sendens"
 
-#: static/js/sstv-panel.js:357
+#: static/js/sstv-panel.js:374
 msgid "Receiving a picture"
 msgstr "Bild wird empfangen"
 
-#: static/js/sstv-panel.js:357
+#: static/js/sstv-panel.js:374
 msgid "Listening for a picture"
 msgstr "Warte auf ein Bild"
 
-#: static/js/sstv-panel.js:366
+#: static/js/sstv-panel.js:383
 msgid "%(mode)s, row %(row)s of %(rows)s"
 msgstr "%(mode)s, Zeile %(row)s von %(rows)s"
 
-#: static/js/sstv-panel.js:381
+#: static/js/sstv-panel.js:398
 msgid "On the air, %(pct)s"
 msgstr "Auf Sendung, %(pct)s"
 
-#: static/js/sstv-panel.js:496 static/js/sstv-panel.js:866
+#: static/js/sstv-panel.js:513 static/js/sstv-panel.js:883
 msgid "The ISS frequency could not be set."
 msgstr "Die ISS-Frequenz konnte nicht gesetzt werden."
 
-#: static/js/sstv-panel.js:630
+#: static/js/sstv-panel.js:647
 msgid "The preview could not be created. Check the connection and try again."
 msgstr ""
 "Die Vorschau konnte nicht erstellt werden. Prüfe die Verbindung und versuch "
