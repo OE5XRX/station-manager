@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -8,6 +9,7 @@ from django.views import View
 from apps.accounts.oidc.mfa import mfa_fresh
 from apps.accounts.oidc.mode import is_client_mode
 from apps.accounts.oidc.stepup import mfa_required
+from apps.accounts.oidc.sync import is_emergency_account
 from apps.accounts.permissions import AreaPermissionMixin
 from apps.api.models import PersonalAccessToken
 
@@ -30,6 +32,10 @@ class ApiTokenListView(AreaPermissionMixin, View):
         return redirect(api_tokens_tab_url(request.user))
 
     def post(self, request):
+        if is_client_mode() and is_emergency_account(request.user):
+            # Break-glass account: a long-lived token would outlive the incident
+            # without ever passing the club app's second factor.
+            raise PermissionDenied(_("The emergency account cannot create API tokens."))
         name = (request.POST.get("name") or "").strip()
         max_length = PersonalAccessToken._meta.get_field("name").max_length
         if not name:

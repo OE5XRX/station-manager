@@ -5,7 +5,9 @@ import logging
 from django.conf import settings
 from django.contrib import auth
 from django.contrib.auth.decorators import login_not_required
+from django.core.cache import cache
 from django.http import Http404, HttpResponseRedirect
+from django.shortcuts import resolve_url
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views import View
@@ -14,6 +16,7 @@ from mozilla_django_oidc.views import (
     OIDCAuthenticationRequestView,
 )
 
+from apps.accounts.client_ip import client_ip
 from apps.accounts.language import localized_url, set_language_cookie
 from apps.accounts.oidc.mfa import ACR_MFA, mfa_fresh
 from apps.accounts.oidc.mode import is_client_mode
@@ -25,6 +28,9 @@ logger = logging.getLogger(__name__)
 STEPUP_MARGIN_S = 300
 STEPUP_PENDING = "sso_stepup_pending"
 #: Session keys written by this login flow before ``auth.login`` runs.
+#: Callback requests allowed per client IP and window (it triggers a token request).
+CALLBACK_LIMIT = 30
+CALLBACK_WINDOW_S = 300
 CARRIED_SESSION_KEYS = (
     "oidc_id_token",
     "oidc_login_next",
@@ -75,10 +81,46 @@ class OidcCallbackView(ClientModeOnlyMixin, OIDCAuthenticationCallbackView):
     def failure_url(self):
         return reverse("accounts:login") + "?failed=1"
 
+    def _throttled(self, request) -> bool:
+        key = f"oidc-callback:{client_ip(request) or 'unknown'}"
+        cache.add(key, 0, CALLBACK_WINDOW_S)
+        try:
+            return cache.incr(key) > CALLBACK_LIMIT
+        except ValueError:  # key expired between add and incr
+            cache.set(key, 1, CALLBACK_WINDOW_S)
+            return False
+
+    def _abort(self, request):
+        """Failure that never touches the session's login state or the token endpoint."""
+        if request.user.is_authenticated:
+            return HttpResponseRedirect(resolve_url(settings.LOGIN_REDIRECT_URL))
+        return HttpResponseRedirect(self.failure_url)
+
+    def _handle_error(self, request):
+        """``?error=``: consume a known pending state, never log anyone out."""
+        states = request.session.get("oidc_states") or {}
+        state = request.GET.get("state")
+        if not state or state not in states:
+            return self._abort(request)
+        del states[state]
+        request.session["oidc_states"] = states
+        if request.session.pop(STEPUP_PENDING, False):
+            return HttpResponseRedirect(reverse("accounts:stepup_failed"))
+        return self._abort(request)
+
     def get(self, request):
+        if self._throttled(request):
+            logger.warning("oidc: callback throttled")
+            return self._abort(request)
+        # RFC 9207 (contract §1): every authorize response carries the issuer.
+        if request.GET.get("iss") != settings.SSO_ISSUER:
+            logger.warning("oidc: callback with missing or wrong iss rejected")
+            return self._abort(request)
+        if request.GET.get("error"):
+            return self._handle_error(request)
         # A reload/back of the callback URL after its state was consumed: the
         # upstream view raises SuspiciousOperation (400); end at the login page.
-        if "code" in request.GET and "state" in request.GET and not request.GET.get("error"):
+        if "code" in request.GET and "state" in request.GET:
             states = request.session.get("oidc_states") or {}
             if request.GET["state"] not in states:
                 return self.login_failure()

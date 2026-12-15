@@ -4,6 +4,7 @@ import time
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
@@ -18,6 +19,8 @@ from tests.oidc_helpers import (
 )
 
 User = get_user_model()
+
+ISSUER = settings.SSO_ISSUER
 
 pytestmark = pytest.mark.django_db
 
@@ -88,7 +91,7 @@ def test_client_login_without_client_id_fails_early(client, settings, caplog):
 def test_callback_without_client_id_does_not_log_in(client, client_settings):
     _, state, _ = start_login(client)
     client_settings.OIDC_RP_CLIENT_ID = ""
-    response = client.get("/oidc/callback/", {"code": "c", "state": state})
+    response = client.get("/oidc/callback/", {"code": "c", "state": state, "iss": ISSUER})
     assert response["Location"] == "/en/accounts/login/?failed=1"
     assert "_auth_user_id" not in client.session
 
@@ -212,7 +215,7 @@ def test_callback_rejects_wrong_nonce(client, client_settings, member_user):
     _, state, _ = start_login(client)
     with idp(lambda n: build_id_token(member_claims(member_user.pk), nonce="forged")) as post:
         post.holder["nonce"] = "ignored"
-        response = client.get("/oidc/callback/", {"code": "c", "state": state})
+        response = client.get("/oidc/callback/", {"code": "c", "state": state, "iss": ISSUER})
     assert response["Location"] == "/en/accounts/login/?failed=1"
 
 
@@ -225,7 +228,7 @@ def test_callback_token_endpoint_error_fails_cleanly(client, client_settings):
     with mock.patch(
         "mozilla_django_oidc.auth.requests.post", side_effect=requests.ConnectionError("down")
     ):
-        response = client.get("/oidc/callback/", {"code": "c", "state": state})
+        response = client.get("/oidc/callback/", {"code": "c", "state": state, "iss": ISSUER})
     assert response["Location"] == "/en/accounts/login/?failed=1"
 
 
@@ -504,7 +507,7 @@ def _failed_callback(client):
     with mock.patch(
         "mozilla_django_oidc.auth.requests.post", side_effect=requests.ConnectionError("down")
     ):
-        return client.get("/oidc/callback/", {"code": "c", "state": state})
+        return client.get("/oidc/callback/", {"code": "c", "state": state, "iss": ISSUER})
 
 
 def test_failed_callbacks_never_lock_out_oidc_logins(client, client_settings, member_user):
@@ -568,16 +571,16 @@ def test_callback_reload_after_state_consumed_ends_at_failure_url(
         lambda n: build_id_token(member_claims(member_user.pk, locale="en"), nonce=n)
     ) as post:
         post.holder["nonce"] = nonce
-        first = client.get("/oidc/callback/", {"code": "c", "state": state})
+        first = client.get("/oidc/callback/", {"code": "c", "state": state, "iss": ISSUER})
         assert first.status_code == 302
-        again = client.get("/oidc/callback/", {"code": "c", "state": state})
+        again = client.get("/oidc/callback/", {"code": "c", "state": state, "iss": ISSUER})
     assert again.status_code == 302
     assert again["Location"] == "/en/accounts/login/?failed=1"
 
 
 def test_callback_unknown_state_ends_at_failure_url(client, client_settings):
     start_login(client)
-    response = client.get("/oidc/callback/", {"code": "c", "state": "never-issued"})
+    response = client.get("/oidc/callback/", {"code": "c", "state": "never-issued", "iss": ISSUER})
     assert response["Location"] == "/en/accounts/login/?failed=1"
 
 
@@ -617,7 +620,7 @@ def test_jwk_lookup_errors_are_failed_logins(client, client_settings, member_use
     ):
         post.return_value.status_code = 200
         post.return_value.json.return_value = {"access_token": "a", "id_token": token}
-        response = client.get("/oidc/callback/", {"code": "c", "state": state})
+        response = client.get("/oidc/callback/", {"code": "c", "state": state, "iss": ISSUER})
     assert response.status_code == 302
     assert response["Location"] == "/en/accounts/login/?failed=1"
     assert "_auth_user_id" not in client.session
@@ -632,3 +635,105 @@ def test_login_resets_session_to_default_age(client, client_settings, member_use
     login_via_callback(client, member_claims(member_user.pk))
     assert client.session.get_expiry_age() > 600
     assert abs(client.session.get_expiry_age() - client_settings.SESSION_COOKIE_AGE) < 60
+
+
+# --- Callback hardening (review round 2) -------------------------------------
+
+
+def test_error_callback_with_unknown_state_does_not_log_out(client, client_settings, member_user):
+    client.force_login(member_user)
+    response = client.get(
+        "/oidc/callback/", {"error": "access_denied", "state": "bogus", "iss": ISSUER}
+    )
+    assert response.status_code == 302
+    assert response["Location"] != "/en/accounts/login/?failed=1"
+    assert client.session["_auth_user_id"] == str(member_user.pk)
+
+
+def test_error_callback_without_state_does_not_log_out(client, client_settings, member_user):
+    client.force_login(member_user)
+    client.get("/oidc/callback/", {"error": "access_denied", "iss": ISSUER})
+    assert client.session["_auth_user_id"] == str(member_user.pk)
+
+
+def test_error_callback_anonymous_goes_to_failure(client, client_settings):
+    _, state, _ = start_login(client)
+    response = client.get(
+        "/oidc/callback/", {"error": "access_denied", "state": state, "iss": ISSUER}
+    )
+    assert response["Location"] == "/en/accounts/login/?failed=1"
+    assert state not in client.session.get("oidc_states", {})
+
+
+def test_cancelled_stepup_keeps_session_and_shows_failed_page(client, client_settings, admin_user):
+    client.force_login(admin_user)
+    _, state, _ = start_login(client, "stepup=1")
+    response = client.get(
+        "/oidc/callback/", {"error": "access_denied", "state": state, "iss": ISSUER}
+    )
+    assert response["Location"] == "/en/accounts/stepup-failed/"
+    assert client.session["_auth_user_id"] == str(admin_user.pk)
+    assert "sso_stepup_pending" not in client.session
+    assert state not in client.session.get("oidc_states", {})
+
+
+def test_known_error_state_for_logged_in_user_redirects_to_dashboard(
+    client, client_settings, member_user
+):
+    client.force_login(member_user)
+    _, state, _ = start_login(client)
+    response = client.get(
+        "/oidc/callback/", {"error": "access_denied", "state": state, "iss": ISSUER}
+    )
+    assert response.status_code == 302
+    assert "failed" not in response["Location"]
+    assert client.session["_auth_user_id"] == str(member_user.pk)
+
+
+@pytest.mark.parametrize("iss", [None, "https://evil.example.org/sso"])
+def test_callback_requires_matching_iss(client, client_settings, member_user, iss, caplog):
+    posts = []
+    response = login_via_callback(client, member_claims(member_user.pk), iss=iss, token_post=posts)
+    assert response["Location"] == "/en/accounts/login/?failed=1"
+    assert "_auth_user_id" not in client.session
+    posts[0].assert_not_called()
+    assert "iss" in caplog.text
+
+
+def test_error_callback_with_wrong_iss_is_ignored(client, client_settings, member_user):
+    client.force_login(member_user)
+    _, state, _ = start_login(client)
+    client.get("/oidc/callback/", {"error": "x", "state": state, "iss": "https://evil/"})
+    assert client.session["_auth_user_id"] == str(member_user.pk)
+    assert state in client.session["oidc_states"]  # untouched
+
+
+def test_callback_is_throttled_per_ip(client, client_settings, member_user):
+    from apps.accounts.oidc.views import CALLBACK_LIMIT
+
+    for _ in range(CALLBACK_LIMIT):
+        client.get("/oidc/callback/", {"code": "c", "state": "x", "iss": ISSUER})
+    posts = []
+    response = login_via_callback(client, member_claims(member_user.pk), token_post=posts)
+    assert response["Location"] == "/en/accounts/login/?failed=1"
+    posts[0].assert_not_called()
+    assert "_auth_user_id" not in client.session
+
+
+def test_login_cleans_overlong_names_and_bad_groups(client, client_settings, member_user):
+    claims = member_claims(
+        member_user.pk,
+        given_name="G" * 400,
+        family_name="F" * 400,
+        email="e" * 300 + "@example.org",
+        groups="member",  # not a list of strings: treated as no groups on login
+    )
+    response = login_via_callback(client, claims)
+    assert response.status_code == 302
+    assert response["Location"] != "/en/accounts/login/?failed=1"
+    member_user.refresh_from_db()
+    assert member_user.first_name == "G" * 150
+    assert member_user.last_name == "F" * 150
+    assert member_user.email == ""
+    assert member_user.oidc_groups == []
+    assert client.session["_auth_user_id"] == str(member_user.pk)

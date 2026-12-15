@@ -9,7 +9,7 @@ from django.core.management.base import CommandError
 from django.urls import reverse
 
 from apps.accounts.models import AccountAuditLog, User
-from apps.accounts.oidc.mfa import mfa_fresh
+from apps.accounts.oidc.mfa import mark_emergency_mfa, mfa_fresh
 from tests.oidc_helpers import client_mode
 
 PASSWORD = "correct-horse-battery-staple-42"
@@ -299,3 +299,32 @@ def test_client_mode_drops_pre_cutover_password_sessions(client, settings, emerg
     assert response.status_code == 302
     assert "/accounts/login/" in response["Location"]
     assert emergency_client.get("/en/stations/").status_code == 200
+
+
+def test_emergency_login_drops_short_anonymous_expiry(client, emergency):
+    # The SSO init view gives anonymous sessions a 600 s expiry.
+    session = client.session
+    session.set_expiry(600)
+    session.save()
+    _login(client)
+    assert client.session.get_expiry_age() > 600
+
+
+def test_emergency_account_cannot_create_api_tokens(client, emergency):
+    from apps.api.models import PersonalAccessToken
+
+    client.post(URL, {"username": "notfall", "password": PASSWORD})
+    session = client.session
+    mark_emergency_mfa(session)
+    session.save()
+    response = client.post("/en/accounts/api-tokens/", {"name": "x"})
+    assert response.status_code == 403
+    assert not PersonalAccessToken.objects.filter(user=emergency).exists()
+
+
+def test_api_tokens_unchanged_for_admin_in_provider_mode(client, admin_user):
+    from apps.api.models import PersonalAccessToken
+
+    client.force_login(admin_user)
+    assert client.post("/en/accounts/api-tokens/", {"name": "x"}).status_code == 200
+    assert PersonalAccessToken.objects.filter(user=admin_user).exists()

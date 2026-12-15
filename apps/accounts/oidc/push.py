@@ -17,7 +17,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 
-from apps.accounts.oidc.sync import apply_identity, find_user_by_sub
+from apps.accounts.oidc.sync import apply_identity, clean_claims, find_user_by_sub
 from apps.accounts.oidc.views import ClientModeOnlyMixin
 
 logger = logging.getLogger(__name__)
@@ -60,32 +60,6 @@ def _reject(status: int, reason: str) -> HttpResponse:
     return HttpResponse(status=status)
 
 
-def _text(value, limit: int) -> str:
-    return value[:limit] if isinstance(value, str) else ""
-
-
-def _clean_claims(user: dict) -> dict | None:
-    """Coerce identity fields so malformed profile data can never block a lock.
-
-    Names are truncated to their column length, an over-long e-mail is dropped
-    (``""``), non-string values become ``""``. ``groups`` must be a list of
-    strings, otherwise ``None`` (the caller answers 400).
-    """
-    groups = user.get("groups", [])
-    if not isinstance(groups, list) or not all(isinstance(g, str) for g in groups):
-        return None
-    email = user.get("email")
-    return {
-        "sub": user["sub"],
-        "preferred_username": _text(user.get("preferred_username"), 150),
-        "given_name": _text(user.get("given_name"), 150),
-        "family_name": _text(user.get("family_name"), 150),
-        "email": email if isinstance(email, str) and len(email) <= 254 else "",
-        "locale": user.get("locale") if isinstance(user.get("locale"), str) else None,
-        "groups": groups,
-    }
-
-
 def _parse(payload: dict):
     """Validated ``(event_id, seq, user_claims, action)`` or ``None``."""
     try:
@@ -101,7 +75,7 @@ def _parse(payload: dict):
     sub = user.get("sub")
     if not isinstance(sub, str) or not sub or len(sub) > 64:
         return None
-    user = _clean_claims(user)
+    user = clean_claims(user)
     if user is None:
         return None
     user["state"] = payload["user"]["state"]

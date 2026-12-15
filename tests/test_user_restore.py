@@ -128,3 +128,40 @@ class TestRestore:
         deleted.refresh_from_db()
         assert deleted.deleted_at is None  # restore succeeded
         assert deleted.is_active is True
+
+
+@pytest.mark.django_db
+class TestRestoreClientMode:
+    def _login(self, client, admin):
+        client.force_login(admin)
+        session = client.session
+        session["sso_mfa_at"] = time.time()
+        session.save()
+
+    def test_client_mode_restore_keeps_user_inactive(
+        self, client, settings, admin, deleted_member
+    ):
+        from tests.oidc_helpers import client_mode
+
+        client_mode(settings)
+        self._login(client, admin)
+        resp = client.post(
+            reverse("accounts:user_restore", kwargs={"pk": deleted_member.pk}), follow=True
+        )
+        deleted_member.refresh_from_db()
+        assert deleted_member.deleted_at is None
+        assert deleted_member.is_active is False
+        assert "club app" in " ".join(str(m) for m in resp.context["messages"])
+
+    def test_client_mode_next_login_reactivates(self, client, settings, admin, deleted_member):
+        from apps.accounts.oidc.sync import apply_identity
+        from tests.oidc_helpers import client_mode
+
+        client_mode(settings)
+        deleted_member.oidc_sub = "777"
+        deleted_member.save()
+        self._login(client, admin)
+        client.post(reverse("accounts:user_restore", kwargs={"pk": deleted_member.pk}))
+        apply_identity({"sub": "777", "groups": ["member"]}, state="active", source="login")
+        deleted_member.refresh_from_db()
+        assert deleted_member.is_active is True

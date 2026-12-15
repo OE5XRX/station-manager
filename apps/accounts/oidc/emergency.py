@@ -103,6 +103,8 @@ def on_user_logged_in(sender, request, user, **kwargs):
 
     if request is not None and getattr(request, "session", None) is not None:
         mark_emergency_mfa(request.session)
+        # Drop the 600 s anonymous expiry the SSO init view may have left behind.
+        request.session.set_expiry(None)
         request.session["sso_emergency"] = True
     ip = client_ip(request)
     try:

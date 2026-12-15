@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 21:42+0100\n"
+"POT-Creation-Date: 2026-12-15 23:29+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -728,7 +728,7 @@ msgstr ""
 "Keine Berechtigung — %(what)s erfordert %(need)s, du bist %(have)s. Wenn du "
 "glaubst, dass das falsch ist, wende dich an einen Admin."
 
-#: apps/accounts/permissions.py:642
+#: apps/accounts/permissions.py:664
 msgid "Permission could not be checked."
 msgstr "Berechtigung konnte nicht geprüft werden."
 
@@ -1054,12 +1054,12 @@ msgid "TLS · CSRF · Rate limited · 7d session"
 msgstr "TLS · CSRF · Rate-Limit · 7-Tage-Sitzung"
 
 #: apps/accounts/templates/accounts/login_sso.html:7
-msgid "You are signed out."
-msgstr "Du bist abgemeldet."
-
-#: apps/accounts/templates/accounts/login_sso.html:7
 msgid "Sign-in failed."
 msgstr "Anmeldung fehlgeschlagen."
+
+#: apps/accounts/templates/accounts/login_sso.html:7
+msgid "You are signed out."
+msgstr "Du bist abgemeldet."
 
 #: apps/accounts/templates/accounts/login_sso.html:11
 msgid ""
@@ -2063,7 +2063,7 @@ msgstr ""
 "Wiederherstellen nicht möglich: Ein anderer aktiver Benutzer verwendet das "
 "Rufzeichen %(name)s. Soft-lösche oder benenne ihn zuerst um."
 
-#: apps/accounts/views.py:1286
+#: apps/accounts/views.py:1285
 #, python-format
 msgid ""
 "Cannot restore %(name)s: a conflicting active user was created in the "
@@ -2073,7 +2073,7 @@ msgstr ""
 "kollidierender aktiver Benutzer angelegt. Lade die Seite neu, um den "
 "aktuellen Stand zu sehen."
 
-#: apps/accounts/views.py:1296
+#: apps/accounts/views.py:1295
 #, python-format
 msgid ""
 "User %(name)s restored. Topology assignments were revoked at delete-time and "
@@ -2082,19 +2082,31 @@ msgstr ""
 "Benutzer %(name)s wiederhergestellt. Topologie-Zuweisungen wurden beim "
 "Löschen widerrufen und müssen neu vergeben werden."
 
-#: apps/accounts/views.py:1391
+#: apps/accounts/views.py:1304
+msgid ""
+"The account stays inactive until the club app reports it as active (next "
+"login or sync)."
+msgstr ""
+"Das Konto bleibt inaktiv, bis die Vereins-App es als aktiv meldet (nächster "
+"Login oder Abgleich)."
+
+#: apps/accounts/views.py:1398
 msgid "User permanently purged."
 msgstr "Benutzer endgültig gelöscht."
 
-#: apps/accounts/views.py:1506
+#: apps/accounts/views.py:1513
 msgid "None"
 msgstr "Keine"
 
-#: apps/accounts/views_api_tokens.py:33
+#: apps/accounts/views_api_tokens.py:38
+msgid "The emergency account cannot create API tokens."
+msgstr "Das Notfall-Konto kann keine API-Tokens erstellen."
+
+#: apps/accounts/views_api_tokens.py:42
 msgid "Name is required."
 msgstr "Name ist erforderlich."
 
-#: apps/accounts/views_api_tokens.py:37
+#: apps/accounts/views_api_tokens.py:46
 #, python-format
 msgid "Name must be at most %(max)d characters long."
 msgstr "Name darf höchstens %(max)d Zeichen lang sein."
@@ -2146,11 +2158,11 @@ msgstr "Geräteschlüssel"
 msgid "device keys"
 msgstr "Geräteschlüssel"
 
-#: apps/api/models.py:125
+#: apps/api/models.py:128
 msgid "personal access token"
 msgstr "persönliches Zugriffs-Token"
 
-#: apps/api/models.py:126
+#: apps/api/models.py:129
 msgid "personal access tokens"
 msgstr "persönliche Zugriffs-Tokens"
 

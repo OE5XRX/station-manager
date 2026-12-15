@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 06:18+0100\n"
+"POT-Creation-Date: 2026-12-15 23:29+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -62,37 +62,41 @@ msgstr "vor %(n)s Tg."
 msgid "%(completed)s / %(total)s OK · %(failed)s FAIL"
 msgstr "%(completed)s / %(total)s OK · %(failed)s FEHLER"
 
-#: static/js/app.js:371
+#: static/js/app.js:380
+msgid "Confirm second factor"
+msgstr "Zweiten Faktor bestätigen"
+
+#: static/js/app.js:387
 msgid "Connecting to station #%(id)s..."
 msgstr "Verbinde mit Station #%(id)s..."
 
-#: static/js/app.js:376
+#: static/js/app.js:392
 msgid "[ connected ]"
 msgstr "[ verbunden ]"
 
-#: static/js/app.js:383
+#: static/js/app.js:399
 msgid "[ closed: %(reason)s ]"
 msgstr "[ geschlossen: %(reason)s ]"
 
-#: static/js/app.js:386
+#: static/js/app.js:403
 msgid "rejected"
 msgstr "abgelehnt"
 
-#: static/js/app.js:392
+#: static/js/app.js:409
 msgid "[ disconnected: %(code)s ]"
 msgstr "[ getrennt: %(code)s ]"
 
-#: static/js/app.js:397
+#: static/js/app.js:414
 msgid "[ disconnected — giving up after %(n)s attempts; refresh to retry ]"
 msgstr ""
 "[ getrennt — Abbruch nach %(n)s Versuchen; Seite neu laden für einen neuen "
 "Versuch ]"
 
-#: static/js/app.js:402
+#: static/js/app.js:419
 msgid "[ reconnecting… (%(n)s/%(max)s) ]"
 msgstr "[ verbinde neu… (%(n)s/%(max)s) ]"
 
-#: static/js/app.js:417
+#: static/js/app.js:434
 msgid "[ restarting shell… ]"
 msgstr "[ starte Shell neu… ]"
 

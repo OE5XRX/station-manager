@@ -517,9 +517,17 @@ class AreaPermission(BasePermission):
         return True
 
 
-def ws_denied_frame(exc: PermissionDenied, request_id=None) -> dict:
+def ws_denied_frame(exc: PermissionDenied, request_id=None, stepup_next: str = "/") -> dict:
     code = getattr(exc, "code", "forbidden")
     frame = {"type": "error", "code": code, "message": str(exc)}
+    if code == "mfa_required":
+        # The page cannot redirect mid-session: hand it the step-up link.
+        from urllib.parse import urlencode
+
+        from django.urls import reverse
+
+        query = urlencode({"stepup": "1", "next": stepup_next})
+        frame["stepup_url"] = f"{reverse('oidc_authentication_init')}?{query}"
     if request_id is not None:
         frame["request_id"] = request_id
     return frame
@@ -550,6 +558,7 @@ class AreaConsumerMixin:
     _recheck_task: asyncio.Task | None = None
     _auth_epoch: int | None = None
     _session_ended = False
+    _connect_user = None
 
     async def _session_terminated(self, fresh) -> bool:
         """True if the session epoch moved since this socket authenticated."""
@@ -582,9 +591,12 @@ class AreaConsumerMixin:
                 await layer.group_add(user_group_name(user.pk), self.channel_name)
                 # A terminate between AuthMiddleware and group_add is missed by
                 # the push: compare against the DB right after joining.
-                if await self._session_terminated(await self.fresh_user()):
+                fresh = await self.fresh_user()
+                if await self._session_terminated(fresh):
                     await self.close(code=WS_CLOSE_SESSION_TERMINATED)
                     return
+                # Reused by the connect gate: one user load per connect.
+                self._connect_user = fresh
             elif mtype == "websocket.disconnect":
                 await layer.group_discard(user_group_name(user.pk), self.channel_name)
         if mtype == SESSIONS_TERMINATED_TYPE:
@@ -679,6 +691,10 @@ class AreaConsumerMixin:
         # Runs in a sync thread: the lazy session may hit the DB here.
         check_session_mfa(self.scope.get("session"), user, area, verb)
 
+    def stepup_next_path(self) -> str:
+        """Page to return to after a step-up (consumers override with their page)."""
+        return "/"
+
     async def area_allows(
         self, verb, *, area=None, request_id=None, notify=True, user=None
     ) -> bool:
@@ -700,13 +716,16 @@ class AreaConsumerMixin:
             await database_sync_to_async(self._check)(user, area or self.area, verb)
         except (AreaDenied, MfaRequired) as exc:
             if notify:
-                await self.send(text_data=json.dumps(ws_denied_frame(exc, request_id)))
+                await self.send(
+                    text_data=json.dumps(ws_denied_frame(exc, request_id, self.stepup_next_path()))
+                )
             return False
         return True
 
     async def area_connect_gate(self) -> bool:
         """Call right after ``accept()``; closes with 4403 when denied."""
-        if await self.area_allows(self.connect_verb, notify=True):
+        fresh, self._connect_user = self._connect_user, None
+        if await self.area_allows(self.connect_verb, notify=True, user=fresh):
             return True
         if not self._session_ended:
             await self.close(code=4403)

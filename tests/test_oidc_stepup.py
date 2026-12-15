@@ -201,6 +201,9 @@ def test_terminal_ws_without_mfa_closed_4403(settings, fresh):
         else:
             assert msg["type"] == "error"
             assert msg["code"] == "mfa_required"
+            assert msg["stepup_url"] == (
+                f"/oidc/authenticate/?stepup=1&next=%2Fen%2Fstations%2F{station.id}%2F"
+            )
             out = await comm.receive_output()
             assert out == {"type": "websocket.close", "code": 4403}
         await comm.disconnect()
@@ -239,3 +242,26 @@ def test_emergency_session_stepup_goes_to_emergency_login(client, client_setting
     response = client.get(DEPLOY_URL)
     assert response.status_code == 302
     assert response["Location"] == f"/emergency-login/?next={NEXT}"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_connect_loads_the_user_once(settings, monkeypatch):
+    from apps.accounts import permissions
+
+    client_mode(settings)
+    station = Station.objects.create(name="s-once", status="offline")
+    user = User.objects.create(username="u_once", membership_level=User.MembershipLevel.ADMIN)
+    calls = []
+    real = permissions._load_fresh_user
+    monkeypatch.setattr(permissions, "_load_fresh_user", lambda pk: calls.append(pk) or real(pk))
+
+    async def scenario():
+        comm = WebsocketCommunicator(application, f"/ws/terminal/{station.id}/")
+        comm.scope["user"] = user
+        connected, _ = await comm.connect()
+        assert connected is True
+        await comm.receive_json_from()
+        await comm.disconnect()
+
+    asyncio.run(scenario())
+    assert len(calls) == 1

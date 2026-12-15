@@ -11,7 +11,13 @@ from mozilla_django_oidc.auth import OIDCAuthenticationBackend
 
 from apps.accounts.oidc.mfa import store_login_claims
 from apps.accounts.oidc.mode import is_client_mode
-from apps.accounts.oidc.sync import ACTIVE, apply_identity, find_user_by_sub, is_emergency_account
+from apps.accounts.oidc.sync import (
+    ACTIVE,
+    apply_identity,
+    clean_claims,
+    find_user_by_sub,
+    is_emergency_account,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +80,9 @@ class OidcBackend(OIDCAuthenticationBackend):
         # The club app only issues tokens to active, unlocked members
         # (contract §1), so a locally inactive account is reactivated here
         # (a lost ``unlock`` push).
-        user, _created = apply_identity(claims, state=ACTIVE, source="login")
+        user, _created = apply_identity(
+            clean_claims(claims, lenient_groups=True), state=ACTIVE, source="login"
+        )
         if user is None or not user.is_active or user.deleted_at is not None:
             return None
         store_login_claims(self.request.session, claims)

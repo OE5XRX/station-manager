@@ -1256,14 +1256,13 @@ class UserRestoreView(AreaPermissionMixin, View):
             with transaction.atomic():
                 target.deleted_at = None
                 target.deleted_by = None
-                target.is_active = True
-                target.save(
-                    update_fields=[
-                        "deleted_at",
-                        "deleted_by",
-                        "is_active",
-                    ]
-                )
+                fields = ["deleted_at", "deleted_by"]
+                if not is_client_mode():
+                    # Client mode: the club app owns the active state; the next
+                    # login or active push reactivates the account.
+                    target.is_active = True
+                    fields.append("is_active")
+                target.save(update_fields=fields)
                 AccountAuditLog.log(
                     event_type=AccountAuditLog.EventType.USER_RESTORED,
                     actor=request.user,
@@ -1298,6 +1297,14 @@ class UserRestoreView(AreaPermissionMixin, View):
             )
             % {"name": target.username},
         )
+        if is_client_mode():
+            messages.info(
+                request,
+                _(
+                    "The account stays inactive until the club app reports it as "
+                    "active (next login or sync)."
+                ),
+            )
         return redirect("accounts:user_detail", pk=pk)
 
 

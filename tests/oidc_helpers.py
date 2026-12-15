@@ -19,6 +19,12 @@ CLIENT_SECRET = "test-client-secret"
 KID = "test-kid"
 
 
+def _issuer():
+    from django.conf import settings
+
+    return settings.SSO_ISSUER
+
+
 @cache
 def signing_key():
     return rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -115,7 +121,13 @@ def start_login(client, query: str = ""):
 
 
 def login_via_callback(
-    client, claims: dict, *, query: str = "", token_kwargs=None, token_post: list | None = None
+    client,
+    claims: dict,
+    *,
+    query: str = "",
+    token_kwargs=None,
+    token_post: list | None = None,
+    iss="default",
 ):
     """Run the whole code flow for ``claims``; returns the callback response.
 
@@ -131,7 +143,10 @@ def login_via_callback(
         post.holder["nonce"] = nonce
         if token_post is not None:
             token_post.append(post)
-        return client.get("/oidc/callback/", {"code": "auth-code", "state": state})
+        params = {"code": "auth-code", "state": state}
+        if iss is not None:  # contract §1 / RFC 9207: every authorize response carries iss
+            params["iss"] = _issuer() if iss == "default" else iss
+        return client.get("/oidc/callback/", params)
 
 
 PUSH_URL = "/oidc/provisioning/"

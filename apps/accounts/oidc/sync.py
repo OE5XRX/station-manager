@@ -23,6 +23,35 @@ _PROFILE_FIELDS = {
 _PRIVATE_FIELDS = {"email", "first_name", "last_name"}
 
 
+def _text(value, limit: int) -> str:
+    return value[:limit] if isinstance(value, str) else ""
+
+
+def clean_claims(user: dict, *, lenient_groups: bool = False) -> dict | None:
+    """Coerce identity fields so malformed profile data can never block a lock.
+
+    Names are truncated to their column length, an over-long e-mail is dropped
+    (``""``), non-string values become ``""``. ``groups`` must be a list of
+    strings, otherwise ``None`` (the push answers 400); with ``lenient_groups``
+    (login) they become ``[]`` instead.
+    """
+    groups = user.get("groups", [])
+    if not isinstance(groups, list) or not all(isinstance(g, str) for g in groups):
+        if not lenient_groups:
+            return None
+        groups = []
+    email = user.get("email")
+    return {
+        "sub": user["sub"],
+        "preferred_username": _text(user.get("preferred_username"), 150),
+        "given_name": _text(user.get("given_name"), 150),
+        "family_name": _text(user.get("family_name"), 150),
+        "email": email if isinstance(email, str) and len(email) <= 254 else "",
+        "locale": user.get("locale") if isinstance(user.get("locale"), str) else None,
+        "groups": groups,
+    }
+
+
 def is_emergency_account(user) -> bool:
     # SSO-linked users (oidc_sub set) are never the emergency account, even if
     # their callsign equals the emergency name: otherwise lock pushes would miss them.
