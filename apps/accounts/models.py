@@ -457,3 +457,19 @@ class AccountToken(models.Model):
 
     def is_active(self):
         return self.used_at is None and self.expires_at > timezone.now()
+
+
+class ProvisioningEvent(models.Model):
+    """A processed club-app provisioning push (idempotency record, kept a few days)."""
+
+    class Outcome(models.TextChoices):
+        APPLIED = "applied", "Applied"
+        STALE = "stale", "Stale"
+        IGNORED = "ignored", "Ignored"
+
+    event_id = models.UUIDField(primary_key=True)
+    sub = models.CharField(max_length=64)
+    seq = models.BigIntegerField()
+    action = models.CharField(max_length=16)
+    received_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    outcome = models.CharField(max_length=16, choices=Outcome.choices)

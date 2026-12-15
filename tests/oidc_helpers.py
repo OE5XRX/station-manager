@@ -132,3 +132,63 @@ def login_via_callback(
         if token_post is not None:
             token_post.append(post)
         return client.get("/oidc/callback/", {"code": "auth-code", "state": state})
+
+
+PUSH_URL = "/oidc/provisioning/"
+
+
+def push_payload(sub="1001", *, state="active", seq=1, action="update", event_id=None, **user):
+    """A contract §2 push body (``user`` fields override the defaults)."""
+    import uuid
+
+    user_claims = {
+        "sub": str(sub),
+        "preferred_username": "OE0TST",
+        "name": "Tëst Fünker",
+        "given_name": "Tëst",
+        "family_name": "Fünker",
+        "email": "oe0tst@example.org",
+        "email_verified": True,
+        "locale": "de",
+        "groups": ["member"],
+        "state": state,
+    }
+    user_claims.update(user)
+    return {
+        "action": action,
+        "event_id": event_id or str(uuid.uuid4()),
+        "occurred_at": "2026-12-15T18:42:07.512345+00:00",
+        "seq": seq,
+        "user": user_claims,
+        "version": 1,
+    }
+
+
+def signed_push(client, payload, *, secret, timestamp=None, raw_body=None, event=None):
+    """POST ``payload`` to the provisioning endpoint, signed like the club app.
+
+    ``raw_body`` (bytes) replaces the canonical serialisation (signature is
+    computed over whatever is sent); ``event`` overrides ``X-Verein-Event``.
+    """
+    import hashlib
+    import hmac
+    import json
+    import time
+
+    body = raw_body
+    if body is None:
+        body = json.dumps(
+            payload, separators=(",", ":"), sort_keys=True, ensure_ascii=False
+        ).encode()
+    ts = str(int(time.time()) if timestamp is None else timestamp)
+    digest = hmac.new(secret.encode(), ts.encode() + b"." + body, hashlib.sha256).hexdigest()
+    return client.post(
+        PUSH_URL,
+        data=body,
+        content_type="application/json",
+        HTTP_X_VEREIN_TIMESTAMP=ts,
+        HTTP_X_VEREIN_EVENT=event
+        if event is not None
+        else str((payload or {}).get("event_id", "")),
+        HTTP_X_VEREIN_SIGNATURE=f"sha256={digest}",
+    )

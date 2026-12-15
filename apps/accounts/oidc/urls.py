@@ -6,7 +6,7 @@ No ``app_name``: mozilla-django-oidc reverses the un-namespaced names
 
 from django.urls import path
 
-from apps.accounts.oidc import views
+from apps.accounts.oidc import push, views
 
 urlpatterns = [
     path(
@@ -14,5 +14,6 @@ urlpatterns = [
         views.OidcAuthenticationRequestView.as_view(),
         name="oidc_authentication_init",
     ),
+    path("provisioning/", push.ProvisioningPushView.as_view(), name="oidc_provisioning"),
     path("callback/", views.OidcCallbackView.as_view(), name="oidc_authentication_callback"),
 ]
