@@ -114,8 +114,14 @@ def start_login(client, query: str = ""):
     return response, params["state"][0], params["nonce"][0]
 
 
-def login_via_callback(client, claims: dict, *, query: str = "", token_kwargs=None):
-    """Run the whole code flow for ``claims``; returns the callback response."""
+def login_via_callback(
+    client, claims: dict, *, query: str = "", token_kwargs=None, token_post: list | None = None
+):
+    """Run the whole code flow for ``claims``; returns the callback response.
+
+    ``token_post`` (a list) receives the ``requests.post`` mock so tests can
+    inspect the token request.
+    """
     _, state, nonce = start_login(client, query)
 
     def factory(n):
@@ -123,4 +129,6 @@ def login_via_callback(client, claims: dict, *, query: str = "", token_kwargs=No
 
     with idp(factory) as post:
         post.holder["nonce"] = nonce
+        if token_post is not None:
+            token_post.append(post)
         return client.get("/oidc/callback/", {"code": "auth-code", "state": state})

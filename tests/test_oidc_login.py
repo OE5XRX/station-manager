@@ -75,10 +75,20 @@ def test_client_login_redirects_to_authorize_with_pkce(client, client_settings):
     assert client.session["oidc_login_next"] == "/en/stations/"
 
 
-def test_client_login_without_client_id_does_not_log_in(client, settings, member_user):
+def test_client_login_without_client_id_fails_early(client, settings, caplog):
     settings.SSO_MODE = "client"
     settings.OIDC_RP_CLIENT_ID = ""
-    response = login_via_callback(client, member_claims(member_user.pk))
+    with caplog.at_level("ERROR"):
+        response = client.get("/oidc/authenticate/")
+    assert response.status_code == 302
+    assert response["Location"] == "/en/accounts/login/?failed=1"
+    assert "OIDC_RP_CLIENT_ID" in caplog.text
+
+
+def test_callback_without_client_id_does_not_log_in(client, client_settings):
+    _, state, _ = start_login(client)
+    client_settings.OIDC_RP_CLIENT_ID = ""
+    response = client.get("/oidc/callback/", {"code": "c", "state": state})
     assert response["Location"] == "/en/accounts/login/?failed=1"
     assert "_auth_user_id" not in client.session
 
@@ -469,3 +479,110 @@ def test_backend_ignores_password_credentials(client_settings, member_user):
             OidcBackend().authenticate(request, username="member", password="testpass123") is None
         )
     post.assert_not_called()
+
+
+# --- Review fix round 1 -------------------------------------------------------
+
+
+def _failed_callback(client):
+    from unittest import mock
+
+    import requests
+
+    _, state, _ = start_login(client)
+    with mock.patch(
+        "mozilla_django_oidc.auth.requests.post", side_effect=requests.ConnectionError("down")
+    ):
+        return client.get("/oidc/callback/", {"code": "c", "state": state})
+
+
+def test_failed_callbacks_never_lock_out_oidc_logins(client, client_settings, member_user):
+    """Failed callbacks carry no username: axes must neither count nor block them."""
+    from axes.models import AccessAttempt
+
+    for _ in range(client_settings.AXES_FAILURE_LIMIT + 1):
+        response = _failed_callback(client)
+        assert response["Location"] == "/en/accounts/login/?failed=1"
+    assert not AccessAttempt.objects.exists()
+    response = login_via_callback(client, member_claims(member_user.pk, locale="en"))
+    assert response.status_code == 302
+    assert client.session["_auth_user_id"] == str(member_user.pk)
+
+
+def test_password_login_lockout_still_works_in_provider_mode(client, settings, member_user):
+    settings.AXES_FAILURE_LIMIT = 3
+    url = "/en/accounts/login/"
+    for _ in range(3):
+        client.post(url, {"username": member_user.username, "password": "wrong"})
+    response = client.post(url, {"username": member_user.username, "password": "wrong"})
+    assert response.status_code == 429
+
+
+def test_axes_whitelist_only_for_the_oidc_callback(rf):
+    from apps.accounts.axes import is_oidc_callback_request
+
+    assert is_oidc_callback_request(rf.get("/oidc/callback/"), None)
+    assert is_oidc_callback_request(rf.get("/oidc//callback"), {"username": None})
+    assert not is_oidc_callback_request(rf.post("/en/accounts/login/"), {"username": "X"})
+    assert not is_oidc_callback_request(rf.get("/oidc/callback/x/"), None)
+
+
+def test_stepup_by_same_user_rotates_session_key(client, client_settings, member_user):
+    client.force_login(member_user)
+    old_key = client.session.session_key
+    response = login_via_callback(
+        client,
+        member_claims(
+            member_user.pk,
+            locale="en",
+            acr="urn:oe5xrx:mfa",
+            amr=["mfa", "otp"],
+            mfa_time=int(time.time()) - 10,
+        ),
+        query="stepup=1&next=/en/admin/",
+    )
+    assert response["Location"] == "/en/admin/"
+    assert client.session.session_key != old_key
+    assert client.session["_auth_user_id"] == str(member_user.pk)
+    assert client.session["sso_mfa_at"]
+
+
+def test_callback_reload_after_state_consumed_ends_at_failure_url(
+    client, client_settings, member_user
+):
+    _, state, nonce = start_login(client)
+    from tests.oidc_helpers import build_id_token, idp
+
+    with idp(
+        lambda n: build_id_token(member_claims(member_user.pk, locale="en"), nonce=n)
+    ) as post:
+        post.holder["nonce"] = nonce
+        first = client.get("/oidc/callback/", {"code": "c", "state": state})
+        assert first.status_code == 302
+        again = client.get("/oidc/callback/", {"code": "c", "state": state})
+    assert again.status_code == 302
+    assert again["Location"] == "/en/accounts/login/?failed=1"
+
+
+def test_callback_unknown_state_ends_at_failure_url(client, client_settings):
+    start_login(client)
+    response = client.get("/oidc/callback/", {"code": "c", "state": "never-issued"})
+    assert response["Location"] == "/en/accounts/login/?failed=1"
+
+
+def test_token_request_uses_pkce_verifier_and_basic_auth(client, client_settings, member_user):
+    posts = []
+    login_via_callback(client, member_claims(member_user.pk, locale="en"), token_post=posts)
+    (post,) = posts
+    kwargs = post.call_args.kwargs
+    assert kwargs["data"]["code_verifier"]
+    assert kwargs["data"]["grant_type"] == "authorization_code"
+    auth = kwargs["auth"]
+    assert (auth.username, auth.password) == (CLIENT_ID, "test-client-secret")
+
+
+def test_admin_post_without_mfa_steps_up_to_the_path_only(client, client_settings, admin_user):
+    client.force_login(admin_user)
+    response = client.post("/en/admin/login/?next=/en/admin/", {"a": "b"})
+    assert response.status_code == 302
+    assert response["Location"] == "/oidc/authenticate/?stepup=1&next=%2Fen%2Fadmin%2Flogin%2F"

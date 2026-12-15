@@ -1,5 +1,7 @@
 """OIDC client endpoints (login at the club app). All 404 outside client mode."""
 
+import logging
+
 from django.conf import settings
 from django.contrib import auth
 from django.contrib.auth.decorators import login_not_required
@@ -14,6 +16,8 @@ from mozilla_django_oidc.views import (
 from apps.accounts.language import localized_url, set_language_cookie
 from apps.accounts.oidc.mfa import ACR_MFA, mfa_fresh
 from apps.accounts.oidc.mode import is_client_mode
+
+logger = logging.getLogger(__name__)
 
 STEPUP_PENDING = "sso_stepup_pending"
 #: Session keys written by this login flow before ``auth.login`` runs.
@@ -39,6 +43,12 @@ class ClientModeOnlyMixin:
 class OidcAuthenticationRequestView(ClientModeOnlyMixin, OIDCAuthenticationRequestView):
     permission_exempt = "auth-flow"
 
+    def get(self, request):
+        if not settings.OIDC_RP_CLIENT_ID:
+            logger.error("oidc: OIDC_RP_CLIENT_ID is empty, cannot start an SSO login")
+            return HttpResponseRedirect(reverse("accounts:login") + "?failed=1")
+        return super().get(request)
+
     def get_extra_params(self, request):
         params = dict(super().get_extra_params(request))
         if request.GET.get("stepup") == "1":
@@ -58,6 +68,15 @@ class OidcCallbackView(ClientModeOnlyMixin, OIDCAuthenticationCallbackView):
     def failure_url(self):
         return reverse("accounts:login") + "?failed=1"
 
+    def get(self, request):
+        # A reload/back of the callback URL after its state was consumed: the
+        # upstream view raises SuspiciousOperation (400); end at the login page.
+        if "code" in request.GET and "state" in request.GET and not request.GET.get("error"):
+            states = request.session.get("oidc_states") or {}
+            if request.GET["state"] not in states:
+                return self.login_failure()
+        return super().get(request)
+
     def login_failure(self):
         self.request.session.pop(STEPUP_PENDING, None)
         return super().login_failure()
@@ -71,6 +90,10 @@ class OidcCallbackView(ClientModeOnlyMixin, OIDCAuthenticationCallbackView):
         user = self.request.user
         if not user.is_authenticated or user != self.user:
             auth.login(self.request, self.user)
+        else:
+            # Step-up by the same user raises the session's privilege (fresh
+            # MFA): rotate the key like a login does.
+            session.cycle_key()
         for key, value in carried.items():
             session.setdefault(key, value)
         response = HttpResponseRedirect(self.success_url)

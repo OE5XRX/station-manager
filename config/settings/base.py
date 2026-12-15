@@ -367,6 +367,8 @@ AXES_USERNAME_CALLABLE = "apps.accounts.axes.get_axes_username"
 # Trusted client IP (IPv6 collapsed to /64) — axes' default (REMOTE_ADDR) is the
 # cloudflared container in prod, i.e. one shared IP for every client.
 AXES_CLIENT_IP_CALLABLE = "apps.accounts.axes.get_axes_client_ip"
+# SSO client mode: OIDC callback failures have no username; keep them out of axes.
+AXES_WHITELIST_CALLABLE = "apps.accounts.axes.is_oidc_callback_request"
 
 # Client IP: the one HTTP header set by the trusted reverse proxy (e.g.
 # "CF-Connecting-IP"). Empty = no proxy, only REMOTE_ADDR / the ASGI scope

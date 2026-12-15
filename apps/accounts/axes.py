@@ -5,6 +5,7 @@ import ipaddress
 from django.conf import settings
 
 from apps.accounts.client_ip import client_ip
+from config.middleware import normalise_path
 
 # One IPv6 subscriber typically gets a whole /64; keying on the full address
 # would hand every address in it a fresh lockout budget.
@@ -47,3 +48,20 @@ def get_axes_username(request, credentials=None):
         data = getattr(request, "data", request.POST)
         username = data.get(field)
     return username.upper() if isinstance(username, str) else username
+
+
+OIDC_CALLBACK_PATH = "/oidc/callback/"
+
+
+def is_oidc_callback_request(request, credentials=None):
+    """``AXES_WHITELIST_CALLABLE``: the OIDC callback is outside axes' scope.
+
+    A failed callback reaches axes as a login failure without a username, so
+    it would be counted under ``(None, ip)`` and, after the limit, lock every
+    OIDC login from that IP out. The callback is protected by state, nonce and
+    PKCE instead; axes' whitelist is consulted for the lockout check **and**
+    for recording failures, so whitelisting it covers both. Password logins
+    stay on other paths and keep their protection.
+    """
+    path = getattr(request, "path", None)
+    return bool(path) and normalise_path(path) == OIDC_CALLBACK_PATH
