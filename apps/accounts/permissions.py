@@ -513,6 +513,16 @@ class AreaConsumerMixin:
     area: str | None = None
     connect_verb: str = "view"
     _recheck_task: asyncio.Task | None = None
+    _auth_epoch: int | None = None
+    _session_ended = False
+
+    async def _session_terminated(self, fresh) -> bool:
+        """True if the session epoch moved since this socket authenticated."""
+        return (
+            fresh is not None
+            and self._auth_epoch is not None
+            and fresh.session_epoch != self._auth_epoch
+        )
 
     async def dispatch(self, message):
         # WS frames carry no locale prefix: user-visible texts (denied frames,
@@ -533,10 +543,17 @@ class AreaConsumerMixin:
             if mtype == "websocket.connect":
                 # Before super(): a consumer that closes/denies during connect
                 # is still in the group, which disconnect's discard handles.
+                self._auth_epoch = getattr(user, "session_epoch", None)
                 await layer.group_add(user_group_name(user.pk), self.channel_name)
+                # A terminate between AuthMiddleware and group_add is missed by
+                # the push: compare against the DB right after joining.
+                if await self._session_terminated(await self.fresh_user()):
+                    await self.close(code=WS_CLOSE_SESSION_TERMINATED)
+                    return
             elif mtype == "websocket.disconnect":
                 await layer.group_discard(user_group_name(user.pk), self.channel_name)
         if mtype == SESSIONS_TERMINATED_TYPE:
+            self._session_ended = True
             await self.close(code=WS_CLOSE_SESSION_TERMINATED)
             return
         language = getattr(user, "language", None) if authenticated else None
@@ -608,7 +625,8 @@ class AreaConsumerMixin:
             if not allowed:
                 # One denial (audited once), then the feed ends: no further checks.
                 self._recheck_task = None
-                await self.close(code=4403)
+                if not self._session_ended:
+                    await self.close(code=4403)
                 return
 
     def _check(self, user, area, verb):
@@ -630,6 +648,14 @@ class AreaConsumerMixin:
 
         if user is None:
             user = await self.fresh_user()
+        if await self._session_terminated(user):
+            # Fallback for a lost group push (e.g. channels_redis group expiry).
+            from apps.accounts.oidc.sessions import WS_CLOSE_SESSION_TERMINATED
+
+            if not self._session_ended:
+                self._session_ended = True
+                await self.close(code=WS_CLOSE_SESSION_TERMINATED)
+            return False
         user = user or AnonymousUser()
         try:
             await database_sync_to_async(self._check)(user, area or self.area, verb)
@@ -643,7 +669,8 @@ class AreaConsumerMixin:
         """Call right after ``accept()``; closes with 4403 when denied."""
         if await self.area_allows(self.connect_verb, notify=True):
             return True
-        await self.close(code=4403)
+        if not self._session_ended:
+            await self.close(code=4403)
         return False
 
 
