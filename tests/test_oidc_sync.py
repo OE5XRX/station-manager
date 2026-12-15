@@ -74,10 +74,80 @@ def test_lock_deactivates_and_terminates():
     user.refresh_from_db()
     assert not user.is_active and user.session_epoch == epoch + 1
     assert AccountAuditLog.objects.filter(event_type="user_deactivated").exists()
-    # repeated push does not terminate again
+    # a repeated locked push terminates again (no stale sessions on later reactivation)
     apply_identity(claims(sub, state="locked"), state="locked", source="push")
     user.refresh_from_db()
-    assert user.session_epoch == epoch + 1
+    assert user.session_epoch == epoch + 2
+
+
+@pytest.mark.django_db
+def test_soft_deleted_pushed_active_terminates():
+    u = User.objects.create(pk=22, username="gone2", is_active=False, deleted_at=timezone.now())
+    apply_identity(claims("22"), state="active", source="push")
+    u.refresh_from_db()
+    assert u.session_epoch == 0  # was already inactive: no transition, nothing to end
+    live = User.objects.create(pk=23, username="live", deleted_at=timezone.now())
+    apply_identity(claims("23"), state="active", source="push")
+    live.refresh_from_db()
+    assert live.session_epoch == 1
+
+
+@pytest.mark.django_db
+def test_soft_deleted_holder_does_not_block_username():
+    User.objects.create(username="OE0TST", is_active=False, deleted_at=timezone.now())
+    user, _ = apply_identity(claims(str(uuid.uuid4())), state="active", source="login")
+    assert user.username == "OE0TST"
+
+
+@pytest.mark.django_db
+def test_non_canonical_digit_subs_do_not_match_pk():
+    User.objects.create(pk=17, username="x")
+    assert find_user_by_sub("017") is None
+    assert find_user_by_sub("\u0661\u0667") is None
+
+
+@pytest.mark.django_db
+def test_sso_user_is_never_emergency_account(settings):
+    from apps.accounts.oidc.sync import is_emergency_account
+
+    settings.EMERGENCY_ADMIN_USERNAME = "notfall"
+    u = User.objects.create(username="notfall", oidc_sub="abc")
+    assert not is_emergency_account(u)
+    assert find_user_by_sub("abc") == u
+
+
+@pytest.mark.django_db
+def test_preferred_username_equal_to_emergency_name_is_suffixed(settings):
+    settings.EMERGENCY_ADMIN_USERNAME = "Notfall"
+    sub = str(uuid.uuid4())
+    user, _ = apply_identity(
+        claims(sub, preferred_username="notfall"), state="active", source="login"
+    )
+    assert user.username == f"notfall-{sub}"[:150]
+    assert find_user_by_sub(sub) == user
+    apply_identity(claims(sub, state="locked"), state="locked", source="push")
+    user.refresh_from_db()
+    assert not user.is_active
+
+
+@pytest.mark.django_db
+def test_concurrent_create_falls_back_to_update(monkeypatch):
+    import apps.accounts.oidc.sync as sync
+
+    sub = str(uuid.uuid4())
+    real = sync.find_user_by_sub
+    calls = []
+
+    def racing(s):
+        calls.append(s)
+        if len(calls) == 1:
+            User.objects.create(username="other", oidc_sub=s)
+            return None
+        return real(s)
+
+    monkeypatch.setattr(sync, "find_user_by_sub", racing)
+    user, created = apply_identity(claims(sub), state="active", source="login")
+    assert not created and user.username == "OE0TST" and User.objects.count() == 1
 
 
 @pytest.mark.django_db
@@ -113,6 +183,8 @@ def test_anonymize_clears_personal_fields():
     anon = {"sub": "30", "groups": [], "email_verified": False, "state": "inactive"}
     user, _ = apply_identity(anon, state="inactive", source="push")
     assert user.username == f"anon-{u.pk}"
+    log = AccountAuditLog.objects.get(event_type="sso_synced", target_user=user)
+    assert "OE0ANO" not in str(log.details) and "OE0ANO" not in log.message
     assert (user.email, user.first_name, user.bio, user.phone) == ("", "", "", "")
     assert not user.is_active and user.oidc_groups == []
 

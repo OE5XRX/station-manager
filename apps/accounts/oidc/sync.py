@@ -1,7 +1,7 @@
 """Upsert a local user from the club app's claims (shared by push and login/JIT)."""
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from apps.accounts.oidc.sessions import terminate_user_sessions
 
@@ -24,8 +24,10 @@ _PRIVATE_FIELDS = {"email", "first_name", "last_name"}
 
 
 def is_emergency_account(user) -> bool:
+    # SSO-linked users (oidc_sub set) are never the emergency account, even if
+    # their callsign equals the emergency name: otherwise lock pushes would miss them.
     name = settings.EMERGENCY_ADMIN_USERNAME
-    return bool(name) and user.username == name
+    return bool(name) and user.oidc_sub is None and user.username == name
 
 
 def find_user_by_sub(sub: str):
@@ -37,7 +39,7 @@ def find_user_by_sub(sub: str):
         qs = qs.select_for_update()
     sub = str(sub)
     candidates = [qs.filter(oidc_sub=sub)]
-    if sub.isdigit():
+    if sub.isascii() and sub.isdigit() and str(int(sub)) == sub:
         candidates.append(qs.filter(pk=int(sub), oidc_sub__isnull=True))
     for candidate in candidates:
         for user in candidate:
@@ -61,7 +63,8 @@ def _free_username(username: str, sub: str, user) -> str:
     clash = User.objects.filter(username=username, deleted_at__isnull=True)
     if user is not None and user.pk:
         clash = clash.exclude(pk=user.pk)
-    if clash.exists():
+    emergency = settings.EMERGENCY_ADMIN_USERNAME
+    if clash.exists() or (emergency and username.lower() == emergency.lower()):
         return f"{username}-{sub}"[:150]
     return username
 
@@ -87,10 +90,14 @@ def apply_identity(claims: dict, *, state: str, source: str):
         groups = sorted(claims.get("groups") or [])
         preferred = claims.get("preferred_username") or ""
         email = claims.get("email") or ""
+        # Anonymised accounts arrive as state "inactive" with every personal field
+        # empty (contract §2); no separate marker exists, so detect it that way.
         anonymised = state == "inactive" and not preferred and not email
 
         user.oidc_sub = sub
         if anonymised and not created:
+            if user.avatar:
+                user.avatar.delete(save=False)
             user.username = f"anon-{user.pk}"
             user.first_name = user.last_name = ""
             user.email = ""
@@ -109,7 +116,17 @@ def apply_identity(claims: dict, *, state: str, source: str):
         user.is_club_member = "member" in groups
         user.membership_level = membership_level_for(user)
         user.is_active = state == ACTIVE and user.deleted_at is None
-        user.save()
+        if created:
+            try:
+                with transaction.atomic():
+                    user.save()
+            except IntegrityError:
+                # Concurrent creation of the same sub: update the winner instead.
+                if find_user_by_sub(sub) is None:
+                    raise
+                return apply_identity(claims, state=state, source=source)
+        else:
+            user.save()
 
         if created:
             AccountAuditLog.log(
@@ -127,6 +144,8 @@ def apply_identity(claims: dict, *, state: str, source: str):
             for k in changed
             if k != "is_active"
         }
+        if anonymised and "username" in changes:
+            changes["username"] = "changed"
         if changes:
             AccountAuditLog.log(
                 event_type=AccountAuditLog.EventType.SSO_SYNCED,
@@ -146,7 +165,7 @@ def apply_identity(claims: dict, *, state: str, source: str):
                 message=f"Account {verb} via SSO ({source})",
                 details={"source": source, "state": state},
             )
-        if was_active and state != ACTIVE:
+        if state != ACTIVE or (was_active and not user.is_active):
             terminate_user_sessions(user, reason=f"sso:{state}")
         return user, False
 
