@@ -1,0 +1,164 @@
+"""Upsert a local user from the club app's claims (shared by push and login/JIT)."""
+
+from django.conf import settings
+from django.db import transaction
+
+from apps.accounts.oidc.sessions import terminate_user_sessions
+
+ACTIVE = "active"
+LANGUAGES = {"de", "en"}
+#: Profile fields cleared when an account is anonymised.
+_PROFILE_FIELDS = {
+    "bio": "",
+    "avatar": "",
+    "qth_name": "",
+    "qrz_url": "",
+    "address": "",
+    "phone": "",
+    "latitude": None,
+    "longitude": None,
+    "locator": "",
+}
+#: Fields whose values must never appear in audit details.
+_PRIVATE_FIELDS = {"email", "first_name", "last_name"}
+
+
+def is_emergency_account(user) -> bool:
+    name = settings.EMERGENCY_ADMIN_USERNAME
+    return bool(name) and user.username == name
+
+
+def find_user_by_sub(sub: str):
+    """Locate the local user for ``sub`` (never the emergency account)."""
+    from apps.accounts.models import User
+
+    qs = User.objects.all()
+    if transaction.get_connection().in_atomic_block:
+        qs = qs.select_for_update()
+    sub = str(sub)
+    candidates = [qs.filter(oidc_sub=sub)]
+    if sub.isdigit():
+        candidates.append(qs.filter(pk=int(sub), oidc_sub__isnull=True))
+    for candidate in candidates:
+        for user in candidate:
+            if not is_emergency_account(user):
+                return user
+    return None
+
+
+def membership_level_for(user) -> str:
+    """Technical roles (staff/admin) stay local; otherwise derived from club membership."""
+    from apps.accounts.models import User
+
+    if user.membership_level in (User.MembershipLevel.STAFF, User.MembershipLevel.ADMIN):
+        return user.membership_level
+    return User.MembershipLevel.MEMBER if user.is_club_member else User.MembershipLevel.APPLICANT
+
+
+def _free_username(username: str, sub: str, user) -> str:
+    from apps.accounts.models import User
+
+    clash = User.objects.filter(username=username, deleted_at__isnull=True)
+    if user is not None and user.pk:
+        clash = clash.exclude(pk=user.pk)
+    if clash.exists():
+        return f"{username}-{sub}"[:150]
+    return username
+
+
+def apply_identity(claims: dict, *, state: str, source: str):
+    """Upsert by ``sub``; returns ``(user, created)``. ``state`` is authoritative."""
+    from apps.accounts.models import AccountAuditLog, User
+
+    sub = str(claims["sub"])
+    with transaction.atomic():
+        user = find_user_by_sub(sub)
+        created = False
+        if user is None:
+            if state != ACTIVE:
+                return None, False
+            user = User(oidc_sub=sub)
+            user.set_unusable_password()
+            created = True
+
+        was_active = user.is_active
+        before = {} if created else _snapshot(user)
+
+        groups = sorted(claims.get("groups") or [])
+        preferred = claims.get("preferred_username") or ""
+        email = claims.get("email") or ""
+        anonymised = state == "inactive" and not preferred and not email
+
+        user.oidc_sub = sub
+        if anonymised and not created:
+            user.username = f"anon-{user.pk}"
+            user.first_name = user.last_name = ""
+            user.email = ""
+            for field, value in _PROFILE_FIELDS.items():
+                setattr(user, field, value)
+        else:
+            if preferred:
+                user.username = _free_username(preferred, sub, user)
+            user.first_name = claims.get("given_name") or ""
+            user.last_name = claims.get("family_name") or ""
+            user.email = email
+        locale = claims.get("locale")
+        if locale in LANGUAGES:
+            user.language = locale
+        user.oidc_groups = groups
+        user.is_club_member = "member" in groups
+        user.membership_level = membership_level_for(user)
+        user.is_active = state == ACTIVE and user.deleted_at is None
+        user.save()
+
+        if created:
+            AccountAuditLog.log(
+                event_type=AccountAuditLog.EventType.SSO_PROVISIONED,
+                target_user=user,
+                message=f"Account provisioned via SSO ({source})",
+                details={"source": source, "state": state},
+            )
+            return user, True
+
+        after = _snapshot(user)
+        changed = sorted(k for k in after if after[k] != before[k])
+        changes = {
+            k: ("changed" if k in _PRIVATE_FIELDS else {"from": before[k], "to": after[k]})
+            for k in changed
+            if k != "is_active"
+        }
+        if changes:
+            AccountAuditLog.log(
+                event_type=AccountAuditLog.EventType.SSO_SYNCED,
+                target_user=user,
+                message=f"Account synced via SSO ({source})",
+                details={"source": source, "state": state, "changes": changes},
+            )
+        if was_active != user.is_active:
+            verb = "activated" if user.is_active else "deactivated"
+            AccountAuditLog.log(
+                event_type=(
+                    AccountAuditLog.EventType.USER_ACTIVATED
+                    if user.is_active
+                    else AccountAuditLog.EventType.USER_DEACTIVATED
+                ),
+                target_user=user,
+                message=f"Account {verb} via SSO ({source})",
+                details={"source": source, "state": state},
+            )
+        if was_active and state != ACTIVE:
+            terminate_user_sessions(user, reason=f"sso:{state}")
+        return user, False
+
+
+def _snapshot(user) -> dict:
+    return {
+        "username": user.username,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "email": user.email,
+        "language": user.language,
+        "oidc_groups": list(user.oidc_groups),
+        "membership_level": user.membership_level,
+        "is_active": user.is_active,
+    }
