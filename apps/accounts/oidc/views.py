@@ -3,14 +3,13 @@
 import logging
 
 from django.conf import settings
-from django.contrib import auth, messages
+from django.contrib import auth
 from django.contrib.auth.decorators import login_not_required
 from django.core.cache import cache
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import resolve_url
 from django.urls import reverse
 from django.utils.decorators import method_decorator
-from django.utils.translation import gettext as _
 from django.views import View
 from mozilla_django_oidc.views import (
     OIDCAuthenticationCallbackView,
@@ -28,10 +27,10 @@ logger = logging.getLogger(__name__)
 #: cannot make a just-accepted factor fail the local freshness check.
 STEPUP_MARGIN_S = 300
 STEPUP_PENDING = "sso_stepup_pending"
-#: Session keys written by this login flow before ``auth.login`` runs.
 #: Token exchanges (not refunded by a success) allowed per client (IPv6: /64) and window.
 CALLBACK_LIMIT = 20
 CALLBACK_WINDOW_S = 300
+#: Session keys written by this login flow before ``auth.login`` runs.
 CARRIED_SESSION_KEYS = (
     "oidc_id_token",
     "oidc_login_next",
@@ -128,8 +127,18 @@ class OidcCallbackView(ClientModeOnlyMixin, OIDCAuthenticationCallbackView):
         del states[state]
         request.session["oidc_states"] = states
         if request.session.pop(STEPUP_PENDING, False):
-            return HttpResponseRedirect(reverse("accounts:stepup_failed"))
+            if request.GET.get("error") == "access_denied":
+                # Cancelled, or the account has no second factor to offer.
+                return HttpResponseRedirect(reverse("accounts:stepup_failed"))
+            return self._stepup_retry(request)
         return self._abort(request)
+
+    def _stepup_retry(self, request):
+        """Technical step-up failure: a non-guarded page (never the guarded ``next``,
+        which would step up again and loop)."""
+        if request.user.is_authenticated:
+            return HttpResponseRedirect(reverse("accounts:stepup_failed") + "?retry=1")
+        return HttpResponseRedirect(self.failure_url)
 
     def get(self, request):
         # RFC 9207 (contract §1): every authorize response carries the issuer.
@@ -155,15 +164,7 @@ class OidcCallbackView(ClientModeOnlyMixin, OIDCAuthenticationCallbackView):
             # The login itself failed (token endpoint, signature, locked
             # account, ...): not a missing second factor. Back to where the
             # user came from, with a message.
-            if self.request.user.is_authenticated:
-                messages.error(
-                    self.request,
-                    _("Confirming your second factor failed — please try again."),
-                )
-                return HttpResponseRedirect(
-                    session.get("oidc_login_next") or resolve_url(settings.LOGIN_REDIRECT_URL)
-                )
-            return HttpResponseRedirect(self.failure_url)
+            return self._stepup_retry(self.request)
         return super().login_failure()
 
     def login_success(self):

@@ -9,10 +9,14 @@
       <div class="panel-title"><span class="dot"></span>{% trans "Second factor required" %}</div>
     </div>
     <div class="panel-body stack-gap-14">
+      {% if retry %}
+      <p>{% trans "Confirming your second factor failed — please try again." %}</p>
+      {% else %}
       <p>{% trans "This function needs a second factor (passkey or authenticator app). Set it up in the club app (approval by the board)." %}</p>
       <p class="t-muted">{% trans "Once the second factor is set up, try again. A second factor you confirmed within the last 12 hours is enough." %}</p>
+      {% endif %}
       <div class="row-gap-8">
-        {% if profile_url %}<a class="btn btn-primary" href="{{ profile_url }}" rel="noopener">{% trans "Open club app" %}</a>{% endif %}
+        {% if retry %}<a class="btn btn-primary" href="{{ retry_url }}">{% trans "Try again" %}</a>{% elif profile_url %}<a class="btn btn-primary" href="{{ profile_url }}" rel="noopener">{% trans "Open club app" %}</a>{% endif %}
         <a class="btn btn-ghost" href="{% url 'dashboard:index' %}">{% trans "Back to the dashboard" %}</a>
       </div>
     </div>

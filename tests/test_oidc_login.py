@@ -17,6 +17,11 @@ from tests.oidc_helpers import (
     member_claims,
     start_login,
 )
+from tests.test_oidc_backchannel import real_jwks as _real_jwks
+
+real_jwks = pytest.fixture(
+    _real_jwks.__wrapped__ if hasattr(_real_jwks, "__wrapped__") else _real_jwks
+)
 
 User = get_user_model()
 
@@ -805,24 +810,64 @@ def test_login_cleans_overlong_names_and_bad_groups(client, client_settings, mem
     assert client.session["_auth_user_id"] == str(member_user.pk)
 
 
-def test_stepup_token_endpoint_failure_redirects_back_with_message(
-    client, client_settings, member_user
-):
+RETRY_URL = "/en/accounts/stepup-failed/?retry=1"
+GUARDED_NEXT = "/en/deployments/create/"
+
+
+def _fail_token_endpoint(client, state):
     from unittest import mock
 
     import requests
 
-    client.force_login(member_user)
-    _, state, _n = start_login(client, "stepup=1&next=/en/stations/")
     with mock.patch(
         "mozilla_django_oidc.auth.requests.post", side_effect=requests.ConnectionError("down")
     ):
-        response = client.get("/oidc/callback/", {"code": "c", "state": state, "iss": ISSUER})
-    assert response["Location"] == "/en/stations/"
-    assert client.session["_auth_user_id"] == str(member_user.pk)
+        return client.get("/oidc/callback/", {"code": "c", "state": state, "iss": ISSUER})
+
+
+def test_stepup_token_endpoint_failure_shows_retry_page_not_guarded_next(
+    client, client_settings, admin_user
+):
+    client.force_login(admin_user)
+    _, state, _n = start_login(client, f"stepup=1&next={GUARDED_NEXT}")
+    response = _fail_token_endpoint(client, state)
+    # Never back to the guarded page (it would step up again: redirect loop).
+    assert response["Location"] == RETRY_URL
+    assert client.session["_auth_user_id"] == str(admin_user.pk)
     assert "sso_stepup_pending" not in client.session
-    page = client.get("/en/stations/", follow=True).content.decode()
-    assert "Confirming your second factor failed" in page
+    page = client.get(RETRY_URL, follow=True)
+    assert len(page.redirect_chain) == 0
+    html = page.content.decode()
+    assert "Confirming your second factor failed" in html
+    assert "Try again" in html
+    assert "/oidc/authenticate/?stepup=1&amp;next=%2Fen%2Fdeployments%2Fcreate%2F" in html
+
+
+def test_stepup_error_other_than_access_denied_shows_retry_page(
+    client, client_settings, admin_user
+):
+    client.force_login(admin_user)
+    _, state, _ = start_login(client, f"stepup=1&next={GUARDED_NEXT}")
+    response = client.get(
+        "/oidc/callback/", {"error": "server_error", "state": state, "iss": ISSUER}
+    )
+    assert response["Location"] == RETRY_URL
+    assert "sso_stepup_pending" not in client.session
+    html = client.get(RETRY_URL).content.decode()
+    assert "Confirming your second factor failed" in html
+    assert "Set it up in the club app" not in html
+
+
+def test_stepup_access_denied_keeps_setup_text(client, client_settings, admin_user):
+    client.force_login(admin_user)
+    _, state, _ = start_login(client, f"stepup=1&next={GUARDED_NEXT}")
+    response = client.get(
+        "/oidc/callback/", {"error": "access_denied", "state": state, "iss": ISSUER}
+    )
+    assert response["Location"] == "/en/accounts/stepup-failed/"
+    html = client.get(response["Location"]).content.decode()
+    assert "Set it up in the club app" in html
+    assert "Confirming your second factor failed" not in html
 
 
 def test_stepup_failure_for_anonymous_goes_to_login_failed(client, client_settings, member_user):
@@ -835,16 +880,59 @@ def test_stepup_failure_for_anonymous_goes_to_login_failed(client, client_settin
     assert response["Location"] == "/en/accounts/login/?failed=1"
 
 
-def test_stepup_failure_without_next_uses_login_redirect(client, client_settings, member_user):
-    from unittest import mock
-
-    import requests
-
+def test_stepup_failure_without_next_shows_retry_page(client, client_settings, member_user):
     client.force_login(member_user)
     _, state, _n = start_login(client, "stepup=1")
-    with mock.patch(
-        "mozilla_django_oidc.auth.requests.post", side_effect=requests.ConnectionError("down")
-    ):
+    response = _fail_token_endpoint(client, state)
+    assert response["Location"] == RETRY_URL
+    html = client.get(RETRY_URL).content.decode()
+    assert "Confirming your second factor failed" in html
+
+
+def test_two_logins_fetch_the_jwks_once(client, client_settings, member_user, real_jwks):
+    from unittest import mock
+
+    from tests.oidc_helpers import build_id_token
+
+    for _ in range(2):
+        _, state, nonce = start_login(client)
+        token = build_id_token(member_claims(member_user.pk), nonce=nonce)
+        with mock.patch("mozilla_django_oidc.auth.requests.post") as post:
+            post.return_value.status_code = 200
+            post.return_value.json.return_value = {"access_token": "a", "id_token": token}
+            response = client.get("/oidc/callback/", {"code": "c", "state": state, "iss": ISSUER})
+        assert response.status_code == 302
+        assert client.session["_auth_user_id"] == str(member_user.pk)
+        client.logout()
+    assert real_jwks["opener"].open.call_count == 1
+
+
+def test_unknown_kid_is_a_failed_login(client, client_settings, member_user, real_jwks):
+    from unittest import mock
+
+    from tests.oidc_helpers import build_id_token
+
+    _, state, nonce = start_login(client)
+    token = build_id_token(member_claims(member_user.pk), nonce=nonce, kid="other")
+    with mock.patch("mozilla_django_oidc.auth.requests.post") as post:
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {"access_token": "a", "id_token": token}
         response = client.get("/oidc/callback/", {"code": "c", "state": state, "iss": ISSUER})
-    assert response["Location"] != "/en/accounts/stepup-failed/"
-    assert "failed=1" not in response["Location"]
+    assert response["Location"] == "/en/accounts/login/?failed=1"
+    assert "_auth_user_id" not in client.session
+
+
+def test_unreachable_jwks_is_a_failed_login(client, client_settings, member_user, real_jwks):
+    from unittest import mock
+
+    from tests.oidc_helpers import build_id_token
+
+    real_jwks["error"] = OSError("down")
+    _, state, nonce = start_login(client)
+    token = build_id_token(member_claims(member_user.pk), nonce=nonce)
+    with mock.patch("mozilla_django_oidc.auth.requests.post") as post:
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {"access_token": "a", "id_token": token}
+        response = client.get("/oidc/callback/", {"code": "c", "state": state, "iss": ISSUER})
+    assert response["Location"] == "/en/accounts/login/?failed=1"
+    assert "_auth_user_id" not in client.session

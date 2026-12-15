@@ -237,6 +237,13 @@ class StepUpFailedView(TemplateView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx["profile_url"] = settings.SSO_PROFILE_URL
+        ctx["retry"] = self.request.GET.get("retry") == "1"
+        if ctx["retry"]:
+            from apps.accounts.oidc.stepup import stepup_target
+
+            ctx["retry_url"] = stepup_target(
+                self.request.session, self.request.session.get("oidc_login_next")
+            )
         return ctx
 
 

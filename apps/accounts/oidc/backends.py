@@ -9,6 +9,7 @@ from django.contrib.auth.backends import ModelBackend
 from django.core.exceptions import SuspiciousOperation
 from mozilla_django_oidc.auth import OIDCAuthenticationBackend
 
+from apps.accounts.oidc.backchannel import jwks_client
 from apps.accounts.oidc.mfa import store_login_claims
 from apps.accounts.oidc.mode import is_client_mode
 from apps.accounts.oidc.sync import (
@@ -42,7 +43,7 @@ class OidcBackend(OIDCAuthenticationBackend):
         except (
             requests.RequestException,
             SuspiciousOperation,
-            jwt.InvalidTokenError,
+            jwt.PyJWTError,
             KeyError,
             ValueError,
         ) as exc:
@@ -50,6 +51,18 @@ class OidcBackend(OIDCAuthenticationBackend):
             # JWK without ``kid`` / a JWKS without keys: a failed login, not a 500.
             logger.warning("oidc: login failed: %s", exc)
             return None
+
+    def retrieve_matching_jwk(self, token):
+        """Signing key from the shared, cached and rate-limited JWKS client.
+
+        Upstream fetches the JWKS on every login. Unknown ``kid`` or an
+        unreachable endpoint raise (``PyJWTError``/``SuspiciousOperation``),
+        which ``authenticate`` turns into a failed login.
+        """
+        header = jwt.get_unverified_header(token)
+        if header.get("alg") != self.OIDC_RP_SIGN_ALGO:
+            raise SuspiciousOperation("ID token algorithm mismatch")
+        return jwks_client().get_signing_key_from_jwt(token).key
 
     def verify_token(self, token, **kwargs):
         payload = super().verify_token(token, **kwargs)

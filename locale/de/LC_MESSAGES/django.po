@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 23:51+0100\n"
+"POT-Creation-Date: 2026-12-16 00:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -467,12 +467,6 @@ msgid "This action needs a second factor confirmed within the last 12 hours."
 msgstr ""
 "Für diese Aktion brauchst Du einen zweiten Faktor, den Du innerhalb der "
 "letzten 12 Stunden bestätigt hast."
-
-#: apps/accounts/oidc/views.py:161
-msgid "Confirming your second factor failed — please try again."
-msgstr ""
-"Die Bestätigung deines zweiten Faktors ist fehlgeschlagen – bitte versuche "
-"es erneut."
 
 #: apps/accounts/permissions.py:66 apps/dashboard/apps.py:8
 msgid "Dashboard"
@@ -1408,7 +1402,13 @@ msgstr "Passwort festlegen und anmelden"
 msgid "Second factor required"
 msgstr "Zweiter Faktor erforderlich"
 
-#: apps/accounts/templates/accounts/stepup_failed.html:12
+#: apps/accounts/templates/accounts/stepup_failed.html:13
+msgid "Confirming your second factor failed — please try again."
+msgstr ""
+"Die Bestätigung deines zweiten Faktors ist fehlgeschlagen – bitte versuche "
+"es erneut."
+
+#: apps/accounts/templates/accounts/stepup_failed.html:15
 msgid ""
 "This function needs a second factor (passkey or authenticator app). Set it "
 "up in the club app (approval by the board)."
@@ -1417,7 +1417,7 @@ msgstr ""
 "Authenticator-App). Richte ihn in der Vereins-App ein (Freigabe durch den "
 "Vorstand)."
 
-#: apps/accounts/templates/accounts/stepup_failed.html:13
+#: apps/accounts/templates/accounts/stepup_failed.html:16
 msgid ""
 "Once the second factor is set up, try again. A second factor you confirmed "
 "within the last 12 hours is enough."
@@ -1425,11 +1425,18 @@ msgstr ""
 "Sobald der zweite Faktor eingerichtet ist, versuche es erneut. Ein zweiter "
 "Faktor, den du in den letzten 12 Stunden bestätigt hast, genügt."
 
-#: apps/accounts/templates/accounts/stepup_failed.html:15
+#: apps/accounts/templates/accounts/stepup_failed.html:19
+#: apps/control/templates/control/_repeater_panel.html:105
+#: apps/images/templates/images/_github_error.html:10
+#: apps/module_firmware/templates/module_firmware/_github_releases.html:15
+msgid "Try again"
+msgstr "Erneut versuchen"
+
+#: apps/accounts/templates/accounts/stepup_failed.html:19
 msgid "Open club app"
 msgstr "Vereins-App öffnen"
 
-#: apps/accounts/templates/accounts/stepup_failed.html:16
+#: apps/accounts/templates/accounts/stepup_failed.html:20
 msgid "Back to the dashboard"
 msgstr "Zurück zum Dashboard"
 
@@ -1924,11 +1931,11 @@ msgstr "Topologie"
 msgid "DELETED %(date)s"
 msgstr "GELÖSCHT %(date)s"
 
-#: apps/accounts/views.py:276
+#: apps/accounts/views.py:283
 msgid "Unknown form."
 msgstr "Unbekanntes Formular."
 
-#: apps/accounts/views.py:303
+#: apps/accounts/views.py:310
 #, python-format
 msgid ""
 "Confirmation link sent to %(new)s. Until you click it, %(old)s stays active."
@@ -1936,27 +1943,27 @@ msgstr ""
 "Bestätigungslink an %(new)s gesendet. Bis du ihn anklickst, bleibt %(old)s "
 "aktiv."
 
-#: apps/accounts/views.py:310
+#: apps/accounts/views.py:317
 msgid "Identity updated."
 msgstr "Identität aktualisiert."
 
-#: apps/accounts/views.py:359
+#: apps/accounts/views.py:366
 msgid "Profile updated."
 msgstr "Profil aktualisiert."
 
-#: apps/accounts/views.py:379
+#: apps/accounts/views.py:386
 msgid "Address updated."
 msgstr "Adresse aktualisiert."
 
-#: apps/accounts/views.py:463
+#: apps/accounts/views.py:470
 msgid "Password updated successfully."
 msgstr "Passwort erfolgreich aktualisiert."
 
-#: apps/accounts/views.py:518
+#: apps/accounts/views.py:525
 msgid "Password set. Welcome to OE5XRX."
 msgstr "Passwort gesetzt. Willkommen bei OE5XRX."
 
-#: apps/accounts/views.py:543
+#: apps/accounts/views.py:550
 msgid ""
 "Link invalid or expired. Ask an admin for a new Welcome link, or request a "
 "password reset."
@@ -1964,28 +1971,28 @@ msgstr ""
 "Link ungültig oder abgelaufen. Bitte einen Admin um einen neuen Willkommens-"
 "Link oder fordere ein Zurücksetzen des Passworts an."
 
-#: apps/accounts/views.py:581 apps/accounts/views.py:607
-#: apps/accounts/views.py:610
+#: apps/accounts/views.py:588 apps/accounts/views.py:614
+#: apps/accounts/views.py:617
 msgid "Email verification link invalid or expired."
 msgstr "Link zur E-Mail-Bestätigung ungültig oder abgelaufen."
 
-#: apps/accounts/views.py:586
+#: apps/accounts/views.py:593
 msgid "Email verification token has no target address."
 msgstr "Das Token zur E-Mail-Bestätigung hat keine Zieladresse."
 
-#: apps/accounts/views.py:618 apps/accounts/views.py:638
+#: apps/accounts/views.py:625 apps/accounts/views.py:645
 #, python-format
 msgid "Cannot verify: another account is already using %(email)s."
 msgstr ""
 "Bestätigung nicht möglich: %(email)s wird bereits von einem anderen Konto "
 "verwendet."
 
-#: apps/accounts/views.py:652
+#: apps/accounts/views.py:659
 #, python-format
 msgid "Email updated to %(email)s."
 msgstr "E-Mail-Adresse auf %(email)s geändert."
 
-#: apps/accounts/views.py:733
+#: apps/accounts/views.py:740
 #, python-format
 msgid ""
 "If %(email)s is a registered account, a password reset link has been sent. "
@@ -1994,48 +2001,48 @@ msgstr ""
 "Falls %(email)s zu einem registrierten Konto gehört, wurde ein Link zum "
 "Zurücksetzen des Passworts gesendet. Sieh in deinem Posteingang nach."
 
-#: apps/accounts/views.py:777
+#: apps/accounts/views.py:784
 msgid "User already has a password set."
 msgstr "Der Benutzer hat bereits ein Passwort gesetzt."
 
-#: apps/accounts/views.py:782
+#: apps/accounts/views.py:789
 msgid "Cannot resend Welcome: user is deactivated. Re-activate first."
 msgstr ""
 "Willkommens-Mail kann nicht erneut gesendet werden: Benutzer ist "
 "deaktiviert. Aktiviere ihn zuerst wieder."
 
-#: apps/accounts/views.py:788
+#: apps/accounts/views.py:795
 msgid "Cannot resend Welcome: user has no email address. Set one first."
 msgstr ""
 "Willkommens-Mail kann nicht erneut gesendet werden: Benutzer hat keine E-"
 "Mail-Adresse. Trag zuerst eine ein."
 
-#: apps/accounts/views.py:809
+#: apps/accounts/views.py:816
 msgid "Welcome link re-sent."
 msgstr "Willkommens-Link erneut gesendet."
 
-#: apps/accounts/views.py:948
+#: apps/accounts/views.py:955
 #, python-format
 msgid "User created. Welcome link sent to %(email)s."
 msgstr "Benutzer angelegt. Willkommens-Link an %(email)s gesendet."
 
-#: apps/accounts/views.py:954
+#: apps/accounts/views.py:961
 msgid "Create User"
 msgstr "Benutzer anlegen"
 
-#: apps/accounts/views.py:1002
+#: apps/accounts/views.py:1009
 msgid "User updated successfully."
 msgstr "Benutzer erfolgreich aktualisiert."
 
-#: apps/accounts/views.py:1026
+#: apps/accounts/views.py:1033
 msgid "Edit User"
 msgstr "Benutzer bearbeiten"
 
-#: apps/accounts/views.py:1146
+#: apps/accounts/views.py:1153
 msgid "You cannot delete your own account."
 msgstr "Du kannst dein eigenes Konto nicht löschen."
 
-#: apps/accounts/views.py:1176
+#: apps/accounts/views.py:1183
 #, python-format
 msgid ""
 "User soft-deleted. Free positions:\n"
@@ -2046,11 +2053,11 @@ msgstr ""
 "%(lines)s\n"
 "Bei Bedarf neu zuweisen."
 
-#: apps/accounts/views.py:1180
+#: apps/accounts/views.py:1187
 msgid "User soft-deleted."
 msgstr "Benutzer soft-gelöscht."
 
-#: apps/accounts/views.py:1226
+#: apps/accounts/views.py:1233
 #, python-format
 msgid ""
 "Cannot restore: another active user (%(other)s) is using %(email)s. Either "
@@ -2060,7 +2067,7 @@ msgstr ""
 "verwendet %(email)s. Ändere zuerst die E-Mail-Adresse von %(other)s oder "
 "aktualisiere die E-Mail-Adresse von %(name)s vor dem Wiederherstellen."
 
-#: apps/accounts/views.py:1249
+#: apps/accounts/views.py:1256
 #, python-format
 msgid ""
 "Cannot restore: another active user is using callsign %(name)s. Soft-delete "
@@ -2069,7 +2076,7 @@ msgstr ""
 "Wiederherstellen nicht möglich: Ein anderer aktiver Benutzer verwendet das "
 "Rufzeichen %(name)s. Soft-lösche oder benenne ihn zuerst um."
 
-#: apps/accounts/views.py:1292
+#: apps/accounts/views.py:1299
 #, python-format
 msgid ""
 "Cannot restore %(name)s: a conflicting active user was created in the "
@@ -2079,7 +2086,7 @@ msgstr ""
 "kollidierender aktiver Benutzer angelegt. Lade die Seite neu, um den "
 "aktuellen Stand zu sehen."
 
-#: apps/accounts/views.py:1306
+#: apps/accounts/views.py:1313
 #, python-format
 msgid ""
 "User %(name)s restored. Topology assignments were revoked at delete-time and "
@@ -2088,7 +2095,7 @@ msgstr ""
 "Benutzer %(name)s wiederhergestellt. Topologie-Zuweisungen wurden beim "
 "Löschen widerrufen und müssen neu vergeben werden."
 
-#: apps/accounts/views.py:1315
+#: apps/accounts/views.py:1322
 msgid ""
 "The account stays inactive until the club app reports it as active (next "
 "login or sync)."
@@ -2096,11 +2103,11 @@ msgstr ""
 "Das Konto bleibt inaktiv, bis die Vereins-App es als aktiv meldet (nächster "
 "Login oder Abgleich)."
 
-#: apps/accounts/views.py:1409
+#: apps/accounts/views.py:1416
 msgid "User permanently purged."
 msgstr "Benutzer endgültig gelöscht."
 
-#: apps/accounts/views.py:1524
+#: apps/accounts/views.py:1531
 msgid "None"
 msgstr "Keine"
 
@@ -3081,12 +3088,6 @@ msgstr "Kein Repeater passt zu den Bändern der online Module dieser Station."
 #: apps/control/templates/control/_repeater_panel.html:104
 msgid "The repeater list could not be loaded."
 msgstr "Die Repeater-Liste konnte nicht geladen werden."
-
-#: apps/control/templates/control/_repeater_panel.html:105
-#: apps/images/templates/images/_github_error.html:10
-#: apps/module_firmware/templates/module_firmware/_github_releases.html:15
-msgid "Try again"
-msgstr "Erneut versuchen"
 
 #: apps/control/templates/control/_scanner_panel.html:22
 msgid "Scanner"

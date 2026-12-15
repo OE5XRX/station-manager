@@ -264,6 +264,7 @@ Login läuft über die Vereins-App (OIDC); station-manager bleibt auf Wunsch wei
   - Back-Channel-Logout-URI `https://<host>/oidc/backchannel-logout/`
   - Provisioning-URL `https://<host>/oidc/provisioning/`
 - **Step-up-Frische:** gesendet wird `max_age = SSO_MFA_MAX_AGE - 300` (5 min Reserve gegen Uhren-Skew).
+- **Callback-Drossel:** 20 echte Token-Austausche je IP(/64) in 5 min; hinter einem geteilten NAT kann ein Angreifer mit eigenen gültigen States das Budget kurzzeitig aufbrauchen — bewusster Trade-off gegen Token-Endpunkt-Missbrauch.
 - **Rollback:** die neuen User-Felder haben `db_default`, damit INSERTs des Vorgänger-Releases weiter laufen; ein Zurückmigrieren hinter `0027` scheitert, sobald doppelte E-Mails existieren (der Unique-Constraint kommt zurück). Ein Code-Rollback aufs Vorgänger-Release loggt einmalig alle aus (die Sessions verweisen dann auf `EmergencyModelBackend`, das der alte Code nicht kennt); ein späteres Roll-forward führt `0029` nicht erneut aus — zwischenzeitlich auf dem alten Code angelegte Sessions zeigen auf `ModelBackend` und loggen erneut einmal aus.
 - **Cutover:** `manage.py export_sso_accounts` (apps/sso) exportiert Accounts + Clients für den Import in die Vereins-App.
 - E2E-Referenz: `tests/test_oidc_e2e.py` (Push → Login → Step-up → Terminal-WS → Lock/4401 → Unlock → Back-Channel).
