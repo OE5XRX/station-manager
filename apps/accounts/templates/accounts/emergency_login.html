@@ -8,7 +8,7 @@
     <h1 class="auth-title">{% trans "Emergency access" %}</h1>
   </div>
 
-  <div class="flash warning" role="alert" style="position:static;box-shadow:none;">
+  <div class="flash flash-inline warning" role="alert">
     <div>
       <strong>{% trans "Only for when the club app is unavailable." %}</strong>
       {% trans "Every use is logged and reported to the board." %}
@@ -18,7 +18,7 @@
   {% include "includes/messages.html" %}
 
   {% if form.non_field_errors %}
-    <div class="flash error" role="alert" style="position:static;box-shadow:none;">
+    <div class="flash flash-inline error" role="alert">
       {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
     </div>
   {% endif %}

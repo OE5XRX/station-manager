@@ -4,10 +4,10 @@
 {% block auth_content %}
   <div>
     <h1 class="auth-title">
-      {% if logged_out %}{% trans "You are signed out." %}{% else %}{% trans "Sign-in failed." %}{% endif %}
+      {% if failed %}{% trans "Sign-in failed." %}{% else %}{% trans "You are signed out." %}{% endif %}
     </h1>
     <p class="auth-sub">
-      {% if logged_out %}
+      {% if not failed %}
         {% trans "Your session at the Station Manager has ended. Sign in again with your club account to continue." %}
       {% else %}
         {% trans "We could not sign you in with your club account. Try again. If it keeps failing, ask the board to check your account." %}

@@ -922,6 +922,7 @@ input[type="checkbox"] + label, label + input[type="checkbox"] { display: inline
 .flash.error, .flash.danger { border-left-color: var(--danger); }
 .flash.warning { border-left-color: var(--warn); }
 .flash.info { border-left-color: var(--cyan); }
+.flash.flash-inline { position: static; box-shadow: none; animation: none; }
 .flash-close { margin-left: auto; background: none; border: none; color: var(--ink-2); cursor: pointer; padding: 0; font-size: 16px; line-height: 1; }
 @keyframes flash-in { from { transform: translateX(20px); opacity: 0; } to { transform: none; opacity: 1; } }
 

@@ -57,6 +57,25 @@ def test_emergency_page_marked(client, client_settings, settings):
     settings.EMERGENCY_ADMIN_USERNAME = "notfall"
     html = client.get(reverse("emergency_login")).content.decode()
     assert "Emergency access" in html
+    assert 'class="flash flash-inline warning"' in html
+    assert "Only for when the club app is unavailable." in html
+    assert "btn btn-danger" in html
+    assert "style=" not in html.split('class="auth-panel"')[1].split("</section>")[0]
+
+
+def test_login_failed_wins_over_logged_out(client, client_settings):
+    html = client.get("/en/accounts/login/?failed=1&logged_out=1").content.decode()
+    assert "Sign-in failed." in html
+    assert "You are signed out." not in html
+    assert "Your session at the Station Manager has ended" not in html
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["/en/sso-admin/", "/en/sso-admin/tags/", "/en/sso-admin/applications/"],
+)
+def test_sso_admin_pages_404_in_client_mode(admin_client, path):
+    assert admin_client.get(path).status_code == 404
 
 
 def test_profile_redirects_to_club_app_in_client_mode(
