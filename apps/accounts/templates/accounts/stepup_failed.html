@@ -4,17 +4,17 @@
 {% block title %}{% trans "Second factor required" %} · OE5XRX{% endblock %}
 
 {% block content %}
-  <section class="panel" style="max-width:560px;">
+  <section class="panel" style="max-width:560px;border-left:3px solid var(--warn);">
     <div class="panel-head">
       <div class="panel-title"><span class="dot"></span>{% trans "Second factor required" %}</div>
     </div>
-    <div class="panel-body">
-      <p>{% trans "This area needs a confirmed second factor at your club account." %}</p>
-      <p>{% trans "Set up a second factor in your club profile, then try again. A second factor you confirmed within the last 12 hours is enough." %}</p>
-      <p>
-        {% if profile_url %}<a class="btn btn-primary" href="{{ profile_url }}">{% trans "Open club profile" %}</a>{% endif %}
-        <a class="btn" href="{% url 'dashboard:index' %}">{% trans "Back to the overview" %}</a>
-      </p>
+    <div class="panel-body stack-gap-14">
+      <p>{% trans "This function needs a second factor (passkey or authenticator app). Set it up in the club app (approval by the board)." %}</p>
+      <p class="t-muted">{% trans "Once the second factor is set up, try again. A second factor you confirmed within the last 12 hours is enough." %}</p>
+      <div class="row-gap-8">
+        {% if profile_url %}<a class="btn btn-primary" href="{{ profile_url }}" rel="noopener">{% trans "Open club app" %}</a>{% endif %}
+        <a class="btn btn-ghost" href="{% url 'dashboard:index' %}">{% trans "Back to the dashboard" %}</a>
+      </div>
     </div>
   </section>
 {% endblock %}

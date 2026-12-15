@@ -109,6 +109,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "apps.accounts.context_processors.permissions",
                 "apps.accounts.context_processors.privacy",
+                "apps.accounts.context_processors.sso_client",
                 "django.contrib.messages.context_processors.messages",
                 "django.template.context_processors.i18n",
             ],

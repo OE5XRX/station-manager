@@ -1,45 +1,39 @@
-{% extends "base.html" %}
+{% extends "accounts/auth_base.html" %}
 {% load i18n %}
 
-{% block title %}{% trans "Emergency access" %} · OE5XRX{% endblock %}
+{% block title %}{% trans "Emergency access" %}{% endblock %}
 
-{% comment %}
-  Emergency admin login (club app down). Functional only; the final design
-  follows with the login UI task.
-{% endcomment %}
-{% block body %}
-  <div class="app-shell">
-    <main class="main" id="main" role="main">
-      <div class="main-inner">
-        {% include "includes/messages.html" %}
-        <div class="grid" style="max-width:480px;margin:60px auto;">
-          <section class="panel">
-            <div class="panel-head">
-              <div class="panel-title"><span class="dot"></span>{% trans "Emergency access" %}</div>
-            </div>
-            <div class="panel-body">
-              <p class="form-error"><strong>{% trans "Emergency access." %}</strong>
-                {% trans "Only for when the club app is unavailable. Every use is logged and reported to the board." %}</p>
-              {% if form.non_field_errors %}
-                {% for error in form.non_field_errors %}<p class="form-error">{{ error }}</p>{% endfor %}
-              {% endif %}
-              <form method="post" novalidate>
-                {% csrf_token %}
-                <div class="form-group">
-                  <label for="{{ form.username.id_for_label }}" class="form-label">{% trans "Username" %}</label>
-                  {{ form.username }}
-                </div>
-                <div class="form-group">
-                  <label for="{{ form.password.id_for_label }}" class="form-label">{% trans "Password" %}</label>
-                  {{ form.password }}
-                </div>
-                <input type="hidden" name="next" value="{{ next }}">
-                <button type="submit" class="btn btn-primary btn-block">{% trans "Sign in" %}</button>
-              </form>
-            </div>
-          </section>
-        </div>
-      </div>
-    </main>
+{% block auth_content %}
+  <div>
+    <h1 class="auth-title">{% trans "Emergency access" %}</h1>
   </div>
+
+  <div class="flash warning" role="alert" style="position:static;box-shadow:none;">
+    <div>
+      <strong>{% trans "Only for when the club app is unavailable." %}</strong>
+      {% trans "Every use is logged and reported to the board." %}
+    </div>
+  </div>
+
+  {% include "includes/messages.html" %}
+
+  {% if form.non_field_errors %}
+    <div class="flash error" role="alert" style="position:static;box-shadow:none;">
+      {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+    </div>
+  {% endif %}
+
+  <form method="post" class="stack-gap-14" novalidate>
+    {% csrf_token %}
+    <div class="form-group">
+      <label for="{{ form.username.id_for_label }}" class="form-label">{% trans "Username" %}</label>
+      {{ form.username }}
+    </div>
+    <div class="form-group">
+      <label for="{{ form.password.id_for_label }}" class="form-label">{% trans "Password" %}</label>
+      {{ form.password }}
+    </div>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit" class="btn btn-danger btn-lg btn-block">{% trans "Sign in with emergency access" %}</button>
+  </form>
 {% endblock %}

@@ -1,0 +1,37 @@
+{% load i18n static %}<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE }}" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>{% block title %}{% trans "Sign in" %}{% endblock %} · OE5XRX Station Manager</title>
+
+  <link rel="stylesheet" href="{% static 'css/fonts.css' %}" nonce="{{ csp_nonce }}">
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}" nonce="{{ csp_nonce }}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}" nonce="{{ csp_nonce }}">
+  <link rel="icon" href="{% static 'favicon.ico' %}" sizes="16x16 32x32 64x64" type="image/x-icon">
+  <script src="{% url 'javascript-catalog' %}" nonce="{{ csp_nonce }}"></script>
+</head>
+<body>
+
+<div class="auth-shell">
+  <section class="auth-panel">
+    <div class="auth-brand">
+      <div class="brand-mark" aria-hidden="true">{% include "includes/tower_mark.html" %}</div>
+      <div class="brand-text">
+        <div class="brand-callsign">OE5XRX</div>
+        <div class="brand-sub">{% trans "Station Manager" %}</div>
+      </div>
+    </div>
+
+    {% block auth_content %}{% endblock %}
+  </section>
+
+  {% include "includes/auth_side.html" %}
+</div>
+
+{% include "includes/privacy_footer.html" %}
+
+<script src="{% static 'js/app.js' %}" nonce="{{ csp_nonce }}"></script>
+</body>
+</html>

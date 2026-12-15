@@ -43,3 +43,13 @@ def privacy(request):
         "PRIVACY_POLICY_URL": settings.PRIVACY_POLICY_URL,
         "PRIVACY_POLICY_VERSION": settings.PRIVACY_POLICY_VERSION,
     }
+
+
+def sso_client(request):
+    """SSO client mode flag and club-profile URL for templates."""
+    from apps.accounts.oidc.mode import is_client_mode
+
+    return {
+        "sso_client_mode": is_client_mode(),
+        "sso_profile_url": settings.SSO_PROFILE_URL,
+    }

@@ -244,6 +244,12 @@ class ProfileView(AreaPermissionMixin, TemplateView):
     verb = "use"
     template_name = "accounts/profile.html"
 
+    def dispatch(self, request, *args, **kwargs):
+        # Client mode: identity, password and second factor live at the club app.
+        if is_client_mode() and request.user.is_authenticated:
+            return HttpResponseRedirect(settings.SSO_PROFILE_URL)
+        return super().dispatch(request, *args, **kwargs)
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         user = self.request.user
@@ -889,6 +895,12 @@ class UserCreateView(AreaPermissionMixin, CreateView):
     template_name = "accounts/user_form.html"
     form_class = UserCreationForm
 
+    def dispatch(self, request, *args, **kwargs):
+        # Client mode: accounts are provisioned from the club app only.
+        if is_client_mode():
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
+
     def get_success_url(self):
         return reverse("accounts:user_detail", kwargs={"pk": self.object.pk})
 
@@ -948,6 +960,12 @@ class UserUpdateView(AreaPermissionMixin, UpdateView):
     model = User
     template_name = "accounts/user_form.html"
     form_class = UserChangeForm
+
+    def dispatch(self, request, *args, **kwargs):
+        # Client mode: accounts are provisioned from the club app only.
+        if is_client_mode():
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
 
     def get_success_url(self):
         return reverse("accounts:user_detail", kwargs={"pk": self.object.pk})
@@ -1484,6 +1502,17 @@ class UserDetailView(AreaPermissionMixin, DetailView):
             "app_grants_list": _build_grants_for_user(self.object),
             "user_sessions": _active_sessions_for(self.object),
             "membership_level_choices": User.MembershipLevel.choices,
+            "membership_role_choices": [
+                ("", _("None")),
+                (User.MembershipLevel.STAFF.value, User.MembershipLevel.STAFF.label),
+                (User.MembershipLevel.ADMIN.value, User.MembershipLevel.ADMIN.label),
+            ],
+            "membership_role_current": (
+                self.object.membership_level
+                if self.object.membership_level
+                in (User.MembershipLevel.STAFF, User.MembershipLevel.ADMIN)
+                else ""
+            ),
         }
         member_ids = set(self.object.groups.values_list("pk", flat=True))
         ctx["tag_entries"] = [
