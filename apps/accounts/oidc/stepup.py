@@ -48,12 +48,11 @@ class MfaRequired(PermissionDenied):
             str(_("This action needs a second factor confirmed within the last 12 hours."))
         )
 
-    def as_api_body(self) -> dict:
-        return {
-            "code": self.code,
-            "detail": str(self),
-            "stepup_url": reverse("oidc_authentication_init") + "?stepup=1",
-        }
+    def as_api_body(self, session=None) -> dict:
+        body = {"code": self.code, "detail": str(self)}
+        if session is not None:  # token requests have no session to step up
+            body["stepup_url"] = stepup_target(session)
+        return body
 
 
 def mfa_required(user, area: str, verb: str) -> bool:
@@ -85,17 +84,21 @@ def _next_url(request) -> str:
     return resolve_url(settings.LOGIN_REDIRECT_URL)
 
 
+def stepup_target(session, next_path: str | None = None) -> str:
+    """The one place that decides where a step-up leads (redirect, WS frame, API body)."""
+    if session.get("sso_emergency"):
+        # The club app may be down (that is why the emergency account is used).
+        base, params = reverse("emergency_login"), {}
+    else:
+        base, params = reverse("oidc_authentication_init"), {"stepup": "1"}
+    if next_path:
+        params["next"] = next_path
+    return base + ("?" + urlencode(params) if params else "")
+
+
 def stepup_redirect(request):
     """Send the user through the club login with a step-up request, then back."""
-    if request.session.get("sso_emergency"):
-        # The club app may be down (that is why the emergency account is used).
-        base, params = reverse("emergency_login"), {"next": _next_url(request)}
-    else:
-        base, params = (
-            reverse("oidc_authentication_init"),
-            {"stepup": "1", "next": _next_url(request)},
-        )
-    url = base + "?" + urlencode(params)
+    url = stepup_target(request.session, _next_url(request))
     if request.headers.get("HX-Request") == "true":
         from django_htmx.http import HttpResponseClientRedirect
 

@@ -153,6 +153,19 @@ class TestRestoreClientMode:
         assert deleted_member.is_active is False
         assert "club app" in " ".join(str(m) for m in resp.context["messages"])
 
+    def test_client_mode_restore_reactivates_emergency_account(
+        self, client, settings, admin, deleted_member
+    ):
+        from tests.oidc_helpers import client_mode
+
+        client_mode(settings)
+        settings.EMERGENCY_ADMIN_USERNAME = deleted_member.username
+        self._login(client, admin)
+        client.post(reverse("accounts:user_restore", kwargs={"pk": deleted_member.pk}))
+        deleted_member.refresh_from_db()
+        assert deleted_member.deleted_at is None
+        assert deleted_member.is_active is True
+
     def test_client_mode_next_login_reactivates(self, client, settings, admin, deleted_member):
         from apps.accounts.oidc.sync import apply_identity
         from tests.oidc_helpers import client_mode

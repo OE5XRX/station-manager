@@ -105,6 +105,18 @@ def test_api_session_auth_mfa_required_403(client, client_settings, admin_user, 
     assert body["stepup_url"] == "/oidc/authenticate/?stepup=1"
 
 
+def test_api_emergency_session_stepup_url_is_emergency_login(
+    client, client_settings, admin_user, archive_url
+):
+    client.force_login(admin_user)
+    session = client.session
+    session["sso_emergency"] = True
+    session.save()
+    body = client.post(archive_url).json()
+    assert body["code"] == "mfa_required"
+    assert body["stepup_url"] == "/emergency-login/"
+
+
 def test_api_session_auth_with_fresh_mfa_passes(client, client_settings, admin_user, archive_url):
     client.force_login(admin_user)
     _set_mfa(client)
@@ -122,7 +134,7 @@ def test_api_token_without_mfa_verified_is_stepped_up(client_settings, admin_use
     assert response.status_code == 403
     body = response.json()
     assert body["code"] == "mfa_required"
-    assert body["stepup_url"] == "/oidc/authenticate/?stepup=1"
+    assert "stepup_url" not in body
 
 
 def test_api_token_with_mfa_verified_passes(client_settings, admin_user, archive_url):
@@ -173,6 +185,31 @@ def test_mfa_required_is_off_in_provider_mode(admin_user):
     from apps.accounts.oidc.stepup import mfa_required
 
     assert mfa_required(admin_user, "users", "manage") is False
+
+
+@pytest.mark.django_db(transaction=True)
+def test_terminal_ws_emergency_session_stepup_url(settings):
+    client_mode(settings)
+    station = Station.objects.create(name="s-mfa-em", status="offline")
+    user = User.objects.create(username="u_adm_em", membership_level=User.MembershipLevel.ADMIN)
+    store = import_module(settings.SESSION_ENGINE).SessionStore()
+    store["sso_emergency"] = True
+    store.create()
+    cookie = f"{settings.SESSION_COOKIE_NAME}={store.session_key}".encode()
+
+    async def scenario():
+        comm = WebsocketCommunicator(
+            application, f"/ws/terminal/{station.id}/", headers=[(b"cookie", cookie)]
+        )
+        comm.scope["user"] = user
+        connected, _ = await comm.connect()
+        assert connected is True
+        msg = await comm.receive_json_from()
+        assert msg["code"] == "mfa_required"
+        assert msg["stepup_url"] == f"/emergency-login/?next=%2Fen%2Fstations%2F{station.id}%2F"
+        await comm.disconnect()
+
+    asyncio.run(scenario())
 
 
 @pytest.mark.django_db(transaction=True)

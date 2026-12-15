@@ -128,6 +128,7 @@ def login_via_callback(
     token_kwargs=None,
     token_post: list | None = None,
     iss="default",
+    **request_extra,
 ):
     """Run the whole code flow for ``claims``; returns the callback response.
 
@@ -146,7 +147,7 @@ def login_via_callback(
         params = {"code": "auth-code", "state": state}
         if iss is not None:  # contract §1 / RFC 9207: every authorize response carries iss
             params["iss"] = _issuer() if iss == "default" else iss
-        return client.get("/oidc/callback/", params)
+        return client.get("/oidc/callback/", params, **request_extra)
 
 
 PUSH_URL = "/oidc/provisioning/"

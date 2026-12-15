@@ -328,3 +328,18 @@ def test_api_tokens_unchanged_for_admin_in_provider_mode(client, admin_user):
     client.force_login(admin_user)
     assert client.post("/en/accounts/api-tokens/", {"name": "x"}).status_code == 200
     assert PersonalAccessToken.objects.filter(user=admin_user).exists()
+
+
+def test_non_admin_path_never_evaluates_request_user(settings):
+    from django.test import RequestFactory
+
+    from config.middleware import SsoModeMiddleware as M
+
+    class Boom:
+        @property
+        def is_authenticated(self):
+            raise AssertionError("request.user touched")
+
+    request = RequestFactory().get("/en/stations/")
+    request.user = Boom()
+    assert M._is_admin_login(request) is False

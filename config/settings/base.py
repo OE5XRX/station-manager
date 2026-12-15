@@ -96,6 +96,15 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = "config.urls"
 
+# Explicit default so the OIDC callback throttle counters are not evicted by
+# LocMem's tiny default (300 entries).
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "OPTIONS": {"MAX_ENTRIES": 10000},
+    }
+}
+
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",

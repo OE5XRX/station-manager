@@ -43,6 +43,7 @@ from .geocoding import geocode_address, lat_lon_to_locator
 from .language import is_supported_language, localized_url, set_language_cookie
 from .models import AccountAuditLog
 from .oidc.mode import is_client_mode
+from .oidc.sync import is_emergency_account
 from .permissions import AreaPermissionMixin, can, permission_exempt
 from .visibility import directory_queryset
 
@@ -1257,9 +1258,10 @@ class UserRestoreView(AreaPermissionMixin, View):
                 target.deleted_at = None
                 target.deleted_by = None
                 fields = ["deleted_at", "deleted_by"]
-                if not is_client_mode():
+                if not is_client_mode() or is_emergency_account(target):
                     # Client mode: the club app owns the active state; the next
-                    # login or active push reactivates the account.
+                    # login or active push reactivates the account. The emergency
+                    # account is never pushed, so it is reactivated here.
                     target.is_active = True
                     fields.append("is_active")
                 target.save(update_fields=fields)

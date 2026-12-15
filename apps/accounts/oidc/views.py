@@ -16,7 +16,7 @@ from mozilla_django_oidc.views import (
     OIDCAuthenticationRequestView,
 )
 
-from apps.accounts.client_ip import client_ip
+from apps.accounts.axes import get_axes_client_ip
 from apps.accounts.language import localized_url, set_language_cookie
 from apps.accounts.oidc.mfa import ACR_MFA, mfa_fresh
 from apps.accounts.oidc.mode import is_client_mode
@@ -28,8 +28,8 @@ logger = logging.getLogger(__name__)
 STEPUP_MARGIN_S = 300
 STEPUP_PENDING = "sso_stepup_pending"
 #: Session keys written by this login flow before ``auth.login`` runs.
-#: Callback requests allowed per client IP and window (it triggers a token request).
-CALLBACK_LIMIT = 30
+#: Failed callbacks allowed per client (IPv6: /64) and window; checked before the token request.
+CALLBACK_LIMIT = 20
 CALLBACK_WINDOW_S = 300
 CARRIED_SESSION_KEYS = (
     "oidc_id_token",
@@ -81,14 +81,24 @@ class OidcCallbackView(ClientModeOnlyMixin, OIDCAuthenticationCallbackView):
     def failure_url(self):
         return reverse("accounts:login") + "?failed=1"
 
+    @staticmethod
+    def _throttle_key(request) -> str:
+        return f"oidc-callback-fail:{get_axes_client_ip(request) or 'unknown'}"
+
     def _throttled(self, request) -> bool:
-        key = f"oidc-callback:{client_ip(request) or 'unknown'}"
+        """Too many failed callbacks from this client (IPv6 per /64) in the window."""
+        return (cache.get(self._throttle_key(request)) or 0) >= CALLBACK_LIMIT
+
+    def _record_failure(self, request) -> None:
+        key = self._throttle_key(request)
         cache.add(key, 0, CALLBACK_WINDOW_S)
         try:
-            return cache.incr(key) > CALLBACK_LIMIT
+            count = cache.incr(key)
         except ValueError:  # key expired between add and incr
             cache.set(key, 1, CALLBACK_WINDOW_S)
-            return False
+            count = 1
+        if count == CALLBACK_LIMIT:
+            logger.warning("oidc: callback throttled after %d failures", count)
 
     def _abort(self, request):
         """Failure that never touches the session's login state or the token endpoint."""
@@ -110,11 +120,11 @@ class OidcCallbackView(ClientModeOnlyMixin, OIDCAuthenticationCallbackView):
 
     def get(self, request):
         if self._throttled(request):
-            logger.warning("oidc: callback throttled")
             return self._abort(request)
         # RFC 9207 (contract §1): every authorize response carries the issuer.
         if request.GET.get("iss") != settings.SSO_ISSUER:
             logger.warning("oidc: callback with missing or wrong iss rejected")
+            self._record_failure(request)
             return self._abort(request)
         if request.GET.get("error"):
             return self._handle_error(request)
@@ -127,7 +137,10 @@ class OidcCallbackView(ClientModeOnlyMixin, OIDCAuthenticationCallbackView):
         return super().get(request)
 
     def login_failure(self):
-        self.request.session.pop(STEPUP_PENDING, None)
+        self._record_failure(self.request)
+        pending = self.request.session.pop(STEPUP_PENDING, False)
+        if pending:
+            return HttpResponseRedirect(reverse("accounts:stepup_failed"))
         return super().login_failure()
 
     def login_success(self):

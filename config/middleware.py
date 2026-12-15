@@ -473,10 +473,10 @@ class SsoModeMiddleware:
 
     @staticmethod
     def _is_admin_login(request):
+        if strip_locale_prefix(request.path) != "/admin/login/":
+            return False  # never touch the lazy request.user (session/DB) elsewhere
         user = getattr(request, "user", None)
-        if user is not None and user.is_authenticated:
-            return False
-        return strip_locale_prefix(request.path) == "/admin/login/"
+        return not (user is not None and user.is_authenticated)
 
     @staticmethod
     def _to_emergency_login(request):

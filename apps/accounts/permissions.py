@@ -517,17 +517,16 @@ class AreaPermission(BasePermission):
         return True
 
 
-def ws_denied_frame(exc: PermissionDenied, request_id=None, stepup_next: str = "/") -> dict:
+def ws_denied_frame(
+    exc: PermissionDenied, request_id=None, stepup_next: str = "/", session=None
+) -> dict:
     code = getattr(exc, "code", "forbidden")
     frame = {"type": "error", "code": code, "message": str(exc)}
     if code == "mfa_required":
         # The page cannot redirect mid-session: hand it the step-up link.
-        from urllib.parse import urlencode
+        from apps.accounts.oidc.stepup import stepup_target
 
-        from django.urls import reverse
-
-        query = urlencode({"stepup": "1", "next": stepup_next})
-        frame["stepup_url"] = f"{reverse('oidc_authentication_init')}?{query}"
+        frame["stepup_url"] = stepup_target(session if session is not None else {}, stepup_next)
     if request_id is not None:
         frame["request_id"] = request_id
     return frame
@@ -691,6 +690,10 @@ class AreaConsumerMixin:
         # Runs in a sync thread: the lazy session may hit the DB here.
         check_session_mfa(self.scope.get("session"), user, area, verb)
 
+    def _stepup_session(self) -> dict:
+        session = self.scope.get("session")
+        return {"sso_emergency": bool(session and session.get("sso_emergency"))}
+
     def stepup_next_path(self) -> str:
         """Page to return to after a step-up (consumers override with their page)."""
         return "/"
@@ -716,9 +719,12 @@ class AreaConsumerMixin:
             await database_sync_to_async(self._check)(user, area or self.area, verb)
         except (AreaDenied, MfaRequired) as exc:
             if notify:
-                await self.send(
-                    text_data=json.dumps(ws_denied_frame(exc, request_id, self.stepup_next_path()))
-                )
+                session = None
+                if isinstance(exc, MfaRequired):
+                    # The lazy session store hits the DB: read it off the loop.
+                    session = await database_sync_to_async(self._stepup_session)()
+                frame = ws_denied_frame(exc, request_id, self.stepup_next_path(), session)
+                await self.send(text_data=json.dumps(frame))
             return False
         return True
 
