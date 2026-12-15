@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 22:43+0100\n"
+"POT-Creation-Date: 2026-12-15 06:18+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -120,11 +120,11 @@ msgstr ""
 msgid "A user with that username already exists."
 msgstr "Es gibt bereits einen Benutzer mit diesem Benutzernamen."
 
-#: apps/accounts/models.py:86 config/settings/base.py:163
+#: apps/accounts/models.py:86 config/settings/base.py:201
 msgid "English"
 msgstr "Englisch"
 
-#: apps/accounts/models.py:87 config/settings/base.py:164
+#: apps/accounts/models.py:87 config/settings/base.py:202
 msgid "German"
 msgstr "Deutsch"
 
@@ -238,7 +238,7 @@ msgstr "bestätigte Version der Datenschutzerklärung"
 msgid "privacy policy acknowledged at"
 msgstr "Datenschutzerklärung zur Kenntnis genommen am"
 
-#: apps/accounts/models.py:221 apps/control/models.py:257 apps/sso/models.py:27
+#: apps/accounts/models.py:230 apps/control/models.py:257 apps/sso/models.py:27
 #: apps/sso/models.py:278 apps/sstv/models.py:67 apps/sstv/models.py:121
 #: apps/sstv/models.py:173 apps/stations/models.py:457
 #: apps/stations/models.py:662 apps/stations/models.py:715
@@ -246,164 +246,184 @@ msgstr "Datenschutzerklärung zur Kenntnis genommen am"
 msgid "user"
 msgstr "Benutzer"
 
-#: apps/accounts/models.py:222
+#: apps/accounts/models.py:231
 msgid "users"
 msgstr "Benutzer"
 
-#: apps/accounts/models.py:285
+#: apps/accounts/models.py:290
 msgid "Membership Promoted"
 msgstr "Mitgliedsstufe angehoben"
 
-#: apps/accounts/models.py:286
+#: apps/accounts/models.py:291
 msgid "Membership Demoted"
 msgstr "Mitgliedsstufe herabgesetzt"
 
-#: apps/accounts/models.py:287
+#: apps/accounts/models.py:292
 msgid "Region Assignment Created"
 msgstr "Regions-Zuweisung angelegt"
 
-#: apps/accounts/models.py:288
+#: apps/accounts/models.py:293
 msgid "Region Assignment Revoked"
 msgstr "Regions-Zuweisung widerrufen"
 
-#: apps/accounts/models.py:289
+#: apps/accounts/models.py:294
 msgid "Region Created"
 msgstr "Region angelegt"
 
-#: apps/accounts/models.py:290
+#: apps/accounts/models.py:295
 msgid "Region Updated"
 msgstr "Region aktualisiert"
 
-#: apps/accounts/models.py:291
+#: apps/accounts/models.py:296
 msgid "Region Deleted"
 msgstr "Region gelöscht"
 
-#: apps/accounts/models.py:293
+#: apps/accounts/models.py:298
 msgid "User Created"
 msgstr "Benutzer angelegt"
 
-#: apps/accounts/models.py:294
+#: apps/accounts/models.py:299
 msgid "User Updated"
 msgstr "Benutzer aktualisiert"
 
-#: apps/accounts/models.py:295
+#: apps/accounts/models.py:300
 msgid "User Deleted"
 msgstr "Benutzer gelöscht"
 
-#: apps/accounts/models.py:296
+#: apps/accounts/models.py:301
 msgid "User Activated"
 msgstr "Benutzer aktiviert"
 
-#: apps/accounts/models.py:297
+#: apps/accounts/models.py:302
 msgid "User Deactivated"
 msgstr "Benutzer deaktiviert"
 
-#: apps/accounts/models.py:298
+#: apps/accounts/models.py:303
 msgid "Password Changed"
 msgstr "Passwort geändert"
 
-#: apps/accounts/models.py:299 apps/stations/models.py:389
+#: apps/accounts/models.py:304 apps/stations/models.py:389
 msgid "Station Assignment Created"
 msgstr "Stations-Zuweisung angelegt"
 
-#: apps/accounts/models.py:300 apps/stations/models.py:390
+#: apps/accounts/models.py:305 apps/stations/models.py:390
 msgid "Station Assignment Revoked"
 msgstr "Stations-Zuweisung widerrufen"
 
-#: apps/accounts/models.py:301
+#: apps/accounts/models.py:306
 msgid "Station Assignment Updated"
 msgstr "Stations-Zuweisung aktualisiert"
 
-#: apps/accounts/models.py:302
+#: apps/accounts/models.py:307
 msgid "Region Assignment Updated"
 msgstr "Regions-Zuweisung aktualisiert"
 
-#: apps/accounts/models.py:304
+#: apps/accounts/models.py:309
 msgid "Welcome Token Sent"
 msgstr "Willkommens-Token gesendet"
 
-#: apps/accounts/models.py:305
+#: apps/accounts/models.py:310
 msgid "Password Reset Requested"
 msgstr "Passwort-Reset angefordert"
 
-#: apps/accounts/models.py:308
+#: apps/accounts/models.py:313
 msgid "Password Reset Rate Limited"
 msgstr "Passwort-Reset gedrosselt"
 
-#: apps/accounts/models.py:310
+#: apps/accounts/models.py:315
 msgid "Password Set From Token"
 msgstr "Passwort per Token gesetzt"
 
-#: apps/accounts/models.py:311
+#: apps/accounts/models.py:316
 msgid "Email Verify Requested"
 msgstr "E-Mail-Bestätigung angefordert"
 
-#: apps/accounts/models.py:312
+#: apps/accounts/models.py:317
 msgid "Email Verified"
 msgstr "E-Mail bestätigt"
 
-#: apps/accounts/models.py:318
+#: apps/accounts/models.py:323
 msgid "User Soft-Deleted"
 msgstr "Benutzer soft-gelöscht"
 
-#: apps/accounts/models.py:319
+#: apps/accounts/models.py:324
 msgid "User Restored"
 msgstr "Benutzer wiederhergestellt"
 
-#: apps/accounts/models.py:320
+#: apps/accounts/models.py:325
 msgid "User Hard-Purged"
 msgstr "Benutzer endgültig gelöscht"
 
-#: apps/accounts/models.py:322
+#: apps/accounts/models.py:327
 msgid "Config Changed"
 msgstr "Konfiguration geändert"
 
-#: apps/accounts/models.py:324
+#: apps/accounts/models.py:329
 msgid "Permission Denied"
 msgstr "Berechtigung verweigert"
 
-#: apps/accounts/models.py:326
+#: apps/accounts/models.py:331
 msgid "Repeater Changed"
 msgstr "Repeater geändert"
 
-#: apps/accounts/models.py:328
+#: apps/accounts/models.py:333
 msgid "Privacy Policy Acknowledged"
 msgstr "Datenschutzerklärung zur Kenntnis genommen"
 
-#: apps/accounts/models.py:331 apps/sso/models.py:90
+#: apps/accounts/models.py:335
+msgid "SSO Login"
+msgstr "SSO-Anmeldung"
+
+#: apps/accounts/models.py:336
+msgid "SSO Account Provisioned"
+msgstr "SSO-Konto angelegt"
+
+#: apps/accounts/models.py:337
+msgid "SSO Account Synced"
+msgstr "SSO-Konto synchronisiert"
+
+#: apps/accounts/models.py:338
+msgid "Sessions Terminated"
+msgstr "Sitzungen beendet"
+
+#: apps/accounts/models.py:339
+msgid "Emergency Login"
+msgstr "Notfall-Anmeldung"
+
+#: apps/accounts/models.py:342 apps/sso/models.py:90
 #: apps/stations/models.py:444
 msgid "event type"
 msgstr "Ereignistyp"
 
-#: apps/accounts/models.py:341 apps/sso/models.py:100
+#: apps/accounts/models.py:352 apps/sso/models.py:100
 msgid "actor"
 msgstr "Akteur"
 
-#: apps/accounts/models.py:349 apps/sso/models.py:108
+#: apps/accounts/models.py:360 apps/sso/models.py:108
 msgid "target user"
 msgstr "Ziel-Benutzer"
 
-#: apps/accounts/models.py:357 apps/stations/models.py:32
+#: apps/accounts/models.py:368 apps/stations/models.py:32
 #: apps/stations/models.py:170 apps/stations/models.py:721
 msgid "region"
 msgstr "Region"
 
-#: apps/accounts/models.py:359 apps/monitoring/models.py:143
+#: apps/accounts/models.py:370 apps/monitoring/models.py:143
 #: apps/sso/models.py:117 apps/stations/models.py:349
 #: apps/stations/models.py:448
 msgid "message"
 msgstr "Nachricht"
 
-#: apps/accounts/models.py:360
+#: apps/accounts/models.py:371
 msgid "details"
 msgstr "Details"
 
-#: apps/accounts/models.py:361 apps/sso/models.py:118 apps/sso/models.py:303
+#: apps/accounts/models.py:372 apps/sso/models.py:118 apps/sso/models.py:303
 #: apps/stations/models.py:463
 msgid "IP address"
 msgstr "IP-Adresse"
 
-#: apps/accounts/models.py:362 apps/audio/models.py:51
+#: apps/accounts/models.py:373 apps/audio/models.py:51
 #: apps/control/models.py:54 apps/control/models.py:221
 #: apps/deployments/models.py:88 apps/images/models.py:227
 #: apps/module_firmware/models.py:34 apps/module_firmware/models.py:105
@@ -418,23 +438,23 @@ msgstr "IP-Adresse"
 msgid "created at"
 msgstr "erstellt am"
 
-#: apps/accounts/models.py:365
+#: apps/accounts/models.py:376
 msgid "account audit log"
 msgstr "Konto-Audit-Log"
 
-#: apps/accounts/models.py:366
+#: apps/accounts/models.py:377
 msgid "account audit logs"
 msgstr "Konto-Audit-Logs"
 
-#: apps/accounts/models.py:411
+#: apps/accounts/models.py:422
 msgid "Welcome (set initial password)"
 msgstr "Willkommen (erstes Passwort setzen)"
 
-#: apps/accounts/models.py:412
+#: apps/accounts/models.py:423
 msgid "Password reset"
 msgstr "Passwort zurücksetzen"
 
-#: apps/accounts/models.py:413
+#: apps/accounts/models.py:424
 msgid "Email verification"
 msgstr "E-Mail-Bestätigung"
 
@@ -1872,7 +1892,7 @@ msgstr ""
 msgid "Email updated to %(email)s."
 msgstr "E-Mail-Adresse auf %(email)s geändert."
 
-#: apps/accounts/views.py:670
+#: apps/accounts/views.py:666
 #, python-format
 msgid ""
 "If %(email)s is a registered account, a password reset link has been sent. "
@@ -1881,48 +1901,48 @@ msgstr ""
 "Falls %(email)s zu einem registrierten Konto gehört, wurde ein Link zum "
 "Zurücksetzen des Passworts gesendet. Sieh in deinem Posteingang nach."
 
-#: apps/accounts/views.py:714
+#: apps/accounts/views.py:710
 msgid "User already has a password set."
 msgstr "Der Benutzer hat bereits ein Passwort gesetzt."
 
-#: apps/accounts/views.py:719
+#: apps/accounts/views.py:715
 msgid "Cannot resend Welcome: user is deactivated. Re-activate first."
 msgstr ""
 "Willkommens-Mail kann nicht erneut gesendet werden: Benutzer ist "
 "deaktiviert. Aktiviere ihn zuerst wieder."
 
-#: apps/accounts/views.py:725
+#: apps/accounts/views.py:721
 msgid "Cannot resend Welcome: user has no email address. Set one first."
 msgstr ""
 "Willkommens-Mail kann nicht erneut gesendet werden: Benutzer hat keine E-"
 "Mail-Adresse. Trag zuerst eine ein."
 
-#: apps/accounts/views.py:746
+#: apps/accounts/views.py:742
 msgid "Welcome link re-sent."
 msgstr "Willkommens-Link erneut gesendet."
 
-#: apps/accounts/views.py:879
+#: apps/accounts/views.py:875
 #, python-format
 msgid "User created. Welcome link sent to %(email)s."
 msgstr "Benutzer angelegt. Willkommens-Link an %(email)s gesendet."
 
-#: apps/accounts/views.py:885
+#: apps/accounts/views.py:881
 msgid "Create User"
 msgstr "Benutzer anlegen"
 
-#: apps/accounts/views.py:927
+#: apps/accounts/views.py:923
 msgid "User updated successfully."
 msgstr "Benutzer erfolgreich aktualisiert."
 
-#: apps/accounts/views.py:951
+#: apps/accounts/views.py:947
 msgid "Edit User"
 msgstr "Benutzer bearbeiten"
 
-#: apps/accounts/views.py:1071
+#: apps/accounts/views.py:1067
 msgid "You cannot delete your own account."
 msgstr "Du kannst dein eigenes Konto nicht löschen."
 
-#: apps/accounts/views.py:1101
+#: apps/accounts/views.py:1097
 #, python-format
 msgid ""
 "User soft-deleted. Free positions:\n"
@@ -1933,21 +1953,11 @@ msgstr ""
 "%(lines)s\n"
 "Bei Bedarf neu zuweisen."
 
-#: apps/accounts/views.py:1105
+#: apps/accounts/views.py:1101
 msgid "User soft-deleted."
 msgstr "Benutzer soft-gelöscht."
 
-#: apps/accounts/views.py:1150
-#, python-format
-msgid ""
-"Cannot restore: another active user (%(other)s) is using %(email)s. Either "
-"change %(other)s's email first, or update %(name)s's email before restoring."
-msgstr ""
-"Wiederherstellen nicht möglich: Ein anderer aktiver Benutzer (%(other)s) "
-"verwendet %(email)s. Ändere zuerst die E-Mail-Adresse von %(other)s oder "
-"aktualisiere die E-Mail-Adresse von %(name)s vor dem Wiederherstellen."
-
-#: apps/accounts/views.py:1173
+#: apps/accounts/views.py:1138
 #, python-format
 msgid ""
 "Cannot restore: another active user is using callsign %(name)s. Soft-delete "
@@ -1956,7 +1966,7 @@ msgstr ""
 "Wiederherstellen nicht möglich: Ein anderer aktiver Benutzer verwendet das "
 "Rufzeichen %(name)s. Soft-lösche oder benenne ihn zuerst um."
 
-#: apps/accounts/views.py:1211
+#: apps/accounts/views.py:1176
 #, python-format
 msgid ""
 "Cannot restore %(name)s: a conflicting active user was created in the "
@@ -1966,7 +1976,7 @@ msgstr ""
 "kollidierender aktiver Benutzer angelegt. Lade die Seite neu, um den "
 "aktuellen Stand zu sehen."
 
-#: apps/accounts/views.py:1221
+#: apps/accounts/views.py:1186
 #, python-format
 msgid ""
 "User %(name)s restored. Topology assignments were revoked at delete-time and "
@@ -1975,7 +1985,7 @@ msgstr ""
 "Benutzer %(name)s wiederhergestellt. Topologie-Zuweisungen wurden beim "
 "Löschen widerrufen und müssen neu vergeben werden."
 
-#: apps/accounts/views.py:1316
+#: apps/accounts/views.py:1281
 msgid "User permanently purged."
 msgstr "Benutzer endgültig gelöscht."
 
@@ -9115,20 +9125,20 @@ msgstr "Kein Modul dieser Station kann senden."
 msgid "You do not hold the lock."
 msgstr "Du hältst die Bedien-Sperre nicht."
 
-#: apps/sstv/views_diag.py:24
+#: apps/sstv/views_diag.py:25
 msgid "No SSTV reception is running. Start receiving first."
 msgstr "Es läuft kein SSTV-Empfang. Starte zuerst den Empfang."
 
-#: apps/sstv/views_diag.py:25
+#: apps/sstv/views_diag.py:26
 msgid "The station is offline."
 msgstr "Die Station ist offline."
 
-#: apps/sstv/views_diag.py:26
+#: apps/sstv/views_diag.py:27
 msgid "A recording is already on its way. Try again in a minute."
 msgstr ""
 "Ein Mitschnitt ist bereits unterwegs. Versuch es in einer Minute noch einmal."
 
-#: apps/sstv/views_diag.py:77
+#: apps/sstv/views_diag.py:78
 msgid "Recording requested. It appears here in a few seconds."
 msgstr "Mitschnitt angefordert. Er erscheint in ein paar Sekunden hier."
 

@@ -8,8 +8,8 @@ from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Q
-from django.db.models.functions import Lower
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext_lazy as _
 
 from .managers import UserManager
@@ -215,6 +215,15 @@ class User(AbstractUser):
         blank=True,
     )
 
+    # SSO client mode (login moved to the club SSO). The email is no longer a
+    # unique key: identity is ``oidc_sub``; duplicate e-mails are allowed.
+    oidc_sub = models.CharField(max_length=64, null=True, blank=True, unique=True)
+    oidc_seq = models.BigIntegerField(default=0)
+    is_club_member = models.BooleanField(default=False)
+    oidc_groups = models.JSONField(default=list, blank=True)
+    # Bumped to invalidate every session of this user (see get_session_auth_hash).
+    session_epoch = models.PositiveIntegerField(default=0)
+
     objects = UserManager()
 
     class Meta:
@@ -222,21 +231,6 @@ class User(AbstractUser):
         verbose_name_plural = _("users")
         ordering = ["username"]
         constraints = [
-            # Case-insensitive uniqueness on email at the DB layer.
-            # Backstops the per-form `email__iexact` validators and
-            # closes the race window in the email-verify swap where
-            # two concurrent verify-clicks could otherwise commit the
-            # same email to two users.
-            #
-            # Sub-Spec 2b Soft-Delete: narrowed to the active slice
-            # (``deleted_at IS NULL``) so a soft-deleted user's email
-            # can be re-issued to a fresh active user — mirrors the
-            # ``unique_active_username`` constraint below.
-            models.UniqueConstraint(
-                Lower("email"),
-                condition=Q(deleted_at__isnull=True) & ~Q(email=""),
-                name="accounts_user_email_ci_unique",
-            ),
             # Sub-Spec 2b Soft-Delete: callsign-reuse after soft-delete.
             # AbstractUser declares ``username`` as ``unique=True`` (full
             # uniqueness across all rows). The partial UNIQUE-Index here
@@ -266,6 +260,17 @@ class User(AbstractUser):
         if update_fields is not None and "membership_level" in update_fields:
             kwargs["update_fields"] = {*update_fields, "is_staff", "is_superuser"}
         super().save(*args, **kwargs)
+
+    def get_session_auth_hash(self):
+        # Epoch 0 keeps Django's exact default so existing sessions survive the
+        # deploy; any bump changes the hash and logs the user out everywhere.
+        if not self.session_epoch:
+            return super().get_session_auth_hash()
+        return salted_hmac(
+            "django.contrib.auth.models.AbstractBaseUser.get_session_auth_hash",
+            f"{self.password}:{self.session_epoch}",
+            algorithm="sha256",
+        ).hexdigest()
 
     def can(self, area, verb):
         from apps.accounts.permissions import can
@@ -326,6 +331,12 @@ class AccountAuditLog(models.Model):
         REPEATER_CHANGED = "repeater_changed", _("Repeater Changed")
         # === Added in Datenschutz (2026-11-18) ===
         PRIVACY_ACKNOWLEDGED = "privacy_acknowledged", _("Privacy Policy Acknowledged")
+        # === Added in SSO client mode (2026-12-15) ===
+        SSO_LOGIN = "sso_login", _("SSO Login")
+        SSO_PROVISIONED = "sso_provisioned", _("SSO Account Provisioned")
+        SSO_SYNCED = "sso_synced", _("SSO Account Synced")
+        SESSIONS_TERMINATED = "sessions_terminated", _("Sessions Terminated")
+        EMERGENCY_LOGIN = "emergency_login", _("Emergency Login")
 
     event_type = models.CharField(
         _("event type"),

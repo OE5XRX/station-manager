@@ -5,6 +5,7 @@ Base settings for OE5XRX Station Manager.
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.csp import CSP
 from django.utils.translation import gettext_lazy as _
 
@@ -139,6 +140,43 @@ AUTH_USER_MODEL = "accounts.User"
 # the conditional constraint and warns about USERNAME_FIELD not being
 # unique — the warning is a false positive in this setup.
 SILENCED_SYSTEM_CHECKS = ["auth.W004"]
+
+# --- SSO mode -------------------------------------------------------------
+# "provider": this app is the OIDC provider (default, unchanged behaviour).
+# "client": login moves to the club SSO; read at runtime via
+# apps.accounts.oidc.mode.is_client_mode().
+SSO_MODE = os.environ.get("SSO_MODE", "provider")
+if SSO_MODE not in ("provider", "client"):
+    raise ImproperlyConfigured(f"SSO_MODE must be 'provider' or 'client', got {SSO_MODE!r}")
+
+SSO_ISSUER = os.environ.get("SSO_ISSUER", "https://sso.oe5xrx.org/sso")
+OIDC_OP_AUTHORIZATION_ENDPOINT = os.environ.get(
+    "OIDC_OP_AUTHORIZATION_ENDPOINT", f"{SSO_ISSUER}/authorize/"
+)
+OIDC_OP_TOKEN_ENDPOINT = os.environ.get("OIDC_OP_TOKEN_ENDPOINT", f"{SSO_ISSUER}/token/")
+OIDC_OP_USER_ENDPOINT = os.environ.get("OIDC_OP_USER_ENDPOINT", f"{SSO_ISSUER}/userinfo/")
+OIDC_OP_JWKS_ENDPOINT = os.environ.get(
+    "OIDC_OP_JWKS_ENDPOINT", f"{SSO_ISSUER}/.well-known/jwks.json"
+)
+OIDC_OP_LOGOUT_ENDPOINT = os.environ.get("OIDC_OP_LOGOUT_ENDPOINT", f"{SSO_ISSUER}/logout/")
+OIDC_RP_CLIENT_ID = os.environ.get("OIDC_RP_CLIENT_ID", "")
+OIDC_RP_CLIENT_SECRET = os.environ.get("OIDC_RP_CLIENT_SECRET", "")
+OIDC_RP_SIGN_ALGO = "RS256"
+OIDC_RP_SCOPES = "openid profile email groups"
+OIDC_USE_PKCE = True
+OIDC_PKCE_CODE_CHALLENGE_METHOD = "S256"
+OIDC_USE_NONCE = True
+OIDC_STORE_ID_TOKEN = True
+OIDC_TOKEN_USE_BASIC_AUTH = True
+OIDC_TIMEOUT = 10
+OIDC_CREATE_USER = True
+SSO_MFA_MAX_AGE = 12 * 3600
+SSO_PROVISIONING_SECRET = os.environ.get("SSO_PROVISIONING_SECRET", "")
+SSO_PROFILE_URL = os.environ.get("SSO_PROFILE_URL", "https://verein.oe5xrx.org/profil/")
+EMERGENCY_ADMIN_USERNAME = os.environ.get("EMERGENCY_ADMIN_USERNAME", "")
+EMERGENCY_ALERT_EMAILS = [
+    e.strip() for e in os.environ.get("EMERGENCY_ALERT_EMAILS", "").split(",") if e.strip()
+]
 
 AUTHENTICATION_BACKENDS = [
     "axes.backends.AxesStandaloneBackend",
