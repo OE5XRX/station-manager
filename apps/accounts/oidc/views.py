@@ -51,6 +51,9 @@ class OidcAuthenticationRequestView(ClientModeOnlyMixin, OIDCAuthenticationReque
         if not settings.OIDC_RP_CLIENT_ID:
             logger.error("oidc: OIDC_RP_CLIENT_ID is empty, cannot start an SSO login")
             return HttpResponseRedirect(reverse("accounts:login") + "?failed=1")
+        if not request.user.is_authenticated:
+            # Crawlers hit this anonymously: do not keep a 7-day session row each.
+            request.session.set_expiry(600)
         return super().get(request)
 
     def get_extra_params(self, request):
@@ -100,6 +103,8 @@ class OidcCallbackView(ClientModeOnlyMixin, OIDCAuthenticationCallbackView):
             session.cycle_key()
         for key, value in carried.items():
             session.setdefault(key, value)
+        # Drop the short anonymous expiry: the normal rolling session age applies.
+        session.set_expiry(None)
         response = HttpResponseRedirect(self.success_url)
         if session.pop(STEPUP_PENDING, False) and not mfa_fresh(session):
             response = HttpResponseRedirect(reverse("accounts:stepup_failed"))

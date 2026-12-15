@@ -10,6 +10,7 @@ existing session anonymous, i.e. the deploy would log everyone out.
 
 from django.conf import settings
 from django.db import migrations
+from django.utils import timezone
 
 OLD = "django.contrib.auth.backends.ModelBackend"
 NEW = "apps.accounts.oidc.backends.EmergencyModelBackend"
@@ -26,7 +27,8 @@ def _rewrite(apps, old, new):
 
     Session = apps.get_model("sessions", "Session")
     store = SessionStore()
-    for row in Session.objects.all().iterator():
+    changed = []
+    for row in Session.objects.filter(expire_date__gt=timezone.now()).iterator():
         try:
             data = store.decode(row.session_data)
         except Exception:  # noqa: BLE001 - undecodable sessions are left alone
@@ -35,7 +37,8 @@ def _rewrite(apps, old, new):
             continue
         data["_auth_user_backend"] = new
         row.session_data = store.encode(data)
-        row.save(update_fields=["session_data"])
+        changed.append(row)
+    Session.objects.bulk_update(changed, ["session_data"], batch_size=500)
 
 
 def forwards(apps, schema_editor):

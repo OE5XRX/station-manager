@@ -22,7 +22,6 @@ logger = logging.getLogger(__name__)
 
 EVENT_KEY = "http://schemas.openid.net/event/backchannel-logout"
 LEEWAY = 30
-JTI_TTL = 300
 MAX_TOKEN = 16 * 1024
 REQUIRED = ["iss", "aud", "iat", "exp", "jti", "sub", "events"]
 
@@ -153,7 +152,9 @@ def validate_logout_token(token: str) -> dict:
     if not isinstance(sub, str) or not sub or not isinstance(jti, str) or not jti:
         raise LogoutTokenError("bad sub/jti")
     # Last check: only a token that is otherwise valid may consume its jti.
-    if not cache.add(f"oidc-bcl-jti:{jti}", 1, JTI_TTL):
+    # Tokens are accepted until exp + leeway, so the jti must be remembered that long.
+    ttl = max(int(claims["exp"] - time.time()) + LEEWAY, 1)
+    if not cache.add(f"oidc-bcl-jti:{jti}", 1, ttl):
         raise LogoutTokenError("replayed jti")
     return claims
 

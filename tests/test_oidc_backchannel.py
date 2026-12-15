@@ -267,3 +267,14 @@ def test_wiring_garbage_jwks_503_and_backoff(client, settings, user, real_jwks):
 def test_wiring_non_object_jwks_503(client, settings, user, real_jwks):
     real_jwks["keys"] = ["not", "an", "object"]
     assert post(client, token(settings)).status_code == 503
+
+
+def test_jti_ttl_covers_exp_plus_leeway(client, settings, user):
+    from apps.accounts.oidc import backchannel
+
+    now = int(time.time())
+    tok = token(settings, iat=now - 10, exp=now + 1000)
+    with mock.patch.object(backchannel.cache, "add", wraps=backchannel.cache.add) as add:
+        assert post(client, tok).status_code == 200
+    ttl = add.call_args.args[2]
+    assert 1000 + backchannel.LEEWAY - 5 <= ttl <= 1000 + backchannel.LEEWAY

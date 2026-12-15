@@ -621,3 +621,14 @@ def test_jwk_lookup_errors_are_failed_logins(client, client_settings, member_use
     assert response.status_code == 302
     assert response["Location"] == "/en/accounts/login/?failed=1"
     assert "_auth_user_id" not in client.session
+
+
+def test_anonymous_init_session_is_short_lived(client, client_settings):
+    start_login(client)
+    assert 0 < client.session.get_expiry_age() <= 600
+
+
+def test_login_resets_session_to_default_age(client, client_settings, member_user):
+    login_via_callback(client, member_claims(member_user.pk))
+    assert client.session.get_expiry_age() > 600
+    assert abs(client.session.get_expiry_age() - client_settings.SESSION_COOKIE_AGE) < 60

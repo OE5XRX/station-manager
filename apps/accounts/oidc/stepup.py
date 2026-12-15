@@ -87,11 +87,15 @@ def _next_url(request) -> str:
 
 def stepup_redirect(request):
     """Send the user through the club login with a step-up request, then back."""
-    url = (
-        reverse("oidc_authentication_init")
-        + "?"
-        + urlencode({"stepup": "1", "next": _next_url(request)})
-    )
+    if request.session.get("sso_emergency"):
+        # The club app may be down (that is why the emergency account is used).
+        base, params = reverse("emergency_login"), {"next": _next_url(request)}
+    else:
+        base, params = (
+            reverse("oidc_authentication_init"),
+            {"stepup": "1", "next": _next_url(request)},
+        )
+    url = base + "?" + urlencode(params)
     if request.headers.get("HX-Request") == "true":
         from django_htmx.http import HttpResponseClientRedirect
 

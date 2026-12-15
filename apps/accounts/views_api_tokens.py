@@ -7,6 +7,7 @@ from django.views import View
 
 from apps.accounts.oidc.mfa import mfa_fresh
 from apps.accounts.oidc.mode import is_client_mode
+from apps.accounts.oidc.stepup import mfa_required
 from apps.accounts.permissions import AreaPermissionMixin
 from apps.api.models import PersonalAccessToken
 
@@ -41,7 +42,11 @@ class ApiTokenListView(AreaPermissionMixin, View):
         token, raw = PersonalAccessToken.issue(
             request.user,
             name=name,
-            mfa_verified=is_client_mode() and mfa_fresh(request.session),
+            mfa_verified=(
+                is_client_mode()
+                and mfa_fresh(request.session)
+                and mfa_required(request.user, "api_tokens", "use")
+            ),
         )
         response = render(
             request,

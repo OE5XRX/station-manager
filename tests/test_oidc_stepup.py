@@ -206,3 +206,36 @@ def test_terminal_ws_without_mfa_closed_4403(settings, fresh):
         await comm.disconnect()
 
     asyncio.run(scenario())
+
+
+def test_member_token_with_fresh_mfa_is_unverified_until_promoted(
+    client, client_settings, member_user, archive_url
+):
+    client.force_login(member_user)
+    _set_mfa(client)
+    assert client.post("/en/accounts/api-tokens/", {"name": "x"}).status_code == 200
+    token = PersonalAccessToken.objects.get(user=member_user)
+    assert token.mfa_verified is False
+
+
+def test_promoted_member_token_minted_with_mfa_does_not_pass_guarded_api(
+    client, client_settings, member_user, archive_url
+):
+    client.force_login(member_user)
+    _set_mfa(client)
+    raw = client.post("/en/accounts/api-tokens/", {"name": "x"}).context["raw_token"]
+    member_user.membership_level = User.MembershipLevel.ADMIN
+    member_user.save()
+    response = _bearer_post(archive_url, raw)
+    assert response.status_code == 403
+    assert response.json()["code"] == "mfa_required"
+
+
+def test_emergency_session_stepup_goes_to_emergency_login(client, client_settings, staff_user):
+    client.force_login(staff_user)
+    session = client.session
+    session["sso_emergency"] = True
+    session.save()
+    response = client.get(DEPLOY_URL)
+    assert response.status_code == 302
+    assert response["Location"] == f"/emergency-login/?next={NEXT}"

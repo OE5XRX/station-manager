@@ -57,3 +57,25 @@ def test_0029_reverse_restores_old_path(migrator):
     key = _stored(user.pk, NEW)
     migrator.apply_tested_migration([("accounts", "0028_provisioningevent")])
     assert SessionStore(key).load()["_auth_user_backend"] == OLD
+
+
+@pytest.mark.django_db(transaction=True)
+def test_0029_skips_expired_sessions(migrator):
+    migrator.apply_initial_migration([("accounts", "0028_provisioningevent")])
+    from datetime import timedelta
+
+    from django.contrib.sessions.models import Session
+    from django.utils import timezone
+
+    from apps.accounts.models import User
+
+    user = User.objects.create_user(username="OE0TST", password="pw-123456-abc")
+    live = _stored(user.pk, OLD)
+    dead = _stored(user.pk, OLD)
+    Session.objects.filter(session_key=dead).update(expire_date=timezone.now() - timedelta(days=1))
+
+    migrator.apply_tested_migration([("accounts", "0029_session_backend_path")])
+
+    assert SessionStore(live).load()["_auth_user_backend"] == NEW
+    row = Session.objects.get(session_key=dead)
+    assert SessionStore().decode(row.session_data)["_auth_user_backend"] == OLD

@@ -94,7 +94,7 @@ def _parse(payload: dict):
         return None
     seq = payload.get("seq")
     user = payload.get("user")
-    if isinstance(seq, bool) or not isinstance(seq, int) or seq < 0 or seq >= 2**63:
+    if isinstance(seq, bool) or not isinstance(seq, int) or seq < 1 or seq >= 2**63:
         return None
     if not isinstance(user, dict) or user.get("state") not in STATES:
         return None

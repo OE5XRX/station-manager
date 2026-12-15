@@ -208,7 +208,7 @@ def test_emergency_mfa_expires_after_12h(client, emergency):
     response = client.post(
         "/en/deployments/create/", {}, HTTP_REFERER="http://testserver/en/deployments/"
     )
-    assert response["Location"].startswith("/oidc/authenticate/?stepup=1")
+    assert response["Location"].startswith("/emergency-login/?next=")
 
 
 def test_emergency_logout_is_local(client, emergency):

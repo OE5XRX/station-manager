@@ -321,3 +321,11 @@ def test_oversize_body_413_without_content_length(rf, settings):
     request = rf.post("/oidc/provisioning/", data=b"x" * 70000, content_type="application/json")
     request.META.pop("CONTENT_LENGTH", None)
     assert ProvisioningPushView.as_view()(request).status_code == 413
+
+
+@pytest.mark.parametrize("seq", [0, -1])
+def test_seq_below_one_400(client, seq, caplog):
+    with caplog.at_level("WARNING"):
+        assert push(client, push_payload(seq=seq)).status_code == 400
+    assert not User.objects.filter(oidc_sub="1001").exists()
+    assert not ProvisioningEvent.objects.exists()
