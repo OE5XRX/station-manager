@@ -519,9 +519,27 @@ class AreaConsumerMixin:
         # error messages) follow the user's User.language. asyncio tasks spawned
         # while handling a frame (rechecks, timeouts) inherit the context.
         from apps.accounts.language import is_supported_language
+        from apps.accounts.oidc.sessions import (
+            SESSIONS_TERMINATED_TYPE,
+            WS_CLOSE_SESSION_TERMINATED,
+            user_group_name,
+        )
 
         user = self.scope.get("user")
-        language = getattr(user, "language", None) if user and user.is_authenticated else None
+        authenticated = bool(user and user.is_authenticated)
+        layer = getattr(self, "channel_layer", None)
+        mtype = message.get("type")
+        if authenticated and layer is not None:
+            if mtype == "websocket.connect":
+                # Before super(): a consumer that closes/denies during connect
+                # is still in the group, which disconnect's discard handles.
+                await layer.group_add(user_group_name(user.pk), self.channel_name)
+            elif mtype == "websocket.disconnect":
+                await layer.group_discard(user_group_name(user.pk), self.channel_name)
+        if mtype == SESSIONS_TERMINATED_TYPE:
+            await self.close(code=WS_CLOSE_SESSION_TERMINATED)
+            return
+        language = getattr(user, "language", None) if authenticated else None
         if not is_supported_language(language):
             await super().dispatch(message)
             return
