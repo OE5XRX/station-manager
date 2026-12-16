@@ -7,6 +7,7 @@ Retention step ``inactive_accounts_purged`` clears the personal data after
 unless it reactivates it.
 """
 
+import time
 from datetime import timedelta
 from decimal import Decimal
 
@@ -373,6 +374,33 @@ def test_restoring_a_soft_deleted_locked_account_keeps_clock():
     assert not user.is_active and user.deactivated_at == started
 
 
+def test_client_mode_soft_delete_and_restore_views_keep_clock_of_locked_account(settings):
+    from django.test import Client
+
+    from tests.oidc_helpers import client_mode
+
+    client_mode(settings)
+    admin = _person(membership_level=User.MembershipLevel.ADMIN)
+    user = _locked()
+    browser = Client()
+    browser.force_login(admin)
+    session = browser.session
+    session["sso_mfa_at"] = time.time()
+    session.save()
+
+    browser.post(reverse("accounts:user_soft_delete", kwargs={"pk": user.pk}))
+    user.refresh_from_db()
+    assert user.deleted_at is not None and not user.sso_locked
+    started = user.deactivated_at
+    assert started is not None
+    assert not PushSubscription.objects.filter(user=user).exists()
+
+    browser.post(reverse("accounts:user_restore", kwargs={"pk": user.pk}))
+    user.refresh_from_db()
+    assert user.deleted_at is None and not user.is_active
+    assert user.deactivated_at == started
+
+
 def test_locked_push_on_soft_deleted_account_keeps_clock():
     user = _deactivated(10, deleted_at=NOW - timedelta(days=10))
     apply_identity(_claims(user), state="locked", source="push")
@@ -689,7 +717,21 @@ def test_lock_backfill_resets_clock_of_locked_accounts(migrator):
             )
         return user
 
-    locked = inactive_user("inactive", "locked")
+    event_model = old_state.apps.get_model("accounts", "ProvisioningEvent")
+    locked = user_model.objects.create(
+        username=fake.unique.user_name(), is_active=False, deactivated_at=stamp, oidc_sub="17x"
+    )
+    # push.py records the (applied) event before apply_identity writes the audit row.
+    event_model.objects.create(
+        event_id=fake.uuid4(), sub="17x", seq=1, action="lock", outcome="applied"
+    )
+    for state in ("inactive", "locked"):
+        log_model.objects.create(
+            event_type="sso_synced",
+            target_user=locked,
+            message="Account synced via SSO (push)",
+            details={"source": "push", "state": state},
+        )
     left = inactive_user("locked", "inactive")
     local = inactive_user()
     deleted = inactive_user("locked", deleted_at=stamp)
@@ -701,7 +743,10 @@ def test_lock_backfill_resets_clock_of_locked_accounts(migrator):
     # Old code logged nothing for a locked→inactive push without other changes;
     # a later applied push makes the "locked" row untrustworthy.
     pushed_later = inactive_user("locked", oidc_sub=fake.uuid4())
-    event_model = old_state.apps.get_model("accounts", "ProvisioningEvent")
+    restored = inactive_user("locked")
+    log_model.objects.create(
+        event_type="user_restored", target_user=restored, message="User restored", details={}
+    )
     event_model.objects.create(
         event_id=fake.uuid4(),
         sub=pushed_later.oidc_sub,
@@ -718,6 +763,6 @@ def test_lock_backfill_resets_clock_of_locked_accounts(migrator):
     rows = {u.pk: u for u in user_model.objects.all()}
     assert rows[locked.pk].sso_locked and rows[locked.pk].deactivated_at is None
     assert rows[other_log.pk].sso_locked and rows[other_log.pk].deactivated_at is None
-    for untouched in (left, local, deleted, purged, pushed_later):
+    for untouched in (left, local, deleted, purged, pushed_later, restored):
         assert not rows[untouched.pk].sso_locked
         assert rows[untouched.pk].deactivated_at == stamp

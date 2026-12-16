@@ -129,7 +129,7 @@
               </div>
               <div class="stack-gap-2">
                 <span style="font-weight:600;color:var(--ink-0);">{{ u.username }}</span>
-                {% if is_admin_view or is_visible and not sso_client_mode %}
+                {% if is_admin_view or u.pk == request.user.pk or is_visible and not sso_client_mode %}
                   <span class="t-mono-sm t-muted">{{ u.get_full_name|default:"" }}</span>
                 {% endif %}
               </div>

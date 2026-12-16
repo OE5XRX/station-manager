@@ -305,10 +305,13 @@ def test_client_mode_list_hides_legacy_values(settings, people, viewer):
 def test_client_mode_member_list_hides_email(settings, people):
     client_mode(settings)
     html = _browser(people["member"]).get(reverse("accounts:user_list")).content.decode()
+    me = people["member"]
     for obj in people.values():
         assert obj.username in html
-        assert obj.email not in html
-        assert obj.get_full_name() not in html
+        if obj != me:
+            assert obj.email not in html
+            assert obj.get_full_name() not in html
+    assert me.get_full_name() in html  # own row: Self sees everything
     assert ">Email</th>" not in html
     assert ">Topology</th>" not in html
 

@@ -263,8 +263,9 @@ def _assignments_visible_to(qs, viewer):
       Applicant no view of any other user).
     - Everyone else sees their own rows plus rows of users who are
       directory-visible (``is_directory_visible``), active, not soft-deleted
-      and not Applicants. In SSO client mode only their own rows
-      (``visibility.profile_hidden_from_members``).
+      and not Applicants. In SSO client mode only their own rows: there
+      ``visibility.profile_hidden_from_members`` is true for every target, so
+      the per-target predicate collapses to ``is_client_mode()`` at query level.
     """
     if can(viewer, "users", "manage"):
         return qs

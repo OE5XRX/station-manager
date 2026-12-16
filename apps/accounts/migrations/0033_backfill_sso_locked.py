@@ -9,8 +9,9 @@ recent SSO audit entry carries ``state == "locked"`` the clock is reset and
 Best effort: the old code wrote no audit row for a locked→inactive push that
 changed nothing else, so the latest "locked" row can be stale. When an applied
 provisioning push for the account arrived after that row (events are kept 7 days),
-the account is left alone — the clock keeps running (the privacy-safe side). The
-next push for the account sets the state authoritatively either way.
+the account is left alone — the clock keeps running (the privacy-safe side); same
+after a later soft-delete or restore (a soft-delete drops the lock). The next push
+for the account sets the state authoritatively either way.
 """
 
 from django.db import migrations
@@ -36,7 +37,12 @@ def backfill(apps, schema_editor):
         later_push = ProvisioningEvent.objects.filter(
             sub__in={sub or str(pk), str(pk)}, outcome="applied", received_at__gt=last[1]
         )
-        if not later_push.exists():
+        later_delete = AccountAuditLog.objects.filter(
+            target_user_id=pk,
+            event_type__in=("user_soft_deleted", "user_restored"),
+            created_at__gt=last[1],
+        )
+        if not later_push.exists() and not later_delete.exists():
             locked.append(pk)
     User.objects.filter(pk__in=locked).update(sso_locked=True, deactivated_at=None)
 
