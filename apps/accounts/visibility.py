@@ -131,8 +131,10 @@ MINIMAL_DIRECTORY_FIELDS = frozenset(
 
 # Legacy local profile (Sub-Spec 1a). In SSO client mode the club app owns
 # profile data; these keys are hidden for EVERY audience (admin and self
-# included) — the values may still sit in the DB until the club sync clears
-# them, but the station-manager no longer shows them anywhere.
+# included) — the values may still sit in the DB until anonymisation or the
+# retention job clears them, but the directory (UI detail/list, users API) no
+# longer shows them.
+# Django's /admin/ (superusers only) still does — it is the low-level tool.
 LEGACY_PROFILE_FIELDS = frozenset(
     {
         "avatar",

@@ -407,20 +407,81 @@ def test_sso_user_named_like_emergency_account_is_purged(settings):
     assert User.objects.get(pk=linked.pk).username == f"anon-{linked.pk}"
 
 
-def test_username_clash_skips_only_that_user(django_capture_on_commit_callbacks):
+def test_username_clash_falls_back_to_suffixed_anon_name(django_capture_on_commit_callbacks):
     clash = _deactivated(400)
-    clash.avatar.save("a.jpg", ContentFile(b"jpeg"), save=True)
-    avatar = clash.avatar.name
-    ok = _deactivated(400)
     _person(username=f"anon-{clash.pk}")  # an active user already holds the name
     with django_capture_on_commit_callbacks(execute=True):
         result = run_retention(_cfg())
     assert result.errors == []
     assert result.counts["inactive_accounts_purged"] == 1
-    kept = User.objects.get(pk=clash.pk)
+    purged = User.objects.get(pk=clash.pk)
+    assert purged.personal_data_purged_at is not None
+    assert purged.username.startswith(f"anon-{clash.pk}-")
+
+
+def test_failing_account_is_isolated_and_surfaces_in_errors(
+    monkeypatch, django_capture_on_commit_callbacks
+):
+    from django.db import IntegrityError
+
+    bad = _deactivated(400)
+    bad.avatar.save("a.jpg", ContentFile(b"jpeg"), save=True)
+    avatar = bad.avatar.name
+    ok = _deactivated(400)
+    real = retention._purge_account
+
+    def flaky(cfg, pk):
+        if pk == bad.pk:
+            from django.db import transaction
+
+            with transaction.atomic():
+                user = User.objects.get(pk=pk)
+                clear_personal_data(user)
+                user.save()
+                raise IntegrityError("boom")
+        return real(cfg, pk)
+
+    monkeypatch.setattr(retention, "_purge_account", flaky)
+    with django_capture_on_commit_callbacks(execute=True):
+        result = run_retention(_cfg())
+    assert "inactive_accounts_purged" in result.errors
+    kept = User.objects.get(pk=bad.pk)
     assert kept.personal_data_purged_at is None and kept.avatar.name == avatar
     assert default_storage.exists(avatar)  # rolled back: file not deleted
     assert User.objects.get(pk=ok.pk).personal_data_purged_at is not None
+
+
+def test_avatar_delete_error_does_not_break_the_step(
+    monkeypatch, django_capture_on_commit_callbacks
+):
+    first = _deactivated(400)
+    first.avatar.save("a.jpg", ContentFile(b"jpeg"), save=True)
+    second = _deactivated(400)
+
+    calls = []
+
+    def broken(name):
+        calls.append(name)
+        raise OSError("storage down")
+
+    storage = first.avatar.storage
+    storage.exists("x")  # resolve the lazy default storage
+    monkeypatch.setattr(getattr(storage, "_wrapped", storage), "delete", broken)
+    with django_capture_on_commit_callbacks(execute=True):
+        result = run_retention(_cfg())
+    assert result.errors == []
+    assert result.counts["inactive_accounts_purged"] == 2
+    assert calls  # the failing delete really ran
+    assert User.objects.get(pk=second.pk).personal_data_purged_at is not None
+
+
+def test_purge_makes_password_unusable():
+    user = _deactivated(400)
+    user.set_password("old-secret-123")
+    user.save()
+    run_retention(_cfg())
+    user.refresh_from_db()
+    assert not user.has_usable_password()
 
 
 def test_soft_deleted_inactive_account_is_purged():

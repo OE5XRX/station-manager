@@ -497,12 +497,14 @@ def _inactive_accounts_purged(cfg, held):
 
     One transaction per account (re-checked under ``select_for_update``); a failing
     account (e.g. ``anon-<pk>`` already taken) is logged and skipped, the others
-    still run. Keyset pagination, so skipped accounts never loop.
+    still run, and the step then raises so it lands in ``RetentionResult.errors``.
+    Keyset pagination, so skipped accounts never loop.
     """
     qs = _inactive_accounts_qs(cfg, held)
     if not cfg.enforce:
         return qs.count()
     total = 0
+    failed = []
     last_pk = None
     while True:
         page = qs.order_by("pk")
@@ -510,13 +512,20 @@ def _inactive_accounts_purged(cfg, held):
             page = page.filter(pk__gt=last_pk)
         pks = list(page.values_list("pk", flat=True)[: cfg.batch_size])
         if not pks:
-            return total
+            break
         last_pk = pks[-1]
         for pk in pks:
             try:
                 total += _purge_account(cfg, pk)
             except IntegrityError:
                 logger.exception("retention: clearing personal data of user %s failed", pk)
+                failed.append(pk)
+    if failed:
+        # Surface in RetentionResult.errors (the others are already committed).
+        raise RuntimeError(
+            f"inactive_accounts_purged: {total} cleared, {len(failed)} failed: {failed[:20]}"
+        )
+    return total
 
 
 def run_retention(cfg: RetentionConfig) -> RetentionResult:

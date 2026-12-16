@@ -6,7 +6,12 @@ itself stays, so foreign keys (audit trail, station history) keep pointing at it
 only the identifying content goes.
 """
 
+import logging
+import secrets
+
 from django.db import transaction
+
+logger = logging.getLogger(__name__)
 
 #: Profile fields cleared together with names/e-mail (value = cleared value).
 PROFILE_FIELDS = {
@@ -33,10 +38,32 @@ def drop_push(user) -> None:
         user.push_subscriptions.all().delete()
 
 
-def clear_personal_data(user) -> None:
-    """Clear names, e-mail, profile, avatar file, OIDC groups and push of ``user``.
+def _anon_username(user) -> str:
+    """``anon-<pk>``, or ``anon-<pk>-<random>`` if an active account already holds it
+    (the prefix is not reserved), so the purge never fails on the unique constraint."""
+    from apps.accounts.models import User
 
-    Sets ``username = anon-<pk>``. Does **not** save the user — the caller saves
+    name = f"anon-{user.pk}"
+    taken = User.objects.filter(username=name, deleted_at__isnull=True).exclude(pk=user.pk)
+    if taken.exists():
+        name = f"{name}-{secrets.token_hex(4)}"
+    return name
+
+
+def _delete_file(storage, name) -> None:
+    # Runs after commit: a storage error must not escape into the caller (retention
+    # batch, SSO push response) — the row is already cleared, only the file is left.
+    try:
+        storage.delete(name)
+    except Exception:
+        logger.exception("purge: deleting avatar file %s failed", name)
+
+
+def clear_personal_data(user) -> None:
+    """Clear names, e-mail, profile, avatar file, OIDC groups, push and password of ``user``.
+
+    Sets ``username = anon-<pk>`` and an unusable password (a later reactivation
+    must not revive the old credentials). Does **not** save the user — the caller saves
     (inside its transaction) so it can combine this with its own field changes.
     The push subscriptions are deleted right away (same transaction); the avatar
     file only once the transaction commits, so a failed save (e.g. ``anon-<pk>``
@@ -44,8 +71,9 @@ def clear_personal_data(user) -> None:
     """
     if user.avatar:
         storage, name = user.avatar.storage, user.avatar.name
-        transaction.on_commit(lambda: storage.delete(name))
-    user.username = f"anon-{user.pk}"
+        transaction.on_commit(lambda: _delete_file(storage, name))
+    user.username = _anon_username(user)
+    user.set_unusable_password()
     user.first_name = user.last_name = ""
     user.email = ""
     for field, value in PROFILE_FIELDS.items():
