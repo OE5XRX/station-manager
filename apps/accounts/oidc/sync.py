@@ -121,7 +121,10 @@ def apply_identity(claims: dict, *, state: str, source: str, seq: int | None = N
 
         # An account emptied by the retention job stays empty until the club
         # reactivates it (an "active" push refills it; save() clears the markers).
-        keep_purged = not created and user.personal_data_purged_at and state != ACTIVE
+        # A soft-deleted account stays inactive even then (deleted_at guard below),
+        # so it must not be refilled either — the retention job would never see it again.
+        reactivated = state == ACTIVE and user.deleted_at is None
+        keep_purged = not created and user.personal_data_purged_at and not reactivated
 
         user.oidc_sub = sub
         if anonymised and not created:

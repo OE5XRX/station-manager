@@ -261,6 +261,23 @@ def test_active_push_after_purge_refills_and_clears_markers():
     assert user.deactivated_at is None and user.personal_data_purged_at is None
 
 
+def test_active_push_does_not_refill_purged_soft_deleted_account():
+    user = _deactivated(400)
+    user.deleted_at = NOW - timedelta(days=400)
+    user.save()
+    run_retention(_cfg())
+    user.refresh_from_db()
+    assert user.personal_data_purged_at is not None
+
+    claims = _claims(user, preferred_username=fake.unique.bothify("OE#???").upper())
+    apply_identity(claims, state="active", source="push")
+    user.refresh_from_db()
+    assert not user.is_active  # soft-deleted stays inactive
+    assert user.username.startswith(f"anon-{user.pk}")
+    assert (user.first_name, user.last_name, user.email) == ("", "", "")
+    assert user.personal_data_purged_at is not None
+
+
 # --- clear_personal_data ---------------------------------------------------------------
 
 
