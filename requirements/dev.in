@@ -2,7 +2,7 @@
 pytest>=8.0,<10.0
 pytest-django>=4.9,<5.0
 ruff>=0.8,<1.0
-django-debug-toolbar>=5.0,<9.0
+django-debug-toolbar>=9.0.0,<10.0
 # PyYAML is a transitive dep of station_agent.config; pulling it in here
 # lets the terminal-agent tests actually run under `.venv/bin/pytest`
 # instead of being skipped via pytest.importorskip.
@@ -20,7 +20,7 @@ pyserial>=3.5,<4.0
 # propagation is inconsistent across CI runners (some resolve it, some 404),
 # making the install flaky. 1.6.0 is what Dependabot proposed and installs
 # reliably. Drop the cap once 1.7.0 has fully propagated.
-django-test-migrations>=1.4,<1.7
+django-test-migrations>=1.7.0,<1.8
 # Station-side SSTV decoder (station_agent/sstv/decoder.py) needs numpy; dev/test
 # only — server code never imports the decoder, and the station image ships
 # python3-numpy itself.
