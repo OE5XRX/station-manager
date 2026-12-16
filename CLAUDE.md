@@ -145,11 +145,12 @@ Spec: `docs/superpowers/specs/2026-11-18-datenschutz-design.md` („Job für die
   `is_active` True→False `deactivated_at` (auch bei `update_fields` mit `is_active`), löscht alle Push-Abos und setzt
   `notify_channel` auf `EMAIL`; Reaktivierung löscht `deactivated_at` + `personal_data_purged_at`. Deshalb nie
   `QuerySet.update(is_active=…)` im App-Code. Schritt `inactive_accounts_purged`: nach `RETENTION_INACTIVE_ACCOUNT_DAYS`
-  (365) leert `apps/accounts/purge.clear_personal_data` Namen/E-Mail/Profil/Avatar/`oidc_groups`/Push
-  (`username = anon-<pk>`, Zeile + FKs bleiben), stempelt `personal_data_purged_at`, ein PII-freier Audit-Eintrag
+  (365) leert `apps/accounts/purge.clear_personal_data` Namen/E-Mail/Profil/Avatar/`oidc_groups`/Push und macht das
+  Passwort unbrauchbar (`username = anon-<pk>`, bei Kollision `anon-<pk>-<zufall>`; Zeile + FKs bleiben), stempelt `personal_data_purged_at`, ein PII-freier Audit-Eintrag
   `USER_PERSONAL_DATA_PURGED` je Konto; Legal Hold + Notfall-Account ausgenommen, ein Konto pro Transaktion.
   Derselbe Helfer anonymisiert im SSO-Push (eine Feldliste). Ein nicht-`active` SSO-Push befüllt ein gepurgtes Konto
-  **nicht** neu; erst ein `active`-Push reaktiviert und befüllt es.
+  **nicht** neu; erst ein `active`-Push auf ein nicht soft-gelöschtes Konto reaktiviert und befüllt es (soft-gelöscht:
+  erst nach Restore).
 - **Betrieb:** `manage.py enforce_retention [--dry-run] [--loop --interval 86400]`, eine Zählzeile pro Lauf;
   eigener Compose-Service `retention` in `docker-compose.yml` und `deploy/docker-compose.prod.yml` —
   das servers-Repo braucht ihn ebenfalls.

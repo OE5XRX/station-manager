@@ -25,6 +25,7 @@ from tests.oidc_helpers import client_mode
 pytestmark = pytest.mark.django_db
 
 fake = Faker("de_AT")
+fake.seed_instance(245)  # reproducible data (module-level, not the pytest fixture)
 
 LEGACY_KEYS = {
     "avatar",

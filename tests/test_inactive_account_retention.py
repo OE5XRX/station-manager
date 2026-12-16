@@ -25,6 +25,7 @@ from apps.audit.retention import RetentionConfig, run_retention
 from apps.webpush.models import PushSubscription
 
 fake = Faker("de_AT")
+fake.seed_instance(245)  # reproducible data (module-level, not the pytest fixture)
 NOW = timezone.now()
 pytestmark = pytest.mark.django_db
 
