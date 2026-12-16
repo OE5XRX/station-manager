@@ -16,6 +16,12 @@ Driven by ``manage.py enforce_retention`` (own compose service ``retention``).
   files go with their rows (``apps.sstv.signals``).
 - SSTV diagnostic recordings (admin-only RX audio) after ``SSTV_DIAG_RETENTION_DAYS``
   (default 14), pending/failed leftovers after 1 h.
+- Deactivated accounts: ``RETENTION_INACTIVE_ACCOUNT_DAYS`` (default 365) after
+  ``User.deactivated_at`` names, e-mail, profile, avatar, OIDC groups and push
+  subscriptions are cleared (``apps.accounts.purge.clear_personal_data``, username
+  ``anon-<pk>``); the row and its FKs stay, ``personal_data_purged_at`` is stamped and
+  one PII-free ``USER_PERSONAL_DATA_PURGED`` audit row is written per account. Held
+  users and the emergency account are skipped.
 """
 
 import logging
@@ -24,7 +30,7 @@ from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.core.management import call_command
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q, TextField
 from django.db.models.functions import Cast
 from django.utils import timezone
@@ -65,6 +71,10 @@ def _q_pii(field_name: str) -> Q:
     )
 
 
+# Upper bound for RETENTION_INACTIVE_ACCOUNT_DAYS (100 years, like the SSTV cap).
+INACTIVE_ACCOUNT_MAX_DAYS = 36_500
+
+
 @dataclass(frozen=True)
 class RetentionConfig:
     now: datetime
@@ -72,10 +82,15 @@ class RetentionConfig:
     ip_days: int
     enforce: bool
     batch_size: int
+    inactive_account_days: int = 365
 
     @property
     def audit_cutoff(self) -> datetime:
         return self.now - timedelta(days=self.audit_days)
+
+    @property
+    def inactive_account_cutoff(self) -> datetime:
+        return self.now - timedelta(days=self.inactive_account_days)
 
     @property
     def ip_cutoff(self) -> datetime:
@@ -92,6 +107,11 @@ class RetentionConfig:
             ip_days=max(1, int(settings.RETENTION_IP_DAYS)),
             enforce=bool(settings.RETENTION_ENFORCE) and not dry_run,
             batch_size=max(1, int(settings.RETENTION_BATCH_SIZE)),
+            # Capped so a huge value cannot overflow the datetime arithmetic.
+            inactive_account_days=min(
+                max(1, int(settings.RETENTION_INACTIVE_ACCOUNT_DAYS)),
+                INACTIVE_ACCOUNT_MAX_DAYS,
+            ),
         )
 
 
@@ -424,6 +444,81 @@ def _sstv_diagnostic_captures(cfg, held):
     return _apply(_exclude_held(qs, held, "created_by"), cfg)
 
 
+def _inactive_accounts_qs(cfg, held):
+    """Deactivated past the deadline, not yet purged; never held users or the
+    emergency account (``oidc.sync.is_emergency_account`` semantics)."""
+    from apps.accounts.models import User
+
+    qs = User.objects.filter(
+        is_active=False,
+        deactivated_at__lt=cfg.inactive_account_cutoff,
+        personal_data_purged_at__isnull=True,
+    )
+    emergency = settings.EMERGENCY_ADMIN_USERNAME
+    if emergency:
+        qs = qs.exclude(username=emergency, oidc_sub__isnull=True)
+    if held:
+        qs = qs.exclude(pk__in=held)
+    return qs
+
+
+def _purge_account(cfg, pk) -> bool:
+    """Clear one account in its own transaction; False if it no longer qualifies."""
+    from apps.accounts.models import AccountAuditLog, User
+    from apps.accounts.purge import clear_personal_data
+
+    with transaction.atomic():
+        user = (
+            User.objects.select_for_update()
+            .filter(
+                pk=pk,
+                is_active=False,
+                deactivated_at__lt=cfg.inactive_account_cutoff,
+                personal_data_purged_at__isnull=True,
+            )
+            .first()
+        )
+        if user is None:
+            return False
+        clear_personal_data(user)
+        user.personal_data_purged_at = cfg.now
+        user.save()
+        AccountAuditLog.log(
+            event_type=AccountAuditLog.EventType.USER_PERSONAL_DATA_PURGED,
+            target_user=user,
+            message="Personal data cleared after the retention period",
+            details={"days": cfg.inactive_account_days},
+        )
+    return True
+
+
+def _inactive_accounts_purged(cfg, held):
+    """Personal data of accounts deactivated longer than RETENTION_INACTIVE_ACCOUNT_DAYS.
+
+    One transaction per account (re-checked under ``select_for_update``); a failing
+    account (e.g. ``anon-<pk>`` already taken) is logged and skipped, the others
+    still run. Keyset pagination, so skipped accounts never loop.
+    """
+    qs = _inactive_accounts_qs(cfg, held)
+    if not cfg.enforce:
+        return qs.count()
+    total = 0
+    last_pk = None
+    while True:
+        page = qs.order_by("pk")
+        if last_pk is not None:
+            page = page.filter(pk__gt=last_pk)
+        pks = list(page.values_list("pk", flat=True)[: cfg.batch_size])
+        if not pks:
+            return total
+        last_pk = pks[-1]
+        for pk in pks:
+            try:
+                total += _purge_account(cfg, pk)
+            except IntegrityError:
+                logger.exception("retention: clearing personal data of user %s failed", pk)
+
+
 def run_retention(cfg: RetentionConfig) -> RetentionResult:
     # Resolved at call time (module globals), so tests can monkeypatch single steps.
     steps = (
@@ -446,6 +541,7 @@ def run_retention(cfg: RetentionConfig) -> RetentionResult:
         ("sstv_pictures", _sstv_pictures),
         ("sstv_stale_drafts", _sstv_stale_drafts),
         ("sstv_diagnostic_captures", _sstv_diagnostic_captures),
+        ("inactive_accounts_purged", _inactive_accounts_purged),
     )
     result = RetentionResult(enforce=cfg.enforce)
     held = held_user_ids()

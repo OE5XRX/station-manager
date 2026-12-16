@@ -39,6 +39,7 @@ CATEGORIES = [
     "sstv_pictures",
     "sstv_stale_drafts",
     "sstv_diagnostic_captures",
+    "inactive_accounts_purged",
 ]
 
 

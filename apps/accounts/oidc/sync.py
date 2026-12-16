@@ -4,21 +4,10 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 
 from apps.accounts.oidc.sessions import terminate_user_sessions
+from apps.accounts.purge import clear_personal_data
 
 ACTIVE = "active"
 LANGUAGES = {"de", "en"}
-#: Profile fields cleared when an account is anonymised.
-_PROFILE_FIELDS = {
-    "bio": "",
-    "avatar": "",
-    "qth_name": "",
-    "qrz_url": "",
-    "address": "",
-    "phone": "",
-    "latitude": None,
-    "longitude": None,
-    "locator": "",
-}
 #: Fields whose values must never appear in audit details.
 _PRIVATE_FIELDS = {"email", "first_name", "last_name"}
 
@@ -130,15 +119,15 @@ def apply_identity(claims: dict, *, state: str, source: str, seq: int | None = N
         # empty (contract §2); no separate marker exists, so detect it that way.
         anonymised = state == "inactive" and not preferred and not email
 
+        # An account emptied by the retention job stays empty until the club
+        # reactivates it (an "active" push refills it; save() clears the markers).
+        keep_purged = not created and user.personal_data_purged_at and state != ACTIVE
+
         user.oidc_sub = sub
         if anonymised and not created:
-            if user.avatar:
-                user.avatar.delete(save=False)
-            user.username = f"anon-{user.pk}"
-            user.first_name = user.last_name = ""
-            user.email = ""
-            for field, value in _PROFILE_FIELDS.items():
-                setattr(user, field, value)
+            clear_personal_data(user)
+        elif keep_purged:
+            groups = []
         else:
             if preferred:
                 user.username = _free_username(preferred, sub, user)

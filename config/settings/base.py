@@ -410,6 +410,10 @@ RETENTION_AUDIT_DAYS = int(os.environ.get("RETENTION_AUDIT_DAYS", "365"))
 RETENTION_IP_DAYS = int(os.environ.get("RETENTION_IP_DAYS", "90"))
 RETENTION_ENFORCE = os.environ.get("RETENTION_ENFORCE", "false").lower() == "true"
 RETENTION_BATCH_SIZE = int(os.environ.get("RETENTION_BATCH_SIZE", "1000"))
+# Deactivated accounts (User.deactivated_at) keep their personal data this many
+# days, then the retention step ``inactive_accounts_purged`` clears names, e-mail
+# and profile (the row and its FKs stay, username becomes anon-<pk>). < 1 counts as 1.
+RETENTION_INACTIVE_ACCOUNT_DAYS = int(os.environ.get("RETENTION_INACTIVE_ACCOUNT_DAYS", "365"))
 # SSTV diagnostic recordings (admin-only RX audio, SSTV spec §5.8) are deleted after
 # this many days (< 1 counts as 1).
 SSTV_DIAG_RETENTION_DAYS = int(os.environ.get("SSTV_DIAG_RETENTION_DAYS", "14"))

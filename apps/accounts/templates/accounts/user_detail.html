@@ -40,7 +40,7 @@
     </div>
     <h1 class="page-title">
       <div class="sb-avatar" style="width:48px;height:48px;line-height:48px;font-size:20px;">
-        {% if object.avatar %}<img src="{{ object.avatar.url }}" alt="{{ object.username }}">
+        {% if "avatar" in visible_fields and object.avatar %}<img src="{{ object.avatar.url }}" alt="{{ object.username }}">
         {% else %}{{ object.username|slice:":1"|upper }}{% endif %}
       </div>
       <span>{{ object.username }}</span>
@@ -239,7 +239,7 @@
               {% else %}<span class="pill pill-offline">{% translate "INACTIVE" %}</span>{% endif %}
             </dd>
           {% endif %}
-          {% if is_admin_view %}
+          {% if is_admin_view and "latitude" in visible_fields %}
             {% if object.latitude is not None or object.longitude is not None %}
               <dt>{% trans "Lat/Lon (debug)" %}</dt>
               <dd class="t-mono-sm t-muted">{{ object.latitude|unlocalize }}, {{ object.longitude|unlocalize }}</dd>
@@ -254,7 +254,7 @@
     </section>
 
     <aside class="stack-gap-14">
-      {% if object.avatar %}
+      {% if "avatar" in visible_fields and object.avatar %}
       <section class="panel">
         <div class="panel-body" style="text-align:center;">
           <img src="{{ object.avatar.url }}" alt="{{ object.username }}"
