@@ -25,3 +25,5 @@ django-test-migrations>=1.4,<1.7
 # only — server code never imports the decoder, and the station image ships
 # python3-numpy itself.
 numpy>=2.5.5,<3.0
+# Realistic personal test data for the privacy/retention tests.
+Faker>=40.0,<41.0
