@@ -159,24 +159,29 @@ def directory_visible_fields(viewer, target):
             render(target.phone)
 
     SSO client mode (read at runtime): ``LEGACY_PROFILE_FIELDS`` are removed
-    for every audience, and a Member no longer sees another member's
-    ``email`` (only Admin and the user themself do). A target's
-    ``is_directory_visible=False`` is still honoured (Member gets the minimal
-    set): it can only reduce what is shown, and silently publishing a profile
-    that its owner hid would be the riskier default. The flag is no longer
-    editable here in client mode.
+    for every audience, and a Member sees another member's callsign and role
+    only (``profile_hidden_from_members``) — name, e-mail and assignments
+    belong to the club app's member directory. Admin and the user themself
+    keep the rest.
     """
     visible = _directory_visible_fields(viewer, target)
     if not visible or not is_client_mode():
         return visible
-    visible = visible - LEGACY_PROFILE_FIELDS
-    if audience_for(viewer, target) == Audience.MEMBER:
-        visible = visible - {"email"}
-    return visible
+    return visible - LEGACY_PROFILE_FIELDS
+
+
+def profile_hidden_from_members(target):
+    """True when a Member viewer gets only the minimal set for ``target``.
+
+    Provider mode: the target's own ``is_directory_visible`` choice. SSO client
+    mode: always — the flag is no longer editable there, and the club app owns
+    the member directory.
+    """
+    return is_client_mode() or not target.is_directory_visible
 
 
 def _directory_visible_fields(viewer, target):
-    """Provider-mode field set (unchanged since Sub-Spec 1a)."""
+    """Field set before the client-mode legacy filter."""
     aud = audience_for(viewer, target)
     if aud is None:
         return frozenset()
@@ -188,7 +193,7 @@ def _directory_visible_fields(viewer, target):
         # Read-Only-Self-Variante des SSO-Sessions-Cards.
         return PUBLIC_PROFILE_FIELDS | PRIVATE_PROFILE_FIELDS | frozenset({"sso_sessions_self"})
     # Audience.MEMBER:
-    if not target.is_directory_visible:
+    if profile_hidden_from_members(target):
         return MINIMAL_DIRECTORY_FIELDS
     return PUBLIC_PROFILE_FIELDS
 

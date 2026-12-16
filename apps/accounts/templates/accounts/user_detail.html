@@ -121,12 +121,16 @@
 {% endif %}
 
 {# Empty-state shortcut for Member-viewing-invisible-target #}
-{% if is_member_view and not object.is_directory_visible %}
+{% if profile_hidden %}
   <section class="panel">
     <div class="panel-body">
       <div class="empty">
         <div class="empty-title">
-          {% trans "This member has hidden their profile from the directory." %}
+          {% if sso_client_mode %}
+            {% trans "Names and member profiles are in the club app's member directory." %}
+          {% else %}
+            {% trans "This member has hidden their profile from the directory." %}
+          {% endif %}
         </div>
       </div>
     </div>

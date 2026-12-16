@@ -876,6 +876,8 @@ class UserListView(AreaPermissionMixin, ListView):
         if role in valid_roles:
             qs = qs.filter(membership_level=role)
 
+        if not is_manager and is_client_mode():
+            return qs  # members see no topology column in client mode
         return qs.prefetch_related(
             "region_assignments__region",
             "station_assignments__station",
@@ -1424,7 +1426,8 @@ class UserDetailView(AreaPermissionMixin, DetailView):
       - Admin sees any user (incl. Applicants).
       - Self/Applicant sees own detail.
       - Member sees other Members (not Applicants), reduced fields when
-        the target has ``is_directory_visible=False``.
+        ``visibility.profile_hidden_from_members`` (hidden flag, or SSO
+        client mode).
       - Everyone else gets 404 (no existence-leak).
     """
 
@@ -1459,7 +1462,7 @@ class UserDetailView(AreaPermissionMixin, DetailView):
         return obj
 
     def get_context_data(self, **kwargs):
-        from .visibility import Audience, directory_visible_fields
+        from .visibility import Audience, directory_visible_fields, profile_hidden_from_members
 
         ctx = super().get_context_data(**kwargs)
         aud = self._audience
@@ -1467,6 +1470,7 @@ class UserDetailView(AreaPermissionMixin, DetailView):
         ctx["is_admin_view"] = aud == Audience.ADMIN
         ctx["is_self_view"] = aud in (Audience.SELF, Audience.APPLICANT)
         ctx["is_member_view"] = aud == Audience.MEMBER
+        ctx["profile_hidden"] = ctx["is_member_view"] and profile_hidden_from_members(self.object)
         # An admin's own page resolves to ADMIN (not SELF): the template needs
         # this to offer "Edit profile" instead of identity edit / soft-delete.
         ctx["is_own_detail"] = self.request.user.pk == self.object.pk

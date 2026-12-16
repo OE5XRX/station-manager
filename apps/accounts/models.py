@@ -224,6 +224,12 @@ class User(AbstractUser):
     # Bumped to invalidate every session of this user (see get_session_auth_hash).
     session_epoch = models.PositiveIntegerField(default=0, db_default=0)
 
+    # Set while the club app reports state "locked" (dunning/security lock): the
+    # account is inactive (no login, sessions ended) but the person is still a
+    # member — the storage-limitation clock does not run. Cleared on reactivation
+    # and soft-delete. No local deadline: membership is the club app's, and its
+    # "inactive" push (exit) starts the clock.
+    sso_locked = models.BooleanField(_("locked by the club app"), default=False, db_default=False)
     # Storage limitation (2026-12-16): set by save() on the is_active True→False
     # transition, cleared on reactivation. The retention step
     # ``inactive_accounts_purged`` clears the personal data
@@ -272,21 +278,30 @@ class User(AbstractUser):
         if update_fields is not None and "membership_level" in update_fields:
             touched |= {"is_staff", "is_superuser"}
         just_deactivated = False
-        # The active-state lifecycle only runs when is_active is (also) written.
-        if update_fields is None or "is_active" in update_fields:
-            if not self.is_active and self.deactivated_at is None:
+        # The active-state lifecycle only runs when is_active/sso_locked/deleted_at
+        # is (also) written.
+        if update_fields is None or {"is_active", "sso_locked", "deleted_at"} & set(update_fields):
+            # The lock flag only means something on an inactive, not soft-deleted
+            # account; dropping it on soft-delete keeps the clock running after a
+            # restore (client mode restores stay inactive until the club reactivates).
+            if self.sso_locked and (self.is_active or self.deleted_at is not None):
+                self.sso_locked = False
+                touched.add("sso_locked")
+            # A club lock is not a deactivation (still a member): no clock, push stays.
+            deactivated = not self.is_active and not self.sso_locked
+            if deactivated and self.deactivated_at is None:
                 # Push subscriptions go after the write (a new row has none);
                 # alerts fall back to e-mail.
                 self.deactivated_at = timezone.now()
                 self.notify_channel = self.NotifyChannel.EMAIL
                 touched |= {"deactivated_at", "notify_channel"}
                 just_deactivated = True
-            elif self.is_active and (
-                self.deactivated_at is not None or self.personal_data_purged_at is not None
-            ):
+            elif not deactivated and self.deactivated_at is not None:
                 self.deactivated_at = None
+                touched.add("deactivated_at")
+            if self.is_active and self.personal_data_purged_at is not None:
                 self.personal_data_purged_at = None
-                touched |= {"deactivated_at", "personal_data_purged_at"}
+                touched.add("personal_data_purged_at")
         if update_fields is not None and touched:
             kwargs["update_fields"] = {*update_fields, *touched}
         super().save(*args, **kwargs)

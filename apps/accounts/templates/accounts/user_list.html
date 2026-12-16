@@ -103,12 +103,13 @@
         <th>{% trans "Role" %}</th>
         {% comment %}
           SSO client mode: the club app owns profile data — no QTH column, no
-          uploaded avatars, and members do not see each other's email
-          (visibility.directory_visible_fields). Columns are dropped, not blanked.
+          uploaded avatars, and members see each other's callsign and role only:
+          no name, email or topology (visibility.profile_hidden_from_members).
+          Columns are dropped, not blanked.
         {% endcomment %}
         {% if is_admin_view or not sso_client_mode %}<th>{% trans "Email" %}</th>{% endif %}
         {% if is_member_view and not sso_client_mode %}<th>QTH</th>{% endif %}
-        <th>{% trans "Topology" %}</th>
+        {% if is_admin_view or not sso_client_mode %}<th>{% trans "Topology" %}</th>{% endif %}
         {% if is_admin_view %}
           <th>{% trans "Last login" %}</th>
           <th>{% trans "Status" %}</th>
@@ -128,7 +129,7 @@
               </div>
               <div class="stack-gap-2">
                 <span style="font-weight:600;color:var(--ink-0);">{{ u.username }}</span>
-                {% if is_admin_view or is_visible %}
+                {% if is_admin_view or u.pk == request.user.pk or is_visible and not sso_client_mode %}
                   <span class="t-mono-sm t-muted">{{ u.get_full_name|default:"" }}</span>
                 {% endif %}
               </div>
@@ -156,6 +157,7 @@
           {% if is_visible %}{{ u.qth_name|default:"—" }}{% else %}—{% endif %}
         </td>
         {% endif %}
+        {% if is_admin_view or not sso_client_mode %}
         <td data-label="{% trans 'Topology' %}">
           {% if is_admin_view or is_visible %}
             {% comment %}
@@ -167,6 +169,7 @@
             <span class="pill pill-muted">{{ u.region_assignments.all|length }}·{{ u.station_assignments.all|length }}</span>
           {% else %}—{% endif %}
         </td>
+        {% endif %}
         {% if is_admin_view %}
           <td class="t-mono-sm t-muted" data-label="{% trans 'Last login' %}">
             {% if u.last_login %}{{ u.last_login|date:"Y-m-d H:i" }}{% else %}{% trans "never" %}{% endif %}

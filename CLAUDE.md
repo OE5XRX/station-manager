@@ -142,8 +142,13 @@ Spec: `docs/superpowers/specs/2026-11-18-datenschutz-design.md` („Job für die
   filtern auf „Feld noch gesetzt“, sonst Endlosschleife im Batch-Loop.
 - **Legal-Hold-Hook:** `held_user_ids()` (heute leer) — Zeilen dieser User überspringen **beide** Fristen.
 - **Deaktivierte Konten** (Plan `2026-12-16-dsgvo-speicherbegrenzung.md`): `User.save()` setzt beim Übergang
-  `is_active` True→False `deactivated_at` (auch bei `update_fields` mit `is_active`), löscht alle Push-Abos und setzt
-  `notify_channel` auf `EMAIL`; Reaktivierung löscht `deactivated_at` + `personal_data_purged_at`. Deshalb nie
+  `is_active` True→False `deactivated_at` (auch bei `update_fields` mit `is_active`/`sso_locked`/`deleted_at`), löscht alle Push-Abos und setzt
+  `notify_channel` auf `EMAIL`; Reaktivierung löscht `deactivated_at` + `personal_data_purged_at`. **Sperre ≠ Deaktivierung:**
+  ein SSO-Push `locked` (Mahn-/Sicherheitssperre) setzt `sso_locked` — Sessions/WS enden, aber keine Frist, keine
+  Push-Löschung (ein gesperrtes Mitglied bleibt Mitglied); `inactive` oder Soft-Delete starten die Frist trotzdem
+  (Soft-Delete löscht `sso_locked`, ein Restore hält die Frist also nicht an), ein späteres `locked` hält sie wieder an
+  (nicht bei soft-gelöschten Konten). Keine lokale Frist für Dauer-Sperren: die Mitgliedschaft gehört der Vereins-App,
+  erst ihr `inactive`-Push (Austritt) startet die Frist. Deshalb nie
   `QuerySet.update(is_active=…)` im App-Code. Schritt `inactive_accounts_purged`: nach `RETENTION_INACTIVE_ACCOUNT_DAYS`
   (365) leert `apps/accounts/purge.clear_personal_data` Namen/E-Mail/Profil/Avatar/`oidc_groups`/Push und macht das
   Passwort unbrauchbar (`username = anon-<pk>`, bei Kollision `anon-<pk>-<zufall>`; Zeile + FKs bleiben), stempelt `personal_data_purged_at`, ein PII-freier Audit-Eintrag
@@ -276,6 +281,10 @@ Login läuft über die Vereins-App (OIDC); station-manager bleibt auf Wunsch wei
 - **Step-up-Frische:** gesendet wird `max_age = SSO_MFA_MAX_AGE - 300` (5 min Reserve gegen Uhren-Skew).
 - **Callback-Drossel:** 20 echte Token-Austausche je IP(/64) in 5 min; hinter einem geteilten NAT kann ein Angreifer mit eigenen gültigen States das Budget kurzzeitig aufbrauchen — bewusster Trade-off gegen Token-Endpunkt-Missbrauch.
 - **Rollback:** die neuen User-Felder haben `db_default`, damit INSERTs des Vorgänger-Releases weiter laufen; ein Zurückmigrieren hinter `0027` scheitert, sobald doppelte E-Mails existieren (der Unique-Constraint kommt zurück). Ein Code-Rollback aufs Vorgänger-Release loggt einmalig alle aus (die Sessions verweisen dann auf `EmergencyModelBackend`, das der alte Code nicht kennt); ein späteres Roll-forward führt `0029` nicht erneut aus — zwischenzeitlich auf dem alten Code angelegte Sessions zeigen auf `ModelBackend` und loggen erneut einmal aus.
+- **Benutzerverzeichnis:** Im Client-Modus sehen Mitglieder von anderen nur Rufzeichen + Rolle (Name/E-Mail/Zuweisungen
+  stehen im Verzeichnis der Vereins-App; `visibility.profile_hidden_from_members`, gilt für Liste, Detail, users- und
+  Assignment-API); Admin und Self sehen weiter alles außer dem Altprofil. Der Django-Admin (`/admin/`, nur Superuser)
+  zeigt das Altprofil bewusst weiter (Low-Level-Werkzeug, Non-Goal).
 - **Cutover:** `manage.py export_sso_accounts` (apps/sso) exportiert Accounts + Clients für den Import in die Vereins-App.
 - E2E-Referenz: `tests/test_oidc_e2e.py` (Push → Login → Step-up → Terminal-WS → Lock/4401 → Unlock → Back-Channel).
 

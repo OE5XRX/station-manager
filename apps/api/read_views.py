@@ -10,6 +10,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.viewsets import ReadOnlyModelViewSet
 
+from apps.accounts.oidc.mode import is_client_mode
 from apps.accounts.permissions import AreaPermission, Level, can, level_of
 from apps.accounts.visibility import audience_for, directory_queryset
 from apps.api.authentication import PersonalAccessTokenAuthentication
@@ -262,12 +263,14 @@ def _assignments_visible_to(qs, viewer):
       Applicant no view of any other user).
     - Everyone else sees their own rows plus rows of users who are
       directory-visible (``is_directory_visible``), active, not soft-deleted
-      and not Applicants.
+      and not Applicants. In SSO client mode only their own rows: there
+      ``visibility.profile_hidden_from_members`` is true for every target, so
+      the per-target predicate collapses to ``is_client_mode()`` at query level.
     """
     if can(viewer, "users", "manage"):
         return qs
     own = Q(user=viewer)
-    if level_of(viewer) == Level.APPLICANT:
+    if level_of(viewer) == Level.APPLICANT or is_client_mode():
         return qs.filter(own)
     visible = own | Q(
         user__is_directory_visible=True,
