@@ -224,6 +224,17 @@ class User(AbstractUser):
     # Bumped to invalidate every session of this user (see get_session_auth_hash).
     session_epoch = models.PositiveIntegerField(default=0, db_default=0)
 
+    # Storage limitation (2026-12-16): set by save() on the is_active True→False
+    # transition, cleared on reactivation. The retention step
+    # ``inactive_accounts_purged`` clears the personal data
+    # RETENTION_INACTIVE_ACCOUNT_DAYS after this and stamps personal_data_purged_at.
+    deactivated_at = models.DateTimeField(
+        _("deactivated at"), null=True, blank=True, db_index=True
+    )
+    personal_data_purged_at = models.DateTimeField(
+        _("personal data cleared at"), null=True, blank=True
+    )
+
     objects = UserManager()
 
     class Meta:
@@ -257,9 +268,30 @@ class User(AbstractUser):
         self.is_staff = derived
         self.is_superuser = derived
         update_fields = kwargs.get("update_fields")
+        touched = set()
         if update_fields is not None and "membership_level" in update_fields:
-            kwargs["update_fields"] = {*update_fields, "is_staff", "is_superuser"}
+            touched |= {"is_staff", "is_superuser"}
+        just_deactivated = False
+        # The active-state lifecycle only runs when is_active is (also) written.
+        if update_fields is None or "is_active" in update_fields:
+            if not self.is_active and self.deactivated_at is None:
+                # Push subscriptions go after the write (a new row has none);
+                # alerts fall back to e-mail.
+                self.deactivated_at = timezone.now()
+                self.notify_channel = self.NotifyChannel.EMAIL
+                touched |= {"deactivated_at", "notify_channel"}
+                just_deactivated = True
+            elif self.is_active and (
+                self.deactivated_at is not None or self.personal_data_purged_at is not None
+            ):
+                self.deactivated_at = None
+                self.personal_data_purged_at = None
+                touched |= {"deactivated_at", "personal_data_purged_at"}
+        if update_fields is not None and touched:
+            kwargs["update_fields"] = {*update_fields, *touched}
         super().save(*args, **kwargs)
+        if just_deactivated:
+            self.push_subscriptions.all().delete()
 
     def _get_session_auth_hash(self, secret=None):
         # Epoch 0 keeps Django's exact default so existing sessions survive the
@@ -340,6 +372,8 @@ class AccountAuditLog(models.Model):
         SSO_SYNCED = "sso_synced", _("SSO Account Synced")
         SESSIONS_TERMINATED = "sessions_terminated", _("Sessions Terminated")
         EMERGENCY_LOGIN = "emergency_login", _("Emergency Login")
+        # === Added in storage limitation (2026-12-16) ===
+        USER_PERSONAL_DATA_PURGED = "user_personal_data_purged", _("Personal Data Cleared")
 
     event_type = models.CharField(
         _("event type"),

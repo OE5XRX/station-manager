@@ -151,6 +151,8 @@ drf-spectacular-sidecar==2026.10.1
     # via
     #   -c requirements/base.txt
     #   -r requirements/base.in
+faker==40.69.0
+    # via -r requirements/dev.in
 frozenlist==1.8.0
     # via
     #   -c requirements/base.txt

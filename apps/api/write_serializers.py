@@ -9,6 +9,8 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from apps.accounts.models import User
+from apps.accounts.oidc.mode import is_client_mode
+from apps.accounts.visibility import LEGACY_PROFILE_FIELDS
 from apps.deployments.models import Deployment
 from apps.images.models import ImageRelease
 from apps.monitoring.models import AlertRule
@@ -75,6 +77,16 @@ class UserWriteSerializer(serializers.ModelSerializer):
         ]
         # email is read-only: cross-user email set = account-takeover vector.
         read_only_fields = ["id", "username", "date_joined", "email"]
+
+    def get_fields(self):
+        fields = super().get_fields()
+        if is_client_mode():
+            # SSO client mode: the club app owns the profile. The legacy local
+            # profile fields are neither writable (silently ignored on input)
+            # nor echoed back — same set the read side hides.
+            for name in LEGACY_PROFILE_FIELDS:
+                fields.pop(name, None)
+        return fields
 
     def validate(self, attrs):
         instance = self.instance

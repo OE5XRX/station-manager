@@ -11,6 +11,7 @@ import enum
 
 from django.contrib.auth import get_user_model
 
+from apps.accounts.oidc.mode import is_client_mode
 from apps.accounts.permissions import Level, can, level_of
 
 User = get_user_model()
@@ -128,13 +129,54 @@ MINIMAL_DIRECTORY_FIELDS = frozenset(
 )
 
 
+# Legacy local profile (Sub-Spec 1a). In SSO client mode the club app owns
+# profile data; these keys are hidden for EVERY audience (admin and self
+# included) — the values may still sit in the DB until anonymisation or the
+# retention job clears them, but the directory (UI detail/list, users API) no
+# longer shows them.
+# Django's /admin/ (superusers only) still does — it is the low-level tool.
+LEGACY_PROFILE_FIELDS = frozenset(
+    {
+        "avatar",
+        "bio",
+        "qth_name",
+        "qrz_url",
+        "locator",
+        "address",
+        "phone",
+        "latitude",
+        "longitude",
+        "is_directory_visible",
+    }
+)
+
+
 def directory_visible_fields(viewer, target):
     """Return the frozenset of concept-keys `viewer` may see on `target`.
 
     Templates / serializers consume this:
         if "phone" in visible_fields and target.phone:
             render(target.phone)
+
+    SSO client mode (read at runtime): ``LEGACY_PROFILE_FIELDS`` are removed
+    for every audience, and a Member no longer sees another member's
+    ``email`` (only Admin and the user themself do). A target's
+    ``is_directory_visible=False`` is still honoured (Member gets the minimal
+    set): it can only reduce what is shown, and silently publishing a profile
+    that its owner hid would be the riskier default. The flag is no longer
+    editable here in client mode.
     """
+    visible = _directory_visible_fields(viewer, target)
+    if not visible or not is_client_mode():
+        return visible
+    visible = visible - LEGACY_PROFILE_FIELDS
+    if audience_for(viewer, target) == Audience.MEMBER:
+        visible = visible - {"email"}
+    return visible
+
+
+def _directory_visible_fields(viewer, target):
+    """Provider-mode field set (unchanged since Sub-Spec 1a)."""
     aud = audience_for(viewer, target)
     if aud is None:
         return frozenset()

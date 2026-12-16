@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 00:00+0100\n"
+"POT-Creation-Date: 2026-12-16 18:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -99,8 +99,8 @@ msgstr "Ein anderer Benutzer hat bereits diese E-Mail-Adresse."
 #: apps/accounts/templates/accounts/user_confirm_soft_delete.html:26
 #: apps/accounts/templates/accounts/user_detail.html:140
 #: apps/accounts/templates/accounts/user_detail.html:210
-#: apps/accounts/templates/accounts/user_list.html:102
-#: apps/accounts/templates/accounts/user_list.html:142
+#: apps/accounts/templates/accounts/user_list.html:110
+#: apps/accounts/templates/accounts/user_list.html:151
 msgid "Email"
 msgstr "E-Mail"
 
@@ -157,22 +157,22 @@ msgid "How station alerts reach you: e-mail, push, or both."
 msgstr "Wie dich Stations-Alarme erreichen: per E-Mail, Push oder beides."
 
 #: apps/accounts/models.py:110
-#: apps/accounts/templates/accounts/user_list.html:84
+#: apps/accounts/templates/accounts/user_list.html:86
 msgid "Club applicant"
 msgstr "Vereins-Bewerber"
 
 #: apps/accounts/models.py:111
-#: apps/accounts/templates/accounts/user_list.html:86
+#: apps/accounts/templates/accounts/user_list.html:88
 msgid "Club member"
 msgstr "Vereins-Mitglied"
 
 #: apps/accounts/models.py:112
-#: apps/accounts/templates/accounts/user_list.html:87
+#: apps/accounts/templates/accounts/user_list.html:89
 msgid "Club staff"
 msgstr "Vereins-Staff"
 
 #: apps/accounts/models.py:113
-#: apps/accounts/templates/accounts/user_list.html:88
+#: apps/accounts/templates/accounts/user_list.html:90
 msgid "Club admin"
 msgstr "Vereins-Admin"
 
@@ -242,7 +242,15 @@ msgstr "bestätigte Version der Datenschutzerklärung"
 msgid "privacy policy acknowledged at"
 msgstr "Datenschutzerklärung zur Kenntnis genommen am"
 
-#: apps/accounts/models.py:230 apps/control/models.py:257 apps/sso/models.py:27
+#: apps/accounts/models.py:232
+msgid "deactivated at"
+msgstr "deaktiviert am"
+
+#: apps/accounts/models.py:235
+msgid "personal data cleared at"
+msgstr "personenbezogene Daten gelöscht am"
+
+#: apps/accounts/models.py:241 apps/control/models.py:257 apps/sso/models.py:27
 #: apps/sso/models.py:278 apps/sstv/models.py:67 apps/sstv/models.py:121
 #: apps/sstv/models.py:173 apps/stations/models.py:457
 #: apps/stations/models.py:662 apps/stations/models.py:715
@@ -250,184 +258,188 @@ msgstr "Datenschutzerklärung zur Kenntnis genommen am"
 msgid "user"
 msgstr "Benutzer"
 
-#: apps/accounts/models.py:231
+#: apps/accounts/models.py:242
 msgid "users"
 msgstr "Benutzer"
 
-#: apps/accounts/models.py:293
+#: apps/accounts/models.py:325
 msgid "Membership Promoted"
 msgstr "Mitgliedsstufe angehoben"
 
-#: apps/accounts/models.py:294
+#: apps/accounts/models.py:326
 msgid "Membership Demoted"
 msgstr "Mitgliedsstufe herabgesetzt"
 
-#: apps/accounts/models.py:295
+#: apps/accounts/models.py:327
 msgid "Region Assignment Created"
 msgstr "Regions-Zuweisung angelegt"
 
-#: apps/accounts/models.py:296
+#: apps/accounts/models.py:328
 msgid "Region Assignment Revoked"
 msgstr "Regions-Zuweisung widerrufen"
 
-#: apps/accounts/models.py:297
+#: apps/accounts/models.py:329
 msgid "Region Created"
 msgstr "Region angelegt"
 
-#: apps/accounts/models.py:298
+#: apps/accounts/models.py:330
 msgid "Region Updated"
 msgstr "Region aktualisiert"
 
-#: apps/accounts/models.py:299
+#: apps/accounts/models.py:331
 msgid "Region Deleted"
 msgstr "Region gelöscht"
 
-#: apps/accounts/models.py:301
+#: apps/accounts/models.py:333
 msgid "User Created"
 msgstr "Benutzer angelegt"
 
-#: apps/accounts/models.py:302
+#: apps/accounts/models.py:334
 msgid "User Updated"
 msgstr "Benutzer aktualisiert"
 
-#: apps/accounts/models.py:303
+#: apps/accounts/models.py:335
 msgid "User Deleted"
 msgstr "Benutzer gelöscht"
 
-#: apps/accounts/models.py:304
+#: apps/accounts/models.py:336
 msgid "User Activated"
 msgstr "Benutzer aktiviert"
 
-#: apps/accounts/models.py:305
+#: apps/accounts/models.py:337
 msgid "User Deactivated"
 msgstr "Benutzer deaktiviert"
 
-#: apps/accounts/models.py:306
+#: apps/accounts/models.py:338
 msgid "Password Changed"
 msgstr "Passwort geändert"
 
-#: apps/accounts/models.py:307 apps/stations/models.py:389
+#: apps/accounts/models.py:339 apps/stations/models.py:389
 msgid "Station Assignment Created"
 msgstr "Stations-Zuweisung angelegt"
 
-#: apps/accounts/models.py:308 apps/stations/models.py:390
+#: apps/accounts/models.py:340 apps/stations/models.py:390
 msgid "Station Assignment Revoked"
 msgstr "Stations-Zuweisung widerrufen"
 
-#: apps/accounts/models.py:309
+#: apps/accounts/models.py:341
 msgid "Station Assignment Updated"
 msgstr "Stations-Zuweisung aktualisiert"
 
-#: apps/accounts/models.py:310
+#: apps/accounts/models.py:342
 msgid "Region Assignment Updated"
 msgstr "Regions-Zuweisung aktualisiert"
 
-#: apps/accounts/models.py:312
+#: apps/accounts/models.py:344
 msgid "Welcome Token Sent"
 msgstr "Willkommens-Token gesendet"
 
-#: apps/accounts/models.py:313
+#: apps/accounts/models.py:345
 msgid "Password Reset Requested"
 msgstr "Passwort-Reset angefordert"
 
-#: apps/accounts/models.py:316
+#: apps/accounts/models.py:348
 msgid "Password Reset Rate Limited"
 msgstr "Passwort-Reset gedrosselt"
 
-#: apps/accounts/models.py:318
+#: apps/accounts/models.py:350
 msgid "Password Set From Token"
 msgstr "Passwort per Token gesetzt"
 
-#: apps/accounts/models.py:319
+#: apps/accounts/models.py:351
 msgid "Email Verify Requested"
 msgstr "E-Mail-Bestätigung angefordert"
 
-#: apps/accounts/models.py:320
+#: apps/accounts/models.py:352
 msgid "Email Verified"
 msgstr "E-Mail bestätigt"
 
-#: apps/accounts/models.py:326
+#: apps/accounts/models.py:358
 msgid "User Soft-Deleted"
 msgstr "Benutzer soft-gelöscht"
 
-#: apps/accounts/models.py:327
+#: apps/accounts/models.py:359
 msgid "User Restored"
 msgstr "Benutzer wiederhergestellt"
 
-#: apps/accounts/models.py:328
+#: apps/accounts/models.py:360
 msgid "User Hard-Purged"
 msgstr "Benutzer endgültig gelöscht"
 
-#: apps/accounts/models.py:330
+#: apps/accounts/models.py:362
 msgid "Config Changed"
 msgstr "Konfiguration geändert"
 
-#: apps/accounts/models.py:332
+#: apps/accounts/models.py:364
 msgid "Permission Denied"
 msgstr "Berechtigung verweigert"
 
-#: apps/accounts/models.py:334
+#: apps/accounts/models.py:366
 msgid "Repeater Changed"
 msgstr "Repeater geändert"
 
-#: apps/accounts/models.py:336
+#: apps/accounts/models.py:368
 msgid "Privacy Policy Acknowledged"
 msgstr "Datenschutzerklärung zur Kenntnis genommen"
 
-#: apps/accounts/models.py:338
+#: apps/accounts/models.py:370
 msgid "SSO Login"
 msgstr "SSO-Anmeldung"
 
-#: apps/accounts/models.py:339
+#: apps/accounts/models.py:371
 msgid "SSO Account Provisioned"
 msgstr "SSO-Konto angelegt"
 
-#: apps/accounts/models.py:340
+#: apps/accounts/models.py:372
 msgid "SSO Account Synced"
 msgstr "SSO-Konto synchronisiert"
 
-#: apps/accounts/models.py:341
+#: apps/accounts/models.py:373
 msgid "Sessions Terminated"
 msgstr "Sitzungen beendet"
 
-#: apps/accounts/models.py:342
+#: apps/accounts/models.py:374
 msgid "Emergency Login"
 msgstr "Notfall-Anmeldung"
 
-#: apps/accounts/models.py:345 apps/sso/models.py:90
+#: apps/accounts/models.py:376
+msgid "Personal Data Cleared"
+msgstr "Personenbezogene Daten gelöscht"
+
+#: apps/accounts/models.py:379 apps/sso/models.py:90
 #: apps/stations/models.py:444
 msgid "event type"
 msgstr "Ereignistyp"
 
-#: apps/accounts/models.py:355 apps/sso/models.py:100
+#: apps/accounts/models.py:389 apps/sso/models.py:100
 msgid "actor"
 msgstr "Akteur"
 
-#: apps/accounts/models.py:363 apps/sso/models.py:108
+#: apps/accounts/models.py:397 apps/sso/models.py:108
 msgid "target user"
 msgstr "Ziel-Benutzer"
 
-#: apps/accounts/models.py:371 apps/stations/models.py:32
+#: apps/accounts/models.py:405 apps/stations/models.py:32
 #: apps/stations/models.py:170 apps/stations/models.py:721
 msgid "region"
 msgstr "Region"
 
-#: apps/accounts/models.py:373 apps/monitoring/models.py:143
+#: apps/accounts/models.py:407 apps/monitoring/models.py:143
 #: apps/sso/models.py:117 apps/stations/models.py:349
 #: apps/stations/models.py:448
 msgid "message"
 msgstr "Nachricht"
 
-#: apps/accounts/models.py:374
+#: apps/accounts/models.py:408
 msgid "details"
 msgstr "Details"
 
-#: apps/accounts/models.py:375 apps/sso/models.py:118 apps/sso/models.py:303
+#: apps/accounts/models.py:409 apps/sso/models.py:118 apps/sso/models.py:303
 #: apps/stations/models.py:463
 msgid "IP address"
 msgstr "IP-Adresse"
 
-#: apps/accounts/models.py:376 apps/audio/models.py:51
+#: apps/accounts/models.py:410 apps/audio/models.py:51
 #: apps/control/models.py:54 apps/control/models.py:221
 #: apps/deployments/models.py:88 apps/images/models.py:227
 #: apps/module_firmware/models.py:34 apps/module_firmware/models.py:105
@@ -442,23 +454,23 @@ msgstr "IP-Adresse"
 msgid "created at"
 msgstr "erstellt am"
 
-#: apps/accounts/models.py:379
+#: apps/accounts/models.py:413
 msgid "account audit log"
 msgstr "Konto-Audit-Log"
 
-#: apps/accounts/models.py:380
+#: apps/accounts/models.py:414
 msgid "account audit logs"
 msgstr "Konto-Audit-Logs"
 
-#: apps/accounts/models.py:425
+#: apps/accounts/models.py:459
 msgid "Welcome (set initial password)"
 msgstr "Willkommen (erstes Passwort setzen)"
 
-#: apps/accounts/models.py:426
+#: apps/accounts/models.py:460
 msgid "Password reset"
 msgstr "Passwort zurücksetzen"
 
-#: apps/accounts/models.py:427
+#: apps/accounts/models.py:461
 msgid "Email verification"
 msgstr "E-Mail-Bestätigung"
 
@@ -797,7 +809,7 @@ msgid "Expires"
 msgstr "Läuft ab"
 
 #: apps/accounts/templates/accounts/_api_tokens_tab.html:56
-#: apps/accounts/templates/accounts/user_list.html:164
+#: apps/accounts/templates/accounts/user_list.html:174
 #: apps/module_firmware/templates/module_firmware/module_list.html:109
 #: apps/stations/templates/stations/_station_table.html:48
 msgid "never"
@@ -1368,8 +1380,8 @@ msgstr "Rufzeichen"
 #: apps/accounts/templates/accounts/profile.html:202
 #: apps/accounts/templates/accounts/user_confirm_soft_delete.html:27
 #: apps/accounts/templates/accounts/user_form.html:210
-#: apps/accounts/templates/accounts/user_list.html:101
-#: apps/accounts/templates/accounts/user_list.html:131
+#: apps/accounts/templates/accounts/user_list.html:103
+#: apps/accounts/templates/accounts/user_list.html:139
 msgid "Role"
 msgstr "Rolle"
 
@@ -1377,8 +1389,8 @@ msgstr "Rolle"
 #: apps/accounts/templates/accounts/user_detail.html:164
 #: apps/accounts/templates/accounts/user_detail.html:234
 #: apps/accounts/templates/accounts/user_form.html:208
-#: apps/accounts/templates/accounts/user_list.html:106
-#: apps/accounts/templates/accounts/user_list.html:163
+#: apps/accounts/templates/accounts/user_list.html:114
+#: apps/accounts/templates/accounts/user_list.html:173
 msgid "Last login"
 msgstr "Letzte Anmeldung"
 
@@ -1633,7 +1645,7 @@ msgstr "Verein"
 
 #: apps/accounts/templates/accounts/user_detail.html:38
 #: apps/accounts/templates/accounts/user_form.html:4
-#: apps/accounts/templates/accounts/user_list.html:100
+#: apps/accounts/templates/accounts/user_list.html:102
 #: apps/audit/templates/audit/_audit_table.html:12
 #: apps/audit/templates/audit/_audit_table.html:35
 #: apps/audit/templates/audit/_audit_table.html:56
@@ -1647,7 +1659,7 @@ msgstr "Benutzer"
 
 #: apps/accounts/templates/accounts/user_detail.html:72
 #: apps/accounts/templates/accounts/user_detail.html:240
-#: apps/accounts/templates/accounts/user_list.html:172
+#: apps/accounts/templates/accounts/user_list.html:182
 msgid "INACTIVE"
 msgstr "INAKTIV"
 
@@ -1724,7 +1736,7 @@ msgid "Audit"
 msgstr "Audit"
 
 #: apps/accounts/templates/accounts/user_detail.html:237
-#: apps/accounts/templates/accounts/user_list.html:56
+#: apps/accounts/templates/accounts/user_list.html:58
 #: apps/monitoring/templates/monitoring/_threshold_rule_fields.html:49
 #: apps/monitoring/templates/monitoring/alert_list.html:28
 #: apps/monitoring/templates/monitoring/alert_settings.html:37
@@ -1733,7 +1745,7 @@ msgid "Active"
 msgstr "Aktiv"
 
 #: apps/accounts/templates/accounts/user_detail.html:239
-#: apps/accounts/templates/accounts/user_list.html:170
+#: apps/accounts/templates/accounts/user_list.html:180
 msgid "ACTIVE"
 msgstr "AKTIV"
 
@@ -1754,8 +1766,8 @@ msgid "no"
 msgstr "nein"
 
 #: apps/accounts/templates/accounts/user_detail.html:269
-#: apps/accounts/templates/accounts/user_list.html:107
-#: apps/accounts/templates/accounts/user_list.html:166
+#: apps/accounts/templates/accounts/user_list.html:115
+#: apps/accounts/templates/accounts/user_list.html:176
 #: apps/dashboard/templates/dashboard/index.html:150
 #: apps/dashboard/templates/dashboard/index.html:166
 #: apps/deployments/templates/deployments/deployment_detail.html:87
@@ -1875,39 +1887,43 @@ msgstr ""
 "entfernen."
 
 #: apps/accounts/templates/accounts/user_list.html:33
+msgid "Club members and their roles."
+msgstr "Vereinsmitglieder und ihre Funktionen."
+
+#: apps/accounts/templates/accounts/user_list.html:35
 msgid "Club members with contact details and roles."
 msgstr "Vereinsmitglieder mit Kontaktdaten und Funktionen."
 
-#: apps/accounts/templates/accounts/user_list.html:43
+#: apps/accounts/templates/accounts/user_list.html:45
 msgid "New user"
 msgstr "Neuer Benutzer"
 
-#: apps/accounts/templates/accounts/user_list.html:61
+#: apps/accounts/templates/accounts/user_list.html:63
 msgid "Inactive"
 msgstr "Inaktiv"
 
-#: apps/accounts/templates/accounts/user_list.html:66
+#: apps/accounts/templates/accounts/user_list.html:68
 #: apps/stations/models.py:378
 msgid "Deleted"
 msgstr "Gelöscht"
 
-#: apps/accounts/templates/accounts/user_list.html:71
+#: apps/accounts/templates/accounts/user_list.html:73
 msgid "All"
 msgstr "Alle"
 
-#: apps/accounts/templates/accounts/user_list.html:79
+#: apps/accounts/templates/accounts/user_list.html:81
 msgid "Search callsign, email, name"
 msgstr "Rufzeichen, E-Mail, Name suchen"
 
-#: apps/accounts/templates/accounts/user_list.html:79
+#: apps/accounts/templates/accounts/user_list.html:81
 msgid "Search callsign"
 msgstr "Rufzeichen suchen"
 
-#: apps/accounts/templates/accounts/user_list.html:82
+#: apps/accounts/templates/accounts/user_list.html:84
 msgid "All roles"
 msgstr "Alle Rollen"
 
-#: apps/accounts/templates/accounts/user_list.html:90
+#: apps/accounts/templates/accounts/user_list.html:92
 #: apps/module_firmware/templates/module_firmware/convergence.html:69
 #: apps/module_firmware/templates/module_firmware/module_list.html:66
 #: apps/module_firmware/templates/module_firmware/release_list.html:55
@@ -1916,17 +1932,17 @@ msgstr "Alle Rollen"
 msgid "Filter"
 msgstr "Filtern"
 
-#: apps/accounts/templates/accounts/user_list.html:92
+#: apps/accounts/templates/accounts/user_list.html:94
 msgid "Reset"
 msgstr "Zurücksetzen"
 
-#: apps/accounts/templates/accounts/user_list.html:104
-#: apps/accounts/templates/accounts/user_list.html:150
+#: apps/accounts/templates/accounts/user_list.html:112
+#: apps/accounts/templates/accounts/user_list.html:160
 #: apps/stations/templates/stations/region_list.html:15
 msgid "Topology"
 msgstr "Topologie"
 
-#: apps/accounts/templates/accounts/user_list.html:168
+#: apps/accounts/templates/accounts/user_list.html:178
 #, python-format
 msgid "DELETED %(date)s"
 msgstr "GELÖSCHT %(date)s"
