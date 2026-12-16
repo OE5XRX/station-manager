@@ -3,8 +3,9 @@
 In client mode the club app is the source of profile data: the station-manager
 must no longer show address, phone, bio, QTH, QRZ URL, locator, coordinates,
 avatar or the directory-visibility flag — not to admins, not to the user
-themself, not to other members. Members additionally lose other members'
-e-mail. Provider mode (default) stays exactly as before.
+themself, not to other members. A member sees another member's callsign and
+role only (name, e-mail and assignments belong to the club app's directory).
+Provider mode (default) stays exactly as before.
 """
 
 import time
@@ -90,6 +91,20 @@ def people(db):
     }
 
 
+@pytest.fixture
+def assignments(people):
+    from apps.stations.models import Region, RegionAssignment, Station, StationAssignment
+
+    region = Region.objects.create(name=f"Region {fake.city()}", slug="region-dir")
+    station = Station.objects.create(
+        name=f"Station {fake.city()}", callsign="OE5DIR", region=region
+    )
+    for who in ("member", "peer"):
+        StationAssignment.objects.create(user=people[who], station=station, role="maintainer")
+        RegionAssignment.objects.create(user=people[who], region=region, role="manager")
+    return {"region": region, "station": station}
+
+
 def _browser(user):
     from django.test import Client
 
@@ -123,7 +138,10 @@ def test_client_mode_drops_legacy_keys_for_every_audience(settings, people, view
     visible = directory_visible_fields(people[viewer], people[target])
     assert visible
     assert LEGACY_KEYS.isdisjoint(visible)
-    assert {"username", "first_name", "last_name", "membership_level"} <= visible
+    if (viewer, target) == ("member", "peer"):
+        assert visible == {"username", "membership_level"}
+    else:
+        assert {"username", "first_name", "last_name", "membership_level"} <= visible
 
 
 def test_client_mode_member_does_not_see_peer_email(settings, people):
@@ -133,9 +151,10 @@ def test_client_mode_member_does_not_see_peer_email(settings, people):
     assert "email" in directory_visible_fields(people["admin"], people["peer"])
 
 
-def test_client_mode_hidden_peer_stays_minimal_without_avatar(settings, people):
+@pytest.mark.parametrize("directory_visible", [True, False])
+def test_client_mode_member_sees_peer_callsign_and_role_only(settings, people, directory_visible):
     client_mode(settings)
-    people["peer"].is_directory_visible = False
+    people["peer"].is_directory_visible = directory_visible
     people["peer"].save()
     assert directory_visible_fields(people["member"], people["peer"]) == frozenset(
         {"username", "membership_level"}
@@ -176,7 +195,36 @@ def test_client_mode_detail_member_does_not_see_peer_email(settings, people):
     html = _browser(people["member"]).get(reverse("accounts:user_detail", args=[peer.pk]))
     html = html.content.decode()
     assert peer.email not in html
-    assert peer.first_name in html
+    assert peer.get_full_name() not in html
+    assert peer.username in html and "Member" in html
+    assert "club app" in html
+    assert "This member has hidden their profile" not in html
+
+
+def test_client_mode_detail_member_does_not_see_peer_assignments(settings, people, assignments):
+    client_mode(settings)
+    peer = people["peer"]
+    html = _browser(people["member"]).get(reverse("accounts:user_detail", args=[peer.pk]))
+    html = html.content.decode()
+    assert assignments["station"].callsign not in html
+    assert assignments["region"].name not in html
+
+
+def test_client_mode_detail_admin_and_self_see_name_and_assignments(settings, people, assignments):
+    client_mode(settings)
+    peer = people["peer"]
+    html = _browser(people["admin"]).get(reverse("accounts:user_detail", args=[peer.pk]))
+    html = html.content.decode()
+    assert peer.get_full_name() in html and assignments["station"].callsign in html
+    html = _browser(peer).get(reverse("accounts:user_detail", args=[peer.pk])).content.decode()
+    assert peer.get_full_name() in html and assignments["station"].callsign in html
+
+
+def test_provider_mode_detail_member_sees_visible_peer_name_and_assignments(people, assignments):
+    peer = people["peer"]
+    html = _browser(people["member"]).get(reverse("accounts:user_detail", args=[peer.pk]))
+    html = html.content.decode()
+    assert peer.get_full_name() in html and assignments["station"].callsign in html
 
 
 def test_client_mode_detail_admin_and_self_still_see_email(settings, people):
@@ -258,9 +306,18 @@ def test_client_mode_member_list_hides_email(settings, people):
     client_mode(settings)
     html = _browser(people["member"]).get(reverse("accounts:user_list")).content.decode()
     for obj in people.values():
+        assert obj.username in html
         assert obj.email not in html
-        assert obj.first_name in html
+        assert obj.get_full_name() not in html
     assert ">Email</th>" not in html
+    assert ">Topology</th>" not in html
+
+
+def test_client_mode_admin_list_keeps_name_and_topology(settings, people, assignments):
+    client_mode(settings)
+    html = _browser(people["admin"]).get(reverse("accounts:user_list")).content.decode()
+    assert people["peer"].get_full_name() in html
+    assert ">Topology</th>" in html
 
 
 def test_client_mode_admin_list_keeps_email(settings, people):
@@ -273,6 +330,8 @@ def test_client_mode_admin_list_keeps_email(settings, people):
 def test_provider_mode_list_unchanged(people):
     html = _browser(people["member"]).get(reverse("accounts:user_list")).content.decode()
     peer = people["peer"]
+    assert peer.get_full_name() in html
+    assert ">Topology</th>" in html
     assert peer.email in html
     assert peer.qth_name in html
     assert peer.avatar.url in html
@@ -322,6 +381,31 @@ def test_client_mode_api_member_does_not_see_peer_email(settings, people):
     by_name = {r["username"]: r for r in rows}
     assert "email" not in by_name[peer.username]
     assert by_name[people["member"].username]["email"] == people["member"].email
+
+
+def test_client_mode_api_member_sees_peer_callsign_and_role_only(settings, people):
+    client_mode(settings)
+    peer = people["peer"]
+    data = _api(people["member"]).get(f"/api/v1/users/{peer.pk}/").data
+    assert data["username"] == peer.username
+    assert data["membership_level"] == peer.membership_level
+    for key in ("first_name", "last_name", "email"):
+        assert key not in data
+
+
+@pytest.mark.parametrize("url", ["station-assignments", "region-assignments"])
+def test_client_mode_api_member_sees_own_assignments_only(settings, people, assignments, url):
+    client_mode(settings)
+    rows = _api(people["member"]).get(f"/api/v1/{url}/").data["results"]
+    assert {r["user"] for r in rows} == {people["member"].pk}
+    rows = _api(people["admin"]).get(f"/api/v1/{url}/").data["results"]
+    assert {r["user"] for r in rows} == {people["member"].pk, people["peer"].pk}
+
+
+@pytest.mark.parametrize("url", ["station-assignments", "region-assignments"])
+def test_provider_mode_api_member_sees_visible_peer_assignments(people, assignments, url):
+    rows = _api(people["member"]).get(f"/api/v1/{url}/").data["results"]
+    assert {r["user"] for r in rows} == {people["member"].pk, people["peer"].pk}
 
 
 def test_provider_mode_api_unchanged(people):

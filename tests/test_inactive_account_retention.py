@@ -233,19 +233,22 @@ def test_sso_anonymise_push_uses_helper(django_capture_on_commit_callbacks):
     assert not PushSubscription.objects.filter(user=user).exists()
 
 
-def test_inactive_push_after_purge_does_not_refill():
+@pytest.mark.parametrize("state", ["inactive", "locked"])
+def test_non_active_push_after_purge_does_not_refill(state):
     user = _deactivated(400)
     run_retention(_cfg())
     user.refresh_from_db()
     assert user.personal_data_purged_at is not None
 
     claims = _claims(user, preferred_username=fake.unique.bothify("OE#???").upper())
-    apply_identity(claims, state="locked", source="push")
+    apply_identity(claims, state=state, source="push")
     user.refresh_from_db()
     assert user.username == f"anon-{user.pk}"
     assert (user.first_name, user.last_name, user.email) == ("", "", "")
     assert user.oidc_groups == []
-    assert user.personal_data_purged_at is not None and user.deactivated_at is not None
+    assert user.personal_data_purged_at is not None
+    # A lock means "still a member": the clock stops, but nothing is refilled.
+    assert (user.deactivated_at is None) == (state == "locked")
     for value in (claims["preferred_username"], claims["email"], claims["given_name"]):
         assert value not in str(list(AccountAuditLog.objects.values("message", "details")))
 
@@ -277,6 +280,93 @@ def test_active_push_does_not_refill_purged_soft_deleted_account():
     assert user.username.startswith(f"anon-{user.pk}")
     assert (user.first_name, user.last_name, user.email) == ("", "", "")
     assert user.personal_data_purged_at is not None
+
+
+# --- lock (Sperre) is not a deactivation ------------------------------------------------
+
+
+def _locked(**over):
+    user = _person(notify_channel=User.NotifyChannel.BOTH, **over)
+    _subscribe(user)
+    apply_identity(_claims(user), state="locked", source="push")
+    user.refresh_from_db()
+    return user
+
+
+def test_locked_push_ends_sessions_but_keeps_push_and_clock():
+    user = _person(notify_channel=User.NotifyChannel.BOTH)
+    _subscribe(user)
+    epoch = user.session_epoch
+    apply_identity(_claims(user), state="locked", source="push")
+    user.refresh_from_db()
+    assert not user.is_active and user.sso_locked
+    assert user.session_epoch != epoch
+    assert user.deactivated_at is None
+    assert user.notify_channel == User.NotifyChannel.BOTH
+    assert PushSubscription.objects.filter(user=user).count() == 2
+
+
+def test_locked_account_is_never_purged():
+    _locked()
+    result = run_retention(_cfg(now=timezone.now() + timedelta(days=800)))
+    assert result.counts["inactive_accounts_purged"] == 0
+    assert not User.objects.filter(personal_data_purged_at__isnull=False).exists()
+
+
+def test_inactive_push_after_lock_starts_clock_and_is_audited():
+    user = _locked()
+    apply_identity(_claims(user), state="inactive", source="push")
+    user.refresh_from_db()
+    assert not user.sso_locked and user.deactivated_at is not None
+    assert user.notify_channel == User.NotifyChannel.EMAIL
+    assert not PushSubscription.objects.filter(user=user).exists()
+    # The lock backfill (0033) reads the latest audit entry carrying a state.
+    last = (
+        AccountAuditLog.objects.filter(target_user=user, details__has_key="state")
+        .order_by("-created_at", "-pk")
+        .first()
+    )
+    assert last.details["state"] == "inactive"
+
+
+def test_lock_after_deactivation_stops_clock():
+    user = _person()
+    apply_identity(_claims(user), state="inactive", source="push")
+    apply_identity(_claims(user), state="locked", source="push")
+    user.refresh_from_db()
+    assert user.sso_locked and not user.is_active and user.deactivated_at is None
+
+
+def test_unlock_clears_lock_flag():
+    user = _locked()
+    apply_identity(_claims(user), state="active", source="push")
+    user.refresh_from_db()
+    assert user.is_active and not user.sso_locked and user.deactivated_at is None
+    assert PushSubscription.objects.filter(user=user).count() == 2
+
+
+def test_soft_deleting_a_locked_account_starts_clock():
+    user = _locked()
+    user.deleted_at = timezone.now()
+    user.save(update_fields=["deleted_at"])
+    user.refresh_from_db()
+    assert user.deactivated_at is not None
+    assert not PushSubscription.objects.filter(user=user).exists()
+
+
+def test_locked_push_on_soft_deleted_account_keeps_clock():
+    user = _deactivated(10, deleted_at=NOW - timedelta(days=10))
+    apply_identity(_claims(user), state="locked", source="push")
+    user.refresh_from_db()
+    assert user.deactivated_at == NOW - timedelta(days=10)
+
+
+def test_local_activation_clears_lock_flag():
+    user = _locked()
+    user.is_active = True
+    user.save(update_fields=["is_active"])
+    user.refresh_from_db()
+    assert not user.sso_locked
 
 
 # --- clear_personal_data ---------------------------------------------------------------
@@ -558,3 +648,43 @@ def test_backfill_migration(migrator):
     assert not sub_model.objects.filter(user_id=inactive.pk).exists()
     assert active.deactivated_at is None and active.notify_channel == "both"
     assert sub_model.objects.filter(user_id=active.pk).count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_lock_backfill_resets_clock_of_locked_accounts(migrator):
+    old_state = migrator.apply_initial_migration([("accounts", "0032_user_sso_locked")])
+    user_model = old_state.apps.get_model("accounts", "User")
+    log_model = old_state.apps.get_model("accounts", "AccountAuditLog")
+    stamp = timezone.now() - timedelta(days=3)
+
+    def inactive_user(*states, **over):
+        user = user_model.objects.create(
+            username=fake.unique.user_name(), is_active=False, deactivated_at=stamp, **over
+        )
+        for state in states:
+            log_model.objects.create(
+                event_type="sso_synced",
+                target_user=user,
+                message="Account synced via SSO (push)",
+                details={"source": "push", "state": state},
+            )
+        return user
+
+    locked = inactive_user("inactive", "locked")
+    left = inactive_user("locked", "inactive")
+    local = inactive_user()
+    deleted = inactive_user("locked", deleted_at=stamp)
+    purged = inactive_user("locked", personal_data_purged_at=stamp)
+    other_log = inactive_user("locked")
+    log_model.objects.create(
+        event_type="user_updated", target_user=other_log, message="Profile updated", details={}
+    )
+
+    new_state = migrator.apply_tested_migration([("accounts", "0033_backfill_sso_locked")])
+    user_model = new_state.apps.get_model("accounts", "User")
+    rows = {u.pk: u for u in user_model.objects.all()}
+    assert rows[locked.pk].sso_locked and rows[locked.pk].deactivated_at is None
+    assert rows[other_log.pk].sso_locked and rows[other_log.pk].deactivated_at is None
+    for untouched in (left, local, deleted, purged):
+        assert not rows[untouched.pk].sso_locked
+        assert rows[untouched.pk].deactivated_at == stamp

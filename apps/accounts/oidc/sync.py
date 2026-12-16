@@ -7,6 +7,7 @@ from apps.accounts.oidc.sessions import terminate_user_sessions
 from apps.accounts.purge import clear_personal_data
 
 ACTIVE = "active"
+LOCKED = "locked"
 LANGUAGES = {"de", "en"}
 #: Fields whose values must never appear in audit details.
 _PRIVATE_FIELDS = {"email", "first_name", "last_name"}
@@ -144,6 +145,7 @@ def apply_identity(claims: dict, *, state: str, source: str, seq: int | None = N
         user.is_club_member = "member" in groups
         user.membership_level = membership_level_for(user)
         user.is_active = state == ACTIVE and user.deleted_at is None
+        user.sso_locked = state == LOCKED
         if created:
             try:
                 with transaction.atomic():
@@ -208,4 +210,5 @@ def _snapshot(user) -> dict:
         "oidc_groups": list(user.oidc_groups),
         "membership_level": user.membership_level,
         "is_active": user.is_active,
+        "sso_locked": user.sso_locked,
     }
