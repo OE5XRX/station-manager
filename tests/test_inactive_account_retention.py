@@ -335,6 +335,12 @@ def test_lock_after_deactivation_stops_clock():
     apply_identity(_claims(user), state="locked", source="push")
     user.refresh_from_db()
     assert user.sso_locked and not user.is_active and user.deactivated_at is None
+    last = (
+        AccountAuditLog.objects.filter(target_user=user, details__has_key="state")
+        .order_by("-created_at", "-pk")
+        .first()
+    )
+    assert last.details["state"] == "locked"
 
 
 def test_unlock_clears_lock_flag():
@@ -352,6 +358,19 @@ def test_soft_deleting_a_locked_account_starts_clock():
     user.refresh_from_db()
     assert user.deactivated_at is not None
     assert not PushSubscription.objects.filter(user=user).exists()
+
+
+def test_restoring_a_soft_deleted_locked_account_keeps_clock():
+    user = _locked()
+    user.deleted_at = timezone.now()
+    user.save(update_fields=["deleted_at"])
+    started = User.objects.get(pk=user.pk).deactivated_at
+    user.refresh_from_db()
+    assert not user.sso_locked
+    user.deleted_at = None
+    user.save(update_fields=["deleted_at"])  # client-mode restore: stays inactive
+    user.refresh_from_db()
+    assert not user.is_active and user.deactivated_at == started
 
 
 def test_locked_push_on_soft_deleted_account_keeps_clock():
@@ -679,12 +698,26 @@ def test_lock_backfill_resets_clock_of_locked_accounts(migrator):
     log_model.objects.create(
         event_type="user_updated", target_user=other_log, message="Profile updated", details={}
     )
+    # Old code logged nothing for a locked→inactive push without other changes;
+    # a later applied push makes the "locked" row untrustworthy.
+    pushed_later = inactive_user("locked", oidc_sub=fake.uuid4())
+    event_model = old_state.apps.get_model("accounts", "ProvisioningEvent")
+    event_model.objects.create(
+        event_id=fake.uuid4(),
+        sub=pushed_later.oidc_sub,
+        seq=9,
+        action="deactivate",
+        outcome="applied",
+    )
+    event_model.objects.create(
+        event_id=fake.uuid4(), sub=str(locked.pk), seq=1, action="lock", outcome="stale"
+    )
 
     new_state = migrator.apply_tested_migration([("accounts", "0033_backfill_sso_locked")])
     user_model = new_state.apps.get_model("accounts", "User")
     rows = {u.pk: u for u in user_model.objects.all()}
     assert rows[locked.pk].sso_locked and rows[locked.pk].deactivated_at is None
     assert rows[other_log.pk].sso_locked and rows[other_log.pk].deactivated_at is None
-    for untouched in (left, local, deleted, purged):
+    for untouched in (left, local, deleted, purged, pushed_later):
         assert not rows[untouched.pk].sso_locked
         assert rows[untouched.pk].deactivated_at == stamp

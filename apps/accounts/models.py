@@ -226,7 +226,9 @@ class User(AbstractUser):
 
     # Set while the club app reports state "locked" (dunning/security lock): the
     # account is inactive (no login, sessions ended) but the person is still a
-    # member — the storage-limitation clock does not run. Cleared on reactivation.
+    # member — the storage-limitation clock does not run. Cleared on reactivation
+    # and soft-delete. No local deadline: membership is the club app's, and its
+    # "inactive" push (exit) starts the clock.
     sso_locked = models.BooleanField(_("locked by the club app"), default=False, db_default=False)
     # Storage limitation (2026-12-16): set by save() on the is_active True→False
     # transition, cleared on reactivation. The retention step
@@ -279,12 +281,14 @@ class User(AbstractUser):
         # The active-state lifecycle only runs when is_active/sso_locked/deleted_at
         # is (also) written.
         if update_fields is None or {"is_active", "sso_locked", "deleted_at"} & set(update_fields):
-            if self.is_active and self.sso_locked:
+            # The lock flag only means something on an inactive, not soft-deleted
+            # account; dropping it on soft-delete keeps the clock running after a
+            # restore (client mode restores stay inactive until the club reactivates).
+            if self.sso_locked and (self.is_active or self.deleted_at is not None):
                 self.sso_locked = False
                 touched.add("sso_locked")
             # A club lock is not a deactivation (still a member): no clock, push stays.
-            # A soft-deleted account is deactivated regardless of a lock.
-            deactivated = not self.is_active and not (self.sso_locked and self.deleted_at is None)
+            deactivated = not self.is_active and not self.sso_locked
             if deactivated and self.deactivated_at is None:
                 # Push subscriptions go after the write (a new row has none);
                 # alerts fall back to e-mail.

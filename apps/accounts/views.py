@@ -876,6 +876,8 @@ class UserListView(AreaPermissionMixin, ListView):
         if role in valid_roles:
             qs = qs.filter(membership_level=role)
 
+        if not is_manager and is_client_mode():
+            return qs  # members see no topology column in client mode
         return qs.prefetch_related(
             "region_assignments__region",
             "station_assignments__station",

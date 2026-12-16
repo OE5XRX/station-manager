@@ -145,8 +145,10 @@ Spec: `docs/superpowers/specs/2026-11-18-datenschutz-design.md` („Job für die
   `is_active` True→False `deactivated_at` (auch bei `update_fields` mit `is_active`/`sso_locked`/`deleted_at`), löscht alle Push-Abos und setzt
   `notify_channel` auf `EMAIL`; Reaktivierung löscht `deactivated_at` + `personal_data_purged_at`. **Sperre ≠ Deaktivierung:**
   ein SSO-Push `locked` (Mahn-/Sicherheitssperre) setzt `sso_locked` — Sessions/WS enden, aber keine Frist, keine
-  Push-Löschung (ein gesperrtes Mitglied bleibt Mitglied); `inactive` oder Soft-Delete starten die Frist trotzdem,
-  ein späteres `locked` hält sie wieder an (nicht bei soft-gelöschten Konten). Deshalb nie
+  Push-Löschung (ein gesperrtes Mitglied bleibt Mitglied); `inactive` oder Soft-Delete starten die Frist trotzdem
+  (Soft-Delete löscht `sso_locked`, ein Restore hält die Frist also nicht an), ein späteres `locked` hält sie wieder an
+  (nicht bei soft-gelöschten Konten). Keine lokale Frist für Dauer-Sperren: die Mitgliedschaft gehört der Vereins-App,
+  erst ihr `inactive`-Push (Austritt) startet die Frist. Deshalb nie
   `QuerySet.update(is_active=…)` im App-Code. Schritt `inactive_accounts_purged`: nach `RETENTION_INACTIVE_ACCOUNT_DAYS`
   (365) leert `apps/accounts/purge.clear_personal_data` Namen/E-Mail/Profil/Avatar/`oidc_groups`/Push und macht das
   Passwort unbrauchbar (`username = anon-<pk>`, bei Kollision `anon-<pk>-<zufall>`; Zeile + FKs bleiben), stempelt `personal_data_purged_at`, ein PII-freier Audit-Eintrag
