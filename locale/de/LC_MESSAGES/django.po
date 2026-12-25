@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 19:55+0100\n"
+"POT-Creation-Date: 2026-12-26 00:16+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -21,7 +21,6 @@ msgstr ""
 #: apps/accounts/admin.py:21 apps/accounts/admin.py:43
 #: apps/accounts/templates/accounts/auth_base.html:23
 #: apps/accounts/templates/accounts/login.html:23
-#: apps/accounts/templates/accounts/privacy_ack.html:20
 #: templates/includes/sidebar.html:7
 msgid "Station Manager"
 msgstr "Station Manager"
@@ -124,11 +123,11 @@ msgstr ""
 msgid "A user with that username already exists."
 msgstr "Es gibt bereits einen Benutzer mit diesem Benutzernamen."
 
-#: apps/accounts/models.py:86 config/settings/base.py:215
+#: apps/accounts/models.py:86 config/settings/base.py:210
 msgid "English"
 msgstr "Englisch"
 
-#: apps/accounts/models.py:87 config/settings/base.py:216
+#: apps/accounts/models.py:87 config/settings/base.py:211
 msgid "German"
 msgstr "Deutsch"
 
@@ -234,27 +233,27 @@ msgstr ""
 msgid "Admin who triggered the soft-delete (SET_NULL on cascade)."
 msgstr "Admin, der das Soft-Delete ausgelöst hat (SET_NULL bei Kaskade)."
 
-#: apps/accounts/models.py:209
+#: apps/accounts/models.py:208
 msgid "acknowledged privacy policy version"
 msgstr "bestätigte Version der Datenschutzerklärung"
 
-#: apps/accounts/models.py:213
+#: apps/accounts/models.py:212
 msgid "privacy policy acknowledged at"
 msgstr "Datenschutzerklärung zur Kenntnis genommen am"
 
-#: apps/accounts/models.py:230
+#: apps/accounts/models.py:231
 msgid "locked by the club app"
 msgstr "von der Vereins-App gesperrt"
 
-#: apps/accounts/models.py:236
+#: apps/accounts/models.py:237
 msgid "deactivated at"
 msgstr "deaktiviert am"
 
-#: apps/accounts/models.py:239
+#: apps/accounts/models.py:240
 msgid "personal data cleared at"
 msgstr "personenbezogene Daten gelöscht am"
 
-#: apps/accounts/models.py:245 apps/control/models.py:257 apps/sso/models.py:27
+#: apps/accounts/models.py:246 apps/control/models.py:257 apps/sso/models.py:27
 #: apps/sso/models.py:278 apps/sstv/models.py:67 apps/sstv/models.py:121
 #: apps/sstv/models.py:173 apps/stations/models.py:457
 #: apps/stations/models.py:662 apps/stations/models.py:715
@@ -262,188 +261,188 @@ msgstr "personenbezogene Daten gelöscht am"
 msgid "user"
 msgstr "Benutzer"
 
-#: apps/accounts/models.py:246
+#: apps/accounts/models.py:247
 msgid "users"
 msgstr "Benutzer"
 
-#: apps/accounts/models.py:336
+#: apps/accounts/models.py:339
 msgid "Membership Promoted"
 msgstr "Mitgliedsstufe angehoben"
 
-#: apps/accounts/models.py:337
+#: apps/accounts/models.py:340
 msgid "Membership Demoted"
 msgstr "Mitgliedsstufe herabgesetzt"
 
-#: apps/accounts/models.py:338
+#: apps/accounts/models.py:341
 msgid "Region Assignment Created"
 msgstr "Regions-Zuweisung angelegt"
 
-#: apps/accounts/models.py:339
+#: apps/accounts/models.py:342
 msgid "Region Assignment Revoked"
 msgstr "Regions-Zuweisung widerrufen"
 
-#: apps/accounts/models.py:340
+#: apps/accounts/models.py:343
 msgid "Region Created"
 msgstr "Region angelegt"
 
-#: apps/accounts/models.py:341
+#: apps/accounts/models.py:344
 msgid "Region Updated"
 msgstr "Region aktualisiert"
 
-#: apps/accounts/models.py:342
+#: apps/accounts/models.py:345
 msgid "Region Deleted"
 msgstr "Region gelöscht"
 
-#: apps/accounts/models.py:344
+#: apps/accounts/models.py:347
 msgid "User Created"
 msgstr "Benutzer angelegt"
 
-#: apps/accounts/models.py:345
+#: apps/accounts/models.py:348
 msgid "User Updated"
 msgstr "Benutzer aktualisiert"
 
-#: apps/accounts/models.py:346
+#: apps/accounts/models.py:349
 msgid "User Deleted"
 msgstr "Benutzer gelöscht"
 
-#: apps/accounts/models.py:347
+#: apps/accounts/models.py:350
 msgid "User Activated"
 msgstr "Benutzer aktiviert"
 
-#: apps/accounts/models.py:348
+#: apps/accounts/models.py:351
 msgid "User Deactivated"
 msgstr "Benutzer deaktiviert"
 
-#: apps/accounts/models.py:349
+#: apps/accounts/models.py:352
 msgid "Password Changed"
 msgstr "Passwort geändert"
 
-#: apps/accounts/models.py:350 apps/stations/models.py:389
+#: apps/accounts/models.py:353 apps/stations/models.py:389
 msgid "Station Assignment Created"
 msgstr "Stations-Zuweisung angelegt"
 
-#: apps/accounts/models.py:351 apps/stations/models.py:390
+#: apps/accounts/models.py:354 apps/stations/models.py:390
 msgid "Station Assignment Revoked"
 msgstr "Stations-Zuweisung widerrufen"
 
-#: apps/accounts/models.py:352
+#: apps/accounts/models.py:355
 msgid "Station Assignment Updated"
 msgstr "Stations-Zuweisung aktualisiert"
 
-#: apps/accounts/models.py:353
+#: apps/accounts/models.py:356
 msgid "Region Assignment Updated"
 msgstr "Regions-Zuweisung aktualisiert"
 
-#: apps/accounts/models.py:355
+#: apps/accounts/models.py:358
 msgid "Welcome Token Sent"
 msgstr "Willkommens-Token gesendet"
 
-#: apps/accounts/models.py:356
+#: apps/accounts/models.py:359
 msgid "Password Reset Requested"
 msgstr "Passwort-Reset angefordert"
 
-#: apps/accounts/models.py:359
+#: apps/accounts/models.py:362
 msgid "Password Reset Rate Limited"
 msgstr "Passwort-Reset gedrosselt"
 
-#: apps/accounts/models.py:361
+#: apps/accounts/models.py:364
 msgid "Password Set From Token"
 msgstr "Passwort per Token gesetzt"
 
-#: apps/accounts/models.py:362
+#: apps/accounts/models.py:365
 msgid "Email Verify Requested"
 msgstr "E-Mail-Bestätigung angefordert"
 
-#: apps/accounts/models.py:363
+#: apps/accounts/models.py:366
 msgid "Email Verified"
 msgstr "E-Mail bestätigt"
 
-#: apps/accounts/models.py:369
+#: apps/accounts/models.py:372
 msgid "User Soft-Deleted"
 msgstr "Benutzer soft-gelöscht"
 
-#: apps/accounts/models.py:370
+#: apps/accounts/models.py:373
 msgid "User Restored"
 msgstr "Benutzer wiederhergestellt"
 
-#: apps/accounts/models.py:371
+#: apps/accounts/models.py:374
 msgid "User Hard-Purged"
 msgstr "Benutzer endgültig gelöscht"
 
-#: apps/accounts/models.py:373
+#: apps/accounts/models.py:376
 msgid "Config Changed"
 msgstr "Konfiguration geändert"
 
-#: apps/accounts/models.py:375
+#: apps/accounts/models.py:378
 msgid "Permission Denied"
 msgstr "Berechtigung verweigert"
 
-#: apps/accounts/models.py:377
+#: apps/accounts/models.py:380
 msgid "Repeater Changed"
 msgstr "Repeater geändert"
 
-#: apps/accounts/models.py:379
+#: apps/accounts/models.py:382
 msgid "Privacy Policy Acknowledged"
 msgstr "Datenschutzerklärung zur Kenntnis genommen"
 
-#: apps/accounts/models.py:381
+#: apps/accounts/models.py:384
 msgid "SSO Login"
 msgstr "SSO-Anmeldung"
 
-#: apps/accounts/models.py:382
+#: apps/accounts/models.py:385
 msgid "SSO Account Provisioned"
 msgstr "SSO-Konto angelegt"
 
-#: apps/accounts/models.py:383
+#: apps/accounts/models.py:386
 msgid "SSO Account Synced"
 msgstr "SSO-Konto synchronisiert"
 
-#: apps/accounts/models.py:384
+#: apps/accounts/models.py:387
 msgid "Sessions Terminated"
 msgstr "Sitzungen beendet"
 
-#: apps/accounts/models.py:385
+#: apps/accounts/models.py:388
 msgid "Emergency Login"
 msgstr "Notfall-Anmeldung"
 
-#: apps/accounts/models.py:387
+#: apps/accounts/models.py:390
 msgid "Personal Data Cleared"
 msgstr "Personenbezogene Daten gelöscht"
 
-#: apps/accounts/models.py:390 apps/sso/models.py:90
+#: apps/accounts/models.py:393 apps/sso/models.py:90
 #: apps/stations/models.py:444
 msgid "event type"
 msgstr "Ereignistyp"
 
-#: apps/accounts/models.py:400 apps/sso/models.py:100
+#: apps/accounts/models.py:403 apps/sso/models.py:100
 msgid "actor"
 msgstr "Akteur"
 
-#: apps/accounts/models.py:408 apps/sso/models.py:108
+#: apps/accounts/models.py:411 apps/sso/models.py:108
 msgid "target user"
 msgstr "Ziel-Benutzer"
 
-#: apps/accounts/models.py:416 apps/stations/models.py:32
+#: apps/accounts/models.py:419 apps/stations/models.py:32
 #: apps/stations/models.py:170 apps/stations/models.py:721
 msgid "region"
 msgstr "Region"
 
-#: apps/accounts/models.py:418 apps/monitoring/models.py:143
+#: apps/accounts/models.py:421 apps/monitoring/models.py:143
 #: apps/sso/models.py:117 apps/stations/models.py:349
 #: apps/stations/models.py:448
 msgid "message"
 msgstr "Nachricht"
 
-#: apps/accounts/models.py:419
+#: apps/accounts/models.py:422
 msgid "details"
 msgstr "Details"
 
-#: apps/accounts/models.py:420 apps/sso/models.py:118 apps/sso/models.py:303
+#: apps/accounts/models.py:423 apps/sso/models.py:118 apps/sso/models.py:303
 #: apps/stations/models.py:463
 msgid "IP address"
 msgstr "IP-Adresse"
 
-#: apps/accounts/models.py:421 apps/audio/models.py:51
+#: apps/accounts/models.py:424 apps/audio/models.py:51
 #: apps/control/models.py:54 apps/control/models.py:221
 #: apps/deployments/models.py:88 apps/images/models.py:227
 #: apps/module_firmware/models.py:34 apps/module_firmware/models.py:105
@@ -458,23 +457,23 @@ msgstr "IP-Adresse"
 msgid "created at"
 msgstr "erstellt am"
 
-#: apps/accounts/models.py:424
+#: apps/accounts/models.py:427
 msgid "account audit log"
 msgstr "Konto-Audit-Log"
 
-#: apps/accounts/models.py:425
+#: apps/accounts/models.py:428
 msgid "account audit logs"
 msgstr "Konto-Audit-Logs"
 
-#: apps/accounts/models.py:470
+#: apps/accounts/models.py:473
 msgid "Welcome (set initial password)"
 msgstr "Willkommen (erstes Passwort setzen)"
 
-#: apps/accounts/models.py:471
+#: apps/accounts/models.py:474
 msgid "Password reset"
 msgstr "Passwort zurücksetzen"
 
-#: apps/accounts/models.py:472
+#: apps/accounts/models.py:475
 msgid "Email verification"
 msgstr "E-Mail-Bestätigung"
 
@@ -1146,116 +1145,6 @@ msgstr "Link zum Zurücksetzen senden"
 #: templates/oauth2_provider/authorize.html:188
 msgid "Cancel"
 msgstr "Abbrechen"
-
-#: apps/accounts/templates/accounts/privacy_ack.html:4
-#: templates/includes/privacy_footer.html:3
-msgid "Privacy"
-msgstr "Datenschutz"
-
-#: apps/accounts/templates/accounts/privacy_ack.html:25
-msgid "What we store and for how long."
-msgstr "Was wir speichern und wie lange."
-
-#: apps/accounts/templates/accounts/privacy_ack.html:26
-msgid ""
-"The Station Manager logs who operates a station and when. Before you "
-"continue, here is a short summary."
-msgstr ""
-"Der Station-Manager protokolliert, wer eine Station wann bedient. Bevor es "
-"weitergeht, hier das Wichtigste in Kürze."
-
-#: apps/accounts/templates/accounts/privacy_ack.html:31
-#: apps/accounts/templates/accounts/privacy_ack.html:76
-msgid "Operation log"
-msgstr "Betriebsprotokoll"
-
-#: apps/accounts/templates/accounts/privacy_ack.html:32
-msgid ""
-"Control of a station, PTT, commands, changes to stations and start/end of "
-"terminal sessions."
-msgstr ""
-"Bedienung einer Station, PTT, Befehle, Änderungen an Stationen sowie Beginn/"
-"Ende von Terminal-Sitzungen."
-
-#: apps/accounts/templates/accounts/privacy_ack.html:33
-#: apps/accounts/templates/accounts/privacy_ack.html:76
-msgid "12 months"
-msgstr "12 Monate"
-
-#: apps/accounts/templates/accounts/privacy_ack.html:36
-msgid "IP address and location for logins and sessions"
-msgstr "IP-Adresse und Ort bei Anmeldungen und Sitzungen"
-
-#: apps/accounts/templates/accounts/privacy_ack.html:37
-msgid ""
-"The approximate location comes from a local database, not from an external "
-"service. Only admins can see IP addresses."
-msgstr ""
-"Der ungefähre Ort kommt aus einer lokalen Datenbank, nicht von einem "
-"externen Dienst. IP-Adressen sehen nur Admins."
-
-#: apps/accounts/templates/accounts/privacy_ack.html:38
-#: apps/accounts/templates/accounts/privacy_ack.html:77
-msgid "90 days"
-msgstr "90 Tage"
-
-#: apps/accounts/templates/accounts/privacy_ack.html:41
-msgid "Audio and terminal content"
-msgstr "Audio und Terminal-Inhalte"
-
-#: apps/accounts/templates/accounts/privacy_ack.html:42
-msgid "What happens on the air or in the terminal is not recorded."
-msgstr "Was über Funk oder im Terminal läuft, wird nicht aufgezeichnet."
-
-#: apps/accounts/templates/accounts/privacy_ack.html:43
-msgid "never stored"
-msgstr "nie gespeichert"
-
-#: apps/accounts/templates/accounts/privacy_ack.html:48
-msgid "Questions, access requests or deletion:"
-msgstr "Fragen, Auskunft oder Löschung:"
-
-#: apps/accounts/templates/accounts/privacy_ack.html:49
-msgid "Full privacy policy"
-msgstr "Vollständige Datenschutzerklärung"
-
-#: apps/accounts/templates/accounts/privacy_ack.html:56
-msgid "Acknowledged"
-msgstr "Zur Kenntnis genommen"
-
-#: apps/accounts/templates/accounts/privacy_ack.html:59
-#: apps/accounts/templates/accounts/privacy_ack.html:78
-#, python-format
-msgid "Version %(version)s"
-msgstr "Version %(version)s"
-
-#: apps/accounts/templates/accounts/privacy_ack.html:62
-#: templates/includes/sidebar.html:255
-msgid "Sign out"
-msgstr "Abmelden"
-
-#: apps/accounts/templates/accounts/privacy_ack.html:71
-msgid "No audio."
-msgstr "Kein Audio."
-
-#: apps/accounts/templates/accounts/privacy_ack.html:72
-msgid "No terminal content."
-msgstr "Keine Terminal-Inhalte."
-
-#: apps/accounts/templates/accounts/privacy_ack.html:73
-msgid "We only store who operated what and when"
-msgstr "Gespeichert wird nur, wer wann was bedient hat"
-
-#: apps/accounts/templates/accounts/privacy_ack.html:77
-msgid "IP address and location"
-msgstr "IP-Adresse und Ort"
-
-#: apps/accounts/templates/accounts/privacy_ack.html:78
-#: apps/sso/templates/sso/application_detail.html:213
-#: apps/sso/templates/sso/dashboard.html:120
-#: apps/sso/templates/sso/dashboard.html:148
-msgid "Policy"
-msgstr "Erklärung"
 
 #: apps/accounts/templates/accounts/profile.html:17
 msgid "Manage your identity, profile, contact details and location."
@@ -2047,28 +1936,28 @@ msgstr ""
 msgid "Welcome link re-sent."
 msgstr "Willkommens-Link erneut gesendet."
 
-#: apps/accounts/views.py:955
+#: apps/accounts/views.py:957
 #, python-format
 msgid "User created. Welcome link sent to %(email)s."
 msgstr "Benutzer angelegt. Willkommens-Link an %(email)s gesendet."
 
-#: apps/accounts/views.py:961
+#: apps/accounts/views.py:963
 msgid "Create User"
 msgstr "Benutzer anlegen"
 
-#: apps/accounts/views.py:1009
+#: apps/accounts/views.py:1011
 msgid "User updated successfully."
 msgstr "Benutzer erfolgreich aktualisiert."
 
-#: apps/accounts/views.py:1033
+#: apps/accounts/views.py:1035
 msgid "Edit User"
 msgstr "Benutzer bearbeiten"
 
-#: apps/accounts/views.py:1153
+#: apps/accounts/views.py:1155
 msgid "You cannot delete your own account."
 msgstr "Du kannst dein eigenes Konto nicht löschen."
 
-#: apps/accounts/views.py:1183
+#: apps/accounts/views.py:1185
 #, python-format
 msgid ""
 "User soft-deleted. Free positions:\n"
@@ -2079,11 +1968,11 @@ msgstr ""
 "%(lines)s\n"
 "Bei Bedarf neu zuweisen."
 
-#: apps/accounts/views.py:1187
+#: apps/accounts/views.py:1189
 msgid "User soft-deleted."
 msgstr "Benutzer soft-gelöscht."
 
-#: apps/accounts/views.py:1233
+#: apps/accounts/views.py:1235
 #, python-format
 msgid ""
 "Cannot restore: another active user (%(other)s) is using %(email)s. Either "
@@ -2093,7 +1982,7 @@ msgstr ""
 "verwendet %(email)s. Ändere zuerst die E-Mail-Adresse von %(other)s oder "
 "aktualisiere die E-Mail-Adresse von %(name)s vor dem Wiederherstellen."
 
-#: apps/accounts/views.py:1256
+#: apps/accounts/views.py:1258
 #, python-format
 msgid ""
 "Cannot restore: another active user is using callsign %(name)s. Soft-delete "
@@ -2102,7 +1991,7 @@ msgstr ""
 "Wiederherstellen nicht möglich: Ein anderer aktiver Benutzer verwendet das "
 "Rufzeichen %(name)s. Soft-lösche oder benenne ihn zuerst um."
 
-#: apps/accounts/views.py:1299
+#: apps/accounts/views.py:1301
 #, python-format
 msgid ""
 "Cannot restore %(name)s: a conflicting active user was created in the "
@@ -2112,7 +2001,7 @@ msgstr ""
 "kollidierender aktiver Benutzer angelegt. Lade die Seite neu, um den "
 "aktuellen Stand zu sehen."
 
-#: apps/accounts/views.py:1313
+#: apps/accounts/views.py:1315
 #, python-format
 msgid ""
 "User %(name)s restored. Topology assignments were revoked at delete-time and "
@@ -2121,7 +2010,7 @@ msgstr ""
 "Benutzer %(name)s wiederhergestellt. Topologie-Zuweisungen wurden beim "
 "Löschen widerrufen und müssen neu vergeben werden."
 
-#: apps/accounts/views.py:1322
+#: apps/accounts/views.py:1324
 msgid ""
 "The account stays inactive until the club app reports it as active (next "
 "login or sync)."
@@ -2129,11 +2018,11 @@ msgstr ""
 "Das Konto bleibt inaktiv, bis die Vereins-App es als aktiv meldet (nächster "
 "Login oder Abgleich)."
 
-#: apps/accounts/views.py:1416
+#: apps/accounts/views.py:1418
 msgid "User permanently purged."
 msgstr "Benutzer endgültig gelöscht."
 
-#: apps/accounts/views.py:1533
+#: apps/accounts/views.py:1535
 msgid "None"
 msgstr "Keine"
 
@@ -2154,12 +2043,12 @@ msgstr "Name darf höchstens %(max)d Zeichen lang sein."
 msgid "Cannot change your own membership level."
 msgstr "Du kannst deine eigene Mitgliedsstufe nicht ändern."
 
-#: apps/accounts/views_membership.py:67 apps/accounts/views_membership.py:76
+#: apps/accounts/views_membership.py:67 apps/accounts/views_membership.py:72
 #, python-format
 msgid "Invalid level: %s"
 msgstr "Ungültige Stufe: %s"
 
-#: apps/accounts/views_membership.py:92
+#: apps/accounts/views_membership.py:88
 #, python-format
 msgid ""
 "Cannot demote to Applicant: user has %(s)d station + %(r)d region "
@@ -8766,6 +8655,12 @@ msgstr ""
 "Standard „Freigabe erforderlich“ beschränkt den Zugriff auf Benutzer mit "
 "expliziter AppGrant."
 
+#: apps/sso/templates/sso/application_detail.html:213
+#: apps/sso/templates/sso/dashboard.html:120
+#: apps/sso/templates/sso/dashboard.html:148
+msgid "Policy"
+msgstr "Erklärung"
+
 #: apps/sso/templates/sso/application_detail.html:222
 msgid "Save policy"
 msgstr "Richtlinie speichern"
@@ -10987,6 +10882,10 @@ msgstr "TRANSPORT"
 msgid "TIME REF"
 msgstr "ZEITBASIS"
 
+#: templates/includes/privacy_footer.html:3
+msgid "Privacy"
+msgstr "Datenschutz"
+
 #: templates/includes/readonly_badge.html:1
 msgid "You can view this area but not change it."
 msgstr "Du kannst diesen Bereich ansehen, aber nicht ändern."
@@ -11026,6 +10925,10 @@ msgstr "SSO"
 #: templates/includes/sidebar.html:241
 msgid "Alert Rules"
 msgstr "Alarmregeln"
+
+#: templates/includes/sidebar.html:255
+msgid "Sign out"
+msgstr "Abmelden"
 
 #: templates/includes/topbar.html:3
 msgid "Toggle navigation"

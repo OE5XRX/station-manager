@@ -176,3 +176,20 @@ def test_context_processor_exposes_mode(client, client_settings, member_user, se
 
     ctx = sso_client(RequestFactory().get("/"))
     assert ctx == {"sso_client_mode": True, "sso_profile_url": settings.SSO_PROFILE_URL}
+
+
+def test_user_detail_hides_pending_welcome_in_client_mode(admin_client, member_user):
+    """SSO accounts never have a local password; the welcome mail is a 404 here."""
+    member_user.set_unusable_password()
+    member_user.save(update_fields=["password"])
+    html = admin_client.get(reverse("accounts:user_detail", args=[member_user.pk])).text
+    assert "Pending Welcome" not in html
+    assert "/welcome/" not in html
+
+
+def test_user_detail_shows_pending_welcome_in_provider_mode(client, admin_user, member_user):
+    member_user.set_unusable_password()
+    member_user.save(update_fields=["password"])
+    client.force_login(admin_user)
+    html = client.get(reverse("accounts:user_detail", args=[member_user.pk])).text
+    assert "Pending Welcome" in html

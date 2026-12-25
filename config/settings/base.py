@@ -79,11 +79,6 @@ MIDDLEWARE = [
     # AuthenticationMiddleware so that ``request.user`` is populated.
     # See ``config/middleware.py`` and issue #73 for the rationale.
     "config.middleware.LoginRequiredMiddleware",
-    # Datenschutz: sends logged-in users who haven't acknowledged the
-    # current PRIVACY_POLICY_VERSION to the notice page (UI only; API,
-    # OIDC protocol endpoints and agents stay untouched). Directly after
-    # LoginRequiredMiddleware so anonymous requests are already handled.
-    "config.middleware.PrivacyAckMiddleware",
     # SSO client mode: 404 for provider-only/password paths, fresh second
     # factor before the Django admin. No-op in provider mode.
     "config.middleware.SsoModeMiddleware",
@@ -392,12 +387,8 @@ CLIENT_IP_HEADER = os.environ.get("CLIENT_IP_HEADER", "")
 HISTORY_RAW_RETENTION_DAYS = int(os.environ.get("HISTORY_RAW_RETENTION_DAYS", "30"))
 HISTORY_HOURLY_RETENTION_DAYS = int(os.environ.get("HISTORY_HOURLY_RETENTION_DAYS", "730"))
 
-# Datenschutz (GDPR) — privacy-policy acknowledgement gate.
-# PRIVACY_POLICY_VERSION is the version users must have acknowledged;
-# 0 disables the gate (and the footer link) entirely. Bump it whenever
-# the published policy text changes materially — every user then sees
-# the acknowledgement page once more. See PrivacyAckMiddleware.
-PRIVACY_POLICY_VERSION = int(os.environ.get("PRIVACY_POLICY_VERSION", "0"))
+# Privacy policy linked in the page footer (empty = no link). The club app records
+# who has seen it; there is no acknowledgement gate here.
 PRIVACY_POLICY_URL = os.environ.get(
     "PRIVACY_POLICY_URL", "https://oe5xrx.org/docs/datenschutz.html"
 )

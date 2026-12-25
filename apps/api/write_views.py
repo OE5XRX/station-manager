@@ -899,6 +899,8 @@ class UserViewSet(
       - email is read-only (account-takeover vector) — serializer-enforced.
       - Self-change of membership_level → 400 (serializer).
       - Demote-to-applicant when assignments exist → 400 (serializer).
+      - SSO client mode: names and language are read-only, membership_level only
+        sets or clears the technical role (serializer).
 
     Audit events:
       - membership_level changed upward  → MEMBERSHIP_PROMOTED

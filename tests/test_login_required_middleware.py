@@ -515,9 +515,8 @@ def test_oidc_callback_reachable_anonymously_in_client_mode(client, settings):
     assert "failed=1" in response["Location"]
 
 
-def test_privacy_and_language_middleware_exempt_oidc():
-    from config.middleware import PrivacyAckMiddleware, UserLanguageMiddleware
+def test_language_middleware_exempts_oidc():
+    from config.middleware import UserLanguageMiddleware
 
-    assert PrivacyAckMiddleware._is_exempt_path("/oidc/callback/")
     assert UserLanguageMiddleware._is_exempt_path("/oidc/callback/")
     assert UserLanguageMiddleware._is_exempt_path("/emergency-login/")

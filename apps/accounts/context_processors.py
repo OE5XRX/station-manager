@@ -38,11 +38,8 @@ def permissions(request):
 
 
 def privacy(request):
-    """Privacy-policy URL/version for the footer link (hidden while version is 0)."""
-    return {
-        "PRIVACY_POLICY_URL": settings.PRIVACY_POLICY_URL,
-        "PRIVACY_POLICY_VERSION": settings.PRIVACY_POLICY_VERSION,
-    }
+    """Privacy-policy URL for the footer link (empty = no link)."""
+    return {"PRIVACY_POLICY_URL": settings.PRIVACY_POLICY_URL}
 
 
 def sso_client(request):

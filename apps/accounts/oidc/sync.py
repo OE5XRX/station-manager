@@ -67,13 +67,20 @@ def find_user_by_sub(sub: str):
     return None
 
 
+def club_membership_level(user) -> str:
+    """Level without a technical role: derived from the club membership only."""
+    from apps.accounts.models import User
+
+    return User.MembershipLevel.MEMBER if user.is_club_member else User.MembershipLevel.APPLICANT
+
+
 def membership_level_for(user) -> str:
     """Technical roles (staff/admin) stay local; otherwise derived from club membership."""
     from apps.accounts.models import User
 
     if user.membership_level in (User.MembershipLevel.STAFF, User.MembershipLevel.ADMIN):
         return user.membership_level
-    return User.MembershipLevel.MEMBER if user.is_club_member else User.MembershipLevel.APPLICANT
+    return club_membership_level(user)
 
 
 def _free_username(username: str, sub: str, user) -> str:
