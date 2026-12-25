@@ -16,10 +16,23 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 
 ALLOWED_HOSTS = ["*"]
 
+# In-memory, but not Django's default shared-cache database: there, a connection that meets
+# another one's open write fails at once ("database table is locked"), and no busy timeout
+# applies. Consumers write from pool threads while the tests read on another connection, so
+# that made tests flaky. SQLite's memdb VFS shares the database between connections with
+# ordinary locking: they wait for each other. IMMEDIATE lets read-then-write transactions
+# queue as well, instead of failing when they upgrade their lock.
+# The price: an open transaction blocks every other connection (for up to ``timeout``), so a
+# test that uses the database from another thread needs django_db(transaction=True) and must
+# not wait for that thread inside atomic().
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": ":memory:",
+        "OPTIONS": {"timeout": 30, "transaction_mode": "IMMEDIATE"},
+        # Django recognises in-memory databases by "mode=memory" in the name; SQLite ignores
+        # the unknown "django" parameter (a real mode=memory would be private per connection).
+        "TEST": {"NAME": "file:/station-manager-test?vfs=memdb&django=mode=memory"},
     }
 }
 
