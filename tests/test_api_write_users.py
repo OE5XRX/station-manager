@@ -404,6 +404,7 @@ def client_mode_patch(api_topology, bearer, settings):
     def patch(user, **data):
         return client.patch(reverse("api:user-detail", args=[user.pk]), data, format="json")
 
+    patch.api = client
     return patch
 
 
@@ -479,3 +480,44 @@ def test_client_mode_applicant_cannot_be_made_member(api_topology, client_mode_p
     assert "membership_level" in r.data
     user.refresh_from_db()
     assert user.membership_level == User.MembershipLevel.APPLICANT
+
+
+def test_client_mode_ignored_fields_are_not_audited(api_topology, client_mode_patch):
+    from apps.accounts.models import AccountAuditLog
+
+    user = api_topology["station_user"]
+    assert client_mode_patch(user, first_name="New").status_code == 200
+    assert not AccountAuditLog.objects.filter(
+        target_user=user, event_type=AccountAuditLog.EventType.USER_UPDATED
+    ).exists()
+
+
+def test_client_mode_clearing_role_blocked_by_assignments(api_topology, client_mode_patch):
+    user = api_topology["station_user"]  # holds a StationAssignment
+    _set_member(user, level="staff", club=False)
+    r = client_mode_patch(user, membership_level="applicant")
+    assert r.status_code == 400
+    assert "assignment" in str(r.data["membership_level"])
+    user.refresh_from_db()
+    assert user.membership_level == "staff"
+
+
+def test_client_mode_own_membership_level_blocked(api_topology, client_mode_patch):
+    admin = api_topology["admin"]
+    r = client_mode_patch(admin, membership_level="staff")
+    assert r.status_code == 400
+    admin.refresh_from_db()
+    assert admin.membership_level == "admin"
+
+
+def test_client_mode_put_round_trip(api_topology, client_mode_patch):
+    """GET → change notify_channel → PUT works; club-owned values stay as stored."""
+    user = api_topology["station_user"]
+    User.objects.filter(pk=user.pk).update(first_name="Old", last_name="Name")
+    url = reverse("api:user-detail", args=[user.pk])
+    body = dict(client_mode_patch.api.get(url).data)
+    body.update(notify_channel="both", first_name="New")
+    r = client_mode_patch.api.put(url, body, format="json")
+    assert r.status_code == 200, r.data
+    user.refresh_from_db()
+    assert (user.first_name, user.last_name, user.notify_channel) == ("Old", "Name", "both")

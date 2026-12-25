@@ -1,8 +1,8 @@
 """JS translation catalog (spec 2026-11-24 i18n-de, section "JS").
 
-``/<lang>/jsi18n/`` serves Django's JavaScriptCatalog: anonymous, never
-gated by the privacy notice (it is a script — an HTML redirect would break
-every page), and included CSP-conformly before the app scripts.
+``/<lang>/jsi18n/`` serves Django's JavaScriptCatalog: anonymous (it is a
+script — a login redirect would break every page), and included
+CSP-conformly before the app scripts.
 """
 
 import re

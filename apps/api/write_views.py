@@ -912,6 +912,8 @@ class UserViewSet(
     write_serializer_class = UserWriteSerializer
 
     def perform_update(self, serializer):
+        if not serializer.validated_data:
+            return  # only read-only/unknown fields sent: nothing changed, nothing to audit
         old_level = serializer.instance.membership_level
         obj = serializer.save()
         new_level = obj.membership_level

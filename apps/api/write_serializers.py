@@ -60,7 +60,11 @@ class UserWriteSerializer(serializers.ModelSerializer):
     request.user with instance (self-change guard).
     """
 
-    #: Overwritten by the club app's push/login (``oidc.sync.apply_identity``).
+    #: Owned by the club app: push and login (``oidc.sync.apply_identity``) write the
+    #: names always and the language whenever the claims carry a supported locale.
+    #: Deliberately read-only for every account, the emergency account included
+    #: (no push reaches it; ``/admin/`` can still edit it). Users keep switching
+    #: their own language in the UI.
     CLUB_OWNED_FIELDS = ("first_name", "last_name", "language")
 
     class Meta:

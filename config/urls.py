@@ -85,8 +85,7 @@ urlpatterns = [
 
 urlpatterns += i18n_patterns(
     # JS translation catalog: the language comes from the prefix, so the
-    # cache key (URL) is per language. Public (the login page uses it) and
-    # exempt from the privacy-notice gate (a script can't follow a redirect).
+    # cache key (URL) is per language. Public: the login page uses it.
     path("jsi18n/", javascript_catalog, name="javascript-catalog"),
     path("admin/", admin.site.urls),
     path("accounts/", include("apps.accounts.urls")),
