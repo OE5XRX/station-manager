@@ -239,6 +239,14 @@ def test_wiring_valid_token_and_known_kid_uses_cache(client, settings, user, rea
     assert real_jwks["opener"].open.call_count == 1
 
 
+def test_wiring_jwks_fetch_sends_own_user_agent(client, settings, user, real_jwks):
+    from apps.accounts.oidc.backchannel import USER_AGENT
+
+    assert post(client, token(settings)).status_code == 200
+    request = real_jwks["opener"].open.call_args.args[0]
+    assert request.get_header("User-agent") == USER_AGENT
+
+
 def test_wiring_unknown_kid_after_fresh_fetch_is_400(client, settings, user, real_jwks):
     # The JWKS was fetched during this very request: the kid really is unknown.
     assert_400(post(client, token(settings, headers={"kid": "nope-1"})))

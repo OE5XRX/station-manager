@@ -39,6 +39,10 @@ class JwksUnavailableError(Exception):
 #: without this every bogus token would cost an outbound request (<= 10 s).
 JWKS_COOLDOWN = 60
 
+#: Cloudflare in front of the club app answers the default ``Python-urllib/3.x``
+#: User-Agent with 403, so the JWKS fetch has to identify itself.
+USER_AGENT = "OE5XRX-station-manager/1.0 (+https://github.com/OE5XRX/station-manager)"
+
 
 class _RateLimitedJwkClient(jwt.PyJWKClient):
     """PyJWKClient that bounds outbound JWKS traffic.
@@ -58,6 +62,7 @@ class _RateLimitedJwkClient(jwt.PyJWKClient):
             lifespan=3600,
             timeout=10,
             cooldown_duration=JWKS_COOLDOWN,
+            headers={"User-Agent": USER_AGENT},
         )
         self._failed_at: float | None = None
         self._fetch_count = 0
