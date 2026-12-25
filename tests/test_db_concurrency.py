@@ -10,7 +10,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from django.db import connection, transaction
+from django.db import transaction
 
 from apps.stations.models import Station
 
@@ -22,7 +22,6 @@ def other_thread():
     """Runs a function on a second thread, i.e. on its own database connection."""
     with ThreadPoolExecutor(max_workers=1) as pool:
         yield pool
-        pool.submit(lambda: connection.close()).result(10)  # resolved on that thread
 
 
 def test_reader_waits_for_an_open_write(other_thread):
