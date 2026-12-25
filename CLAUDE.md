@@ -292,7 +292,8 @@ Login läuft über die Vereins-App (OIDC); station-manager bleibt auf Wunsch wei
 SQLite in-memory über das `memdb`-VFS, **nicht** Djangos Default (`cache=shared`): dort scheitert jeder Zugriff neben
 einem offenen Write einer anderen Connection sofort mit `database table is locked` (kein Busy-Timeout) — die
 `_BLOB_IO`-Handler schreiben aus Pool-Threads, der Test liest auf einer zweiten Connection. Mit `memdb` + `IMMEDIATE`
-warten Connections aufeinander. Nur ein Test-Artefakt, Prod (PostgreSQL) ist nicht betroffen. Guard: `tests/test_db_concurrency.py`.
+warten Connections aufeinander. Eine offene Transaktion blockiert damit jede andere Connection (bis 30 s): Tests mit
+DB-Zugriff aus einem zweiten Thread brauchen `django_db(transaction=True)` und warten nie in `atomic()` auf ihn. Nur ein Test-Artefakt, Prod (PostgreSQL) ist nicht betroffen. Guard: `tests/test_db_concurrency.py`.
 
 ## station-agent
 
