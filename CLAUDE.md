@@ -288,6 +288,12 @@ Login läuft über die Vereins-App (OIDC); station-manager bleibt auf Wunsch wei
 - **Cutover:** `manage.py export_sso_accounts` (apps/sso) exportiert Accounts + Clients für den Import in die Vereins-App.
 - E2E-Referenz: `tests/test_oidc_e2e.py` (Push → Login → Step-up → Terminal-WS → Lock/4401 → Unlock → Back-Channel).
 
+### Test-Datenbank (`config/settings/test.py`)
+SQLite in-memory über das `memdb`-VFS, **nicht** Djangos Default (`cache=shared`): dort scheitert jeder Zugriff neben
+einem offenen Write einer anderen Connection sofort mit `database table is locked` (kein Busy-Timeout) — die
+`_BLOB_IO`-Handler schreiben aus Pool-Threads, der Test liest auf einer zweiten Connection. Mit `memdb` + `IMMEDIATE`
+warten Connections aufeinander. Nur ein Test-Artefakt, Prod (PostgreSQL) ist nicht betroffen. Guard: `tests/test_db_concurrency.py`.
+
 ## station-agent
 
 ### Control-Device Single-Owner-Invariante
