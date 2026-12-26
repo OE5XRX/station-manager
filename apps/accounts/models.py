@@ -202,9 +202,8 @@ class User(AbstractUser):
     )
 
     # === Datenschutz (2026-11-18) ===
-    # Highest privacy-policy version the user has acknowledged (0 = never).
-    # ``PrivacyAckMiddleware`` gates the UI while this is below
-    # ``settings.PRIVACY_POLICY_VERSION``.
+    # Unused since the club app records the privacy-policy acknowledgement; the
+    # columns stay for now so the previous release can still run on this DB.
     privacy_ack_version = models.PositiveIntegerField(
         _("acknowledged privacy policy version"),
         default=0,

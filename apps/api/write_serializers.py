@@ -10,6 +10,7 @@ from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from apps.accounts.models import User
 from apps.accounts.oidc.mode import is_client_mode
+from apps.accounts.oidc.sync import club_membership_level
 from apps.accounts.visibility import LEGACY_PROFILE_FIELDS
 from apps.deployments.models import Deployment
 from apps.images.models import ImageRelease
@@ -49,9 +50,22 @@ class UserWriteSerializer(serializers.ModelSerializer):
     MembershipSetView:
       - self-change of membership_level is blocked (400).
       - demote-to-applicant blocked when user has assignments (400).
+      - SSO client mode: only the technical role (staff/admin) is local. Any
+        other level must be the one the club membership implies, i.e. it clears
+        the role (400 otherwise).
+    In SSO client mode ``CLUB_OWNED_FIELDS`` are read-only as well: the
+    provisioning push would overwrite them.
+
     The request is injected via context so the serializer can compare
     request.user with instance (self-change guard).
     """
+
+    #: Owned by the club app: push and login (``oidc.sync.apply_identity``) write the
+    #: names always and the language whenever the claims carry a supported locale.
+    #: Deliberately read-only for every account, the emergency account included
+    #: (no push reaches it; ``/admin/`` can still edit it). Users keep switching
+    #: their own language in the UI.
+    CLUB_OWNED_FIELDS = ("first_name", "last_name", "language")
 
     class Meta:
         model = User
@@ -77,6 +91,13 @@ class UserWriteSerializer(serializers.ModelSerializer):
         ]
         # email is read-only: cross-user email set = account-takeover vector.
         read_only_fields = ["id", "username", "date_joined", "email"]
+
+    def get_extra_kwargs(self):
+        extra_kwargs = super().get_extra_kwargs()
+        if is_client_mode():
+            for name in self.CLUB_OWNED_FIELDS:
+                extra_kwargs.setdefault(name, {})["read_only"] = True
+        return extra_kwargs
 
     def get_fields(self):
         fields = super().get_fields()
@@ -104,6 +125,20 @@ class UserWriteSerializer(serializers.ModelSerializer):
             raise DRFValidationError(
                 {"membership_level": "Cannot change your own membership level."}
             )
+
+        # Client mode: member/applicant comes from the club, only roles are local.
+        technical_roles = (User.MembershipLevel.STAFF, User.MembershipLevel.ADMIN)
+        if is_client_mode() and new_level not in technical_roles:
+            club_level = club_membership_level(instance)
+            if new_level != club_level:
+                raise DRFValidationError(
+                    {
+                        "membership_level": (
+                            "Club membership is managed in the club app. Set 'staff' or "
+                            f"'admin', or '{club_level}' to remove the role."
+                        )
+                    }
+                )
 
         # Demote-to-applicant guard when assignments exist
         # (mirrors MembershipSetView assignment-count check → 400).

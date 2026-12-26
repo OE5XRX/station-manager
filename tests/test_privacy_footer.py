@@ -1,24 +1,23 @@
-"""The "Datenschutz" footer link appears on every page (when the gate is on)."""
+"""Privacy-policy footer link, and no acknowledgement gate any more.
+
+The club app records who has seen the privacy policy. This app only links it;
+a leftover ``PRIVACY_POLICY_VERSION`` in the deployment env has no effect.
+"""
+
+import importlib
 
 import pytest
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
+
+from apps.accounts.models import AccountAuditLog
+from config.settings import base
 
 POLICY_HREF = 'href="https://oe5xrx.org/docs/datenschutz.html"'
 
 
-@pytest.fixture
-def acked_client(client, member_user, settings):
-    settings.PRIVACY_POLICY_VERSION = 1
-    member_user.privacy_ack_version = 1
-    member_user.save(update_fields=["privacy_ack_version"])
-    client.force_login(member_user)
-    return client
-
-
 @pytest.mark.django_db
 @pytest.mark.parametrize("name", ["accounts:login", "accounts:password_reset_request"])
-def test_footer_on_anonymous_pages(client, settings, name):
-    settings.PRIVACY_POLICY_VERSION = 1
+def test_footer_on_anonymous_pages(client, name):
     r = client.get(reverse(name))
     assert r.status_code == 200
     assert POLICY_HREF in r.text
@@ -26,25 +25,50 @@ def test_footer_on_anonymous_pages(client, settings, name):
 
 
 @pytest.mark.django_db
-def test_footer_on_dashboard(acked_client):
-    r = acked_client.get(reverse("dashboard:index"))
+def test_user_without_acknowledgement_is_not_gated(client, member_user):
+    assert member_user.privacy_ack_version == 0
+    client.force_login(member_user)
+    r = client.get(reverse("dashboard:index"))
     assert r.status_code == 200
     assert POLICY_HREF in r.text
 
 
 @pytest.mark.django_db
-def test_footer_on_privacy_ack_page(acked_client):
-    r = acked_client.get(reverse("accounts:privacy_ack"))
-    assert r.text.count(POLICY_HREF) >= 2  # page link + footer link
+def test_footer_hidden_without_url(client, settings):
+    settings.PRIVACY_POLICY_URL = ""
+    r = client.get(reverse("accounts:login"))
+    assert r.status_code == 200
+    assert "site-footer" not in r.text
 
 
 @pytest.mark.django_db
-def test_footer_hidden_when_version_zero(client, settings):
-    settings.PRIVACY_POLICY_VERSION = 0
-    r = client.get(reverse("accounts:login"))
-    assert "datenschutz.html" not in r.text
+def test_ack_page_is_gone(client, member_user):
+    with pytest.raises(NoReverseMatch):
+        reverse("accounts:privacy_ack")
+    client.force_login(member_user)
+    assert client.get("/en/accounts/privacy/ack/").status_code == 404
+
+
+def test_leftover_version_env_is_ignored(monkeypatch):
+    """Production still sets PRIVACY_POLICY_VERSION; settings must load without it mattering."""
+    monkeypatch.setenv("PRIVACY_POLICY_VERSION", "6")
+    importlib.reload(base)
+    assert not hasattr(base, "PRIVACY_POLICY_VERSION")
+    assert not any("PrivacyAck" in name for name in base.MIDDLEWARE)
 
 
 def test_context_processor_registered(settings):
     procs = settings.TEMPLATES[0]["OPTIONS"]["context_processors"]
     assert "apps.accounts.context_processors.privacy" in procs
+
+
+def test_acknowledged_event_type_kept_for_old_audit_rows():
+    assert AccountAuditLog.EventType.PRIVACY_ACKNOWLEDGED == "privacy_acknowledged"
+
+
+def test_privacy_and_retention_defaults(settings):
+    assert settings.RETENTION_AUDIT_DAYS == 365
+    assert settings.RETENTION_IP_DAYS == 90
+    assert settings.RETENTION_BATCH_SIZE == 1000
+    assert settings.RETENTION_ENFORCE is False
+    assert settings.PRIVACY_POLICY_URL == "https://oe5xrx.org/docs/datenschutz.html"

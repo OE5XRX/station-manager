@@ -1,8 +1,8 @@
 """JS translation catalog (spec 2026-11-24 i18n-de, section "JS").
 
-``/<lang>/jsi18n/`` serves Django's JavaScriptCatalog: anonymous, never
-gated by the privacy notice (it is a script — an HTML redirect would break
-every page), and included CSP-conformly before the app scripts.
+``/<lang>/jsi18n/`` serves Django's JavaScriptCatalog: anonymous (it is a
+script — a login redirect would break every page), and included
+CSP-conformly before the app scripts.
 """
 
 import re
@@ -48,17 +48,6 @@ def test_catalog_conditional_get_returns_304(client):
     first = client.get(_catalog_url("de"))
     resp = client.get(_catalog_url("de"), HTTP_IF_MODIFIED_SINCE=first["Last-Modified"])
     assert resp.status_code == 304
-
-
-@pytest.mark.django_db
-def test_catalog_not_gated_by_privacy_notice(client, member_user, settings):
-    settings.PRIVACY_POLICY_VERSION = 99
-    member_user.privacy_ack_version = 0
-    member_user.save(update_fields=["privacy_ack_version"])
-    client.force_login(member_user)
-    resp = client.get(_catalog_url("de"))
-    assert resp.status_code == 200
-    assert resp["Content-Type"].startswith("text/javascript")
 
 
 def _script_tag_re(src):

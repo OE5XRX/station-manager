@@ -899,6 +899,8 @@ class UserViewSet(
       - email is read-only (account-takeover vector) — serializer-enforced.
       - Self-change of membership_level → 400 (serializer).
       - Demote-to-applicant when assignments exist → 400 (serializer).
+      - SSO client mode: names and language are read-only, membership_level only
+        sets or clears the technical role (serializer).
 
     Audit events:
       - membership_level changed upward  → MEMBERSHIP_PROMOTED
@@ -910,6 +912,8 @@ class UserViewSet(
     write_serializer_class = UserWriteSerializer
 
     def perform_update(self, serializer):
+        if not serializer.validated_data:
+            return  # only read-only/unknown fields sent: nothing changed, nothing to audit
         old_level = serializer.instance.membership_level
         obj = serializer.save()
         new_level = obj.membership_level

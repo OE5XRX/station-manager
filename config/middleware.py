@@ -6,9 +6,6 @@
   default-deny gate.
 * ``UserLanguageMiddleware`` — gives a logged-in session without a
   language cookie the user's ``User.language`` (cookie + one redirect).
-* ``PrivacyAckMiddleware`` — sends logged-in users who have not yet
-  acknowledged the current privacy-policy version to the acknowledgement
-  page (browser UI only).
 * ``SsoModeMiddleware`` — in SSO client mode hides the provider-only and
   password surfaces (404) and asks for a fresh second factor before the
   Django admin.
@@ -19,7 +16,7 @@ See the docstrings on the classes for the rationale.
 import posixpath
 import re
 from typing import Final
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib.auth.middleware import (
@@ -28,10 +25,8 @@ from django.contrib.auth.middleware import (
 from django.http import Http404
 from django.shortcuts import redirect
 from django.urls import reverse
-from django.utils.deprecation import MiddlewareMixin
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import get_language_from_path
-from django_htmx.http import HttpResponseClientRedirect
 
 
 def normalise_path(path: str) -> str:
@@ -220,119 +215,6 @@ class LoginRequiredMiddleware(DjangoLoginRequiredMiddleware):
         return super().process_view(request, view_func, view_args, view_kwargs)
 
 
-class PrivacyAckMiddleware(MiddlewareMixin):
-    """Gate the browser UI until the current privacy policy is acknowledged.
-
-    Active only when ``settings.PRIVACY_POLICY_VERSION > 0`` and the user
-    is authenticated with ``privacy_ack_version`` below that version. Such
-    a user is redirected to ``accounts:privacy_ack`` (with ``next`` for
-    ``GET``/``HEAD``, so e.g. an OIDC ``/sso/authorize/?…`` flow resumes
-    exactly where it was). HTMX requests get an ``HX-Redirect`` instead of
-    a 302 that would otherwise be swapped into a fragment.
-
-    Only the UI is gated — never the API, the station agent, WebSockets or
-    the OIDC protocol endpoints an RP calls server-to-server:
-
-    * Token/DeviceKey auth (DRF) sets ``request.user`` inside the view, so
-      at ``process_view`` time those requests are anonymous → untouched.
-    * WebSockets don't run through HTTP middleware (Channels).
-    * Everything else machine-facing is listed in
-      :pyattr:`EXEMPT_PATH_PREFIXES` / the ``/sso/`` rule below.
-
-    ``process_view`` (not ``__call__``) so ``request.resolver_match`` is
-    available for :pyattr:`EXEMPT_VIEW_NAMES` regardless of the locale
-    prefix; unresolved paths (404) never reach the gate.
-    """
-
-    #: Machine-facing path prefixes that are never gated. Matched against
-    #: the :func:`normalise_path` form (always ends with ``/``); entries
-    #: without a trailing ``/`` (single files like ``/sw.js``) are matched
-    #: boundary-sensitively as ``<entry>/`` so ``/sw.jsx`` is not covered.
-    #: ``/api/`` is exempt as a whole: session-auth JSON fetches there
-    #: cannot digest an HTML redirect either.
-    EXEMPT_PATH_PREFIXES: Final[tuple[str, ...]] = (
-        "/api/",
-        "/oidc/",
-        "/static/",
-        "/media/",
-        "/i18n/",
-        "/webpush/",
-        "/sw.js",
-        "/manifest.webmanifest",
-        "/__debug__/",
-    )
-
-    #: The OIDC protocol surface under ``/sso/`` is exempt (token, revoke,
-    #: introspect, userinfo, RP logout, ``.well-known``/JWKS) — except the
-    #: browser authorize flow, which a human walks through and which must
-    #: show the notice before handing identity to another app.
-    SSO_PREFIX: Final[str] = "/sso/"
-    SSO_GATED_PREFIX: Final[str] = "/sso/authorize/"
-
-    #: Views reachable while un-acknowledged (matched on the resolved
-    #: ``view_name``, i.e. independent of the locale prefix).
-    EXEMPT_VIEW_NAMES: Final[frozenset[str]] = frozenset(
-        {"accounts:logout", "accounts:privacy_ack", "set_language", "javascript-catalog"}
-    )
-
-    _EXEMPT_PREFIXES_NORMALISED: Final[tuple[str, ...]] = tuple(
-        p if p.endswith("/") else p + "/" for p in EXEMPT_PATH_PREFIXES
-    )
-
-    @classmethod
-    def _is_exempt_path(cls, path: str) -> bool:
-        """Return True iff ``path`` is a machine surface (never gated).
-
-        Uses the same :func:`normalise_path` as
-        ``LoginRequiredMiddleware._is_public_path`` so ``..`` traversal
-        can't turn a gated path into an exempt one.
-        """
-        normalised = normalise_path(path)
-        if normalised.startswith(cls._EXEMPT_PREFIXES_NORMALISED):
-            return True
-        return normalised.startswith(cls.SSO_PREFIX) and not normalised.startswith(
-            cls.SSO_GATED_PREFIX
-        )
-
-    def process_view(self, request, view_func, view_args, view_kwargs):
-        version = settings.PRIVACY_POLICY_VERSION
-        if version <= 0:
-            return None
-        user = getattr(request, "user", None)
-        if user is None or not user.is_authenticated:
-            return None
-        if user.privacy_ack_version >= version:
-            return None
-        if self._is_exempt_path(request.path):
-            return None
-        match = getattr(request, "resolver_match", None)
-        if match is not None and match.view_name in self.EXEMPT_VIEW_NAMES:
-            return None
-
-        url = reverse("accounts:privacy_ack")
-        if request.headers.get("HX-Request") == "true":
-            # The request path is a fragment endpoint (e.g. a polling
-            # partial); come back to the page the user is looking at.
-            next_url = self._htmx_page_path(request)
-            if next_url:
-                url += "?" + urlencode({"next": next_url})
-            return HttpResponseClientRedirect(url)
-        if request.method in ("GET", "HEAD"):
-            url += "?" + urlencode({"next": request.get_full_path()})
-        return redirect(url)
-
-    @staticmethod
-    def _htmx_page_path(request) -> str:
-        """Path + query of ``HX-Current-URL``, or ``""`` if absent.
-
-        Host and scheme are dropped; the ack view still validates ``next``.
-        """
-        parts = urlsplit(request.headers.get("HX-Current-URL", ""))
-        if not parts.path.startswith("/"):
-            return ""
-        return parts.path + (f"?{parts.query}" if parts.query else "")
-
-
 class UserLanguageMiddleware:
     """Carry ``User.language`` into sessions that predate the language cookie.
 
@@ -440,8 +322,7 @@ class SsoModeMiddleware:
     normalised, locale-stripped path.
 
     The Django admin needs a fresh second factor (``mfa.mfa_fresh``): a
-    logged-in user without one is sent through the step-up login. That check
-    runs in ``process_view``, i.e. after ``PrivacyAckMiddleware``.
+    logged-in user without one is sent through the step-up login.
 
     Provider mode: no-op.
     """

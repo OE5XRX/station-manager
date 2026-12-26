@@ -16,6 +16,7 @@ import pytest
 from django.urls import reverse
 
 from apps.accounts.models import User
+from tests.oidc_helpers import client_mode
 from tests.test_api_read_fixtures import session
 
 pytestmark = pytest.mark.django_db
@@ -384,3 +385,139 @@ def test_admin_can_edit_a_staff(api_topology, bearer):
     assert r.status_code == 200
     t["staff"].refresh_from_db()
     assert t["staff"].bio == "admin edits staff"
+
+
+# ---------------------------------------------------------------------------
+# SSO client mode — club-owned fields are read-only, only the role is local
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def client_mode_patch(api_topology, bearer, settings):
+    """PATCH a user as admin in SSO client mode (token created with fresh MFA)."""
+    from apps.api.models import PersonalAccessToken
+
+    client = bearer(api_topology["admin"])
+    client_mode(settings)
+    PersonalAccessToken.objects.filter(user=api_topology["admin"]).update(mfa_verified=True)
+
+    def patch(user, **data):
+        return client.patch(reverse("api:user-detail", args=[user.pk]), data, format="json")
+
+    patch.api = client
+    return patch
+
+
+def _set_member(user, *, level, club):
+    user.membership_level = level
+    user.is_club_member = club
+    user.save(update_fields=["membership_level", "is_club_member"])
+
+
+def test_client_mode_club_owned_fields_read_only(api_topology, client_mode_patch):
+    """The provisioning push would overwrite these → ignored, DB unchanged."""
+    user = api_topology["station_user"]
+    User.objects.filter(pk=user.pk).update(first_name="Old", last_name="Name", language="de")
+    r = client_mode_patch(user, first_name="New", last_name="New", language="en")
+    assert r.status_code == 200
+    user.refresh_from_db()
+    assert (user.first_name, user.last_name, user.language) == ("Old", "Name", "de")
+    assert r.data["first_name"] == "Old"  # still echoed back
+
+
+def test_provider_mode_identity_fields_stay_writable(api_topology, bearer):
+    user = api_topology["station_user"]
+    url = reverse("api:user-detail", args=[user.pk])
+    r = bearer(api_topology["admin"]).patch(
+        url, {"first_name": "New", "last_name": "Name", "language": "en"}, format="json"
+    )
+    assert r.status_code == 200
+    user.refresh_from_db()
+    assert (user.first_name, user.last_name, user.language) == ("New", "Name", "en")
+
+
+def test_client_mode_notify_channel_stays_writable(api_topology, client_mode_patch):
+    user = api_topology["station_user"]
+    assert client_mode_patch(user, notify_channel="push").status_code == 200
+    user.refresh_from_db()
+    assert user.notify_channel == "push"
+
+
+@pytest.mark.parametrize("level", ["staff", "admin"])
+@pytest.mark.parametrize("club", [True, False])
+def test_client_mode_technical_role_can_be_set(api_topology, client_mode_patch, level, club):
+    user = api_topology["station_user"]
+    _set_member(user, level="member" if club else "applicant", club=club)
+    assert client_mode_patch(user, membership_level=level).status_code == 200
+    user.refresh_from_db()
+    assert user.membership_level == level
+
+
+@pytest.mark.parametrize(
+    ("club", "level", "status"),
+    [
+        (True, "member", 200),
+        (True, "applicant", 400),
+        (False, "applicant", 200),
+        (False, "member", 400),
+    ],
+)
+def test_client_mode_clearing_role_must_match_club_membership(
+    api_topology, client_mode_patch, club, level, status
+):
+    user = _user_with_level("role_holder", User.MembershipLevel.STAFF)
+    _set_member(user, level="staff", club=club)
+    r = client_mode_patch(user, membership_level=level)
+    assert r.status_code == status
+    user.refresh_from_db()
+    assert user.membership_level == (level if status == 200 else "staff")
+
+
+def test_client_mode_applicant_cannot_be_made_member(api_topology, client_mode_patch):
+    user = _user_with_level("not_in_club", User.MembershipLevel.APPLICANT)
+    r = client_mode_patch(user, membership_level="member")
+    assert r.status_code == 400
+    assert "membership_level" in r.data
+    user.refresh_from_db()
+    assert user.membership_level == User.MembershipLevel.APPLICANT
+
+
+def test_client_mode_ignored_fields_are_not_audited(api_topology, client_mode_patch):
+    from apps.accounts.models import AccountAuditLog
+
+    user = api_topology["station_user"]
+    assert client_mode_patch(user, first_name="New").status_code == 200
+    assert not AccountAuditLog.objects.filter(
+        target_user=user, event_type=AccountAuditLog.EventType.USER_UPDATED
+    ).exists()
+
+
+def test_client_mode_clearing_role_blocked_by_assignments(api_topology, client_mode_patch):
+    user = api_topology["station_user"]  # holds a StationAssignment
+    _set_member(user, level="staff", club=False)
+    r = client_mode_patch(user, membership_level="applicant")
+    assert r.status_code == 400
+    assert "assignment" in str(r.data["membership_level"])
+    user.refresh_from_db()
+    assert user.membership_level == "staff"
+
+
+def test_client_mode_own_membership_level_blocked(api_topology, client_mode_patch):
+    admin = api_topology["admin"]
+    r = client_mode_patch(admin, membership_level="staff")
+    assert r.status_code == 400
+    admin.refresh_from_db()
+    assert admin.membership_level == "admin"
+
+
+def test_client_mode_put_round_trip(api_topology, client_mode_patch):
+    """GET → change notify_channel → PUT works; club-owned values stay as stored."""
+    user = api_topology["station_user"]
+    User.objects.filter(pk=user.pk).update(first_name="Old", last_name="Name")
+    url = reverse("api:user-detail", args=[user.pk])
+    body = dict(client_mode_patch.api.get(url).data)
+    body.update(notify_channel="both", first_name="New")
+    r = client_mode_patch.api.put(url, body, format="json")
+    assert r.status_code == 200, r.data
+    user.refresh_from_db()
+    assert (user.first_name, user.last_name, user.notify_channel) == ("Old", "Name", "both")
