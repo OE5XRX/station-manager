@@ -296,7 +296,7 @@ warten Connections aufeinander. Eine offene Transaktion blockiert damit jede and
 DB-Zugriff aus einem zweiten Thread brauchen `django_db(transaction=True)` und warten nie in `atomic()` auf ihn. Nur ein Test-Artefakt, Prod (PostgreSQL) ist nicht betroffen. Guard: `tests/test_db_concurrency.py`.
 
 ### Tests parallel (pytest-xdist)
-`pytest` läuft weiter seriell; die CI fährt `pytest -n auto` in **einem** Job „Test“ (ein Worker je vCPU, jeder mit
+`pytest` läuft weiter seriell; die CI fährt `pytest -n auto --maxschedchunk=1` in **einem** Job „Test“ (ein Worker je vCPU, jeder mit
 eigenem Prozess und eigener In-Memory-DB). Keine Aufteilung nach Dateilisten — es läuft immer alles, was
 eingesammelt wird.
 

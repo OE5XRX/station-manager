@@ -81,7 +81,7 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
-    # Setup takes ~2 min and the parallel suite ~7 min; fail fast instead of
+    # Setup takes ~2 min and the parallel suite ~8 min; fail fast instead of
     # GitHub's 6 h default when something wedges (apt mirror, a hanging test).
     timeout-minutes: 35
 
@@ -139,10 +139,12 @@ jobs:
       # Keep the default distribution ("load"): pytest-django sorts the
       # transactional tests, which flush the data seeded by migrations, to the
       # end, and "load" keeps that order on every worker. "worksteal" or
-      # "loadfile" would not. -rs lists what was skipped and why.
+      # "loadfile" would not. --maxschedchunk=1 hands the tests out in small
+      # portions, so the slow ones (migrations, guestfish) do not pile up on one
+      # worker. -rs lists what was skipped and why.
       - name: Run tests
         timeout-minutes: 20
-        run: pytest -n auto -rs
+        run: pytest -n auto --maxschedchunk=1 -rs
 
   translations:
     name: Translations complete
