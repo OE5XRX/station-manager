@@ -1,4 +1,5 @@
 import base64
+import fcntl
 import hashlib
 import shutil
 import time
@@ -35,9 +36,17 @@ def _translations_stale():
 def _compiled_translations():
     """Compile locale/*/LC_MESSAGES/*.po when a .mo is missing or outdated.
 
-    .mo files are gitignored, so a fresh checkout has none. Without msgfmt we
-    only warn: tests that need German then fail visibly instead of the whole
-    session aborting.
+    .mo files are gitignored, so a fresh checkout has none. The workers of a
+    parallel run take turns: none of them may read a half-written .mo.
+    """
+    with open(__file__) as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        _compile_translations()
+
+
+def _compile_translations():
+    """Without msgfmt we only warn: tests that need German then fail visibly
+    instead of the whole session aborting.
     """
     if not _translations_stale():
         return
@@ -61,6 +70,36 @@ def _compiled_translations():
         ],
         verbosity=0,
     )
+
+
+@pytest.fixture(autouse=True)
+def _reset_active_language():
+    """Start and leave every test without an active language.
+
+    ``LocaleMiddleware`` activates the request's language on the thread and,
+    as in production, never deactivates it. After a test that requested a
+    ``/de/`` page, the next one would otherwise reverse ``/de/`` URLs and
+    render German.
+    """
+    from django.utils import translation
+
+    translation.deactivate()
+    yield
+    translation.deactivate()
+
+
+@pytest.fixture(autouse=True)
+def _reset_channel_layer():
+    """Give every test its own in-memory channel layer.
+
+    The layer is a process-wide singleton, so group memberships and queued
+    messages of one test (a consumer it never disconnected) would otherwise
+    be visible to the next one.
+    """
+    from channels.layers import channel_layers
+
+    channel_layers.backends.clear()
+    yield
 
 
 @pytest.fixture(autouse=True)

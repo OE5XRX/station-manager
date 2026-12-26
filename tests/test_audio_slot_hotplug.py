@@ -31,7 +31,7 @@ from station_agent.audio.supervisor import AudioSupervisor
 class FakeBackend:
     def __init__(self, slots, nodes=None):
         self.slots = list(slots)
-        self.nodes = nodes or {}
+        self.nodes = dict(nodes or {})  # tests pop entries; NODES is shared
 
     def list_audio_slots(self):
         return list(self.slots)
