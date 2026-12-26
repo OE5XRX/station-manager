@@ -17,6 +17,10 @@ station fleet in production, so we're a bit careful.
    docker compose exec web ruff format --check .
    ```
 
+   A plain `pytest` runs serially. With the dev requirements installed,
+   `pytest -n auto` runs the suite in parallel, as CI does. Tests must not
+   depend on the order they run in.
+
 4. **Commit** with a meaningful subject + body. "Why, not what" — the
    diff shows what changed; the message should say why
 5. **Push and open a PR** against `main`. Fill in the template

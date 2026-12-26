@@ -81,9 +81,9 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
-    # The suite takes ~20 min; fail fast instead of GitHub's 6 h default
-    # when something wedges (apt mirror, a hanging test).
-    timeout-minutes: 45
+    # Setup takes ~2 min and the parallel suite ~7 min; fail fast instead of
+    # GitHub's 6 h default when something wedges (apt mirror, a hanging test).
+    timeout-minutes: 35
 
     env:
       DJANGO_SETTINGS_MODULE: config.settings.test
@@ -133,9 +133,16 @@ jobs:
       - name: Compile translations
         run: scripts/i18n.sh compile
 
+      # One runner, one pytest-xdist worker per vCPU (4 on public-repo runners),
+      # so every collected test runs exactly once and there is no file list to
+      # keep up to date. Each worker has its own process and in-memory database.
+      # Keep the default distribution ("load"): pytest-django sorts the
+      # transactional tests, which flush the data seeded by migrations, to the
+      # end, and "load" keeps that order on every worker. "worksteal" or
+      # "loadfile" would not. -rs lists what was skipped and why.
       - name: Run tests
-        timeout-minutes: 30
-        run: pytest
+        timeout-minutes: 20
+        run: pytest -n auto -rs
 
   translations:
     name: Translations complete

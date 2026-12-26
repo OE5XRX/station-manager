@@ -295,6 +295,20 @@ einem offenen Write einer anderen Connection sofort mit `database table is locke
 warten Connections aufeinander. Eine offene Transaktion blockiert damit jede andere Connection (bis 30 s): Tests mit
 DB-Zugriff aus einem zweiten Thread brauchen `django_db(transaction=True)` und warten nie in `atomic()` auf ihn. Nur ein Test-Artefakt, Prod (PostgreSQL) ist nicht betroffen. Guard: `tests/test_db_concurrency.py`.
 
+### Tests parallel (pytest-xdist)
+`pytest` läuft weiter seriell; die CI fährt `pytest -n auto` in **einem** Job „Test“ (ein Worker je vCPU, jeder mit
+eigenem Prozess und eigener In-Memory-DB). Keine Aufteilung nach Dateilisten — es läuft immer alles, was
+eingesammelt wird.
+
+- **Verteilung `load` (Default) nicht ändern:** pytest-django sortiert die transaktionalen Tests ans Ende (sie
+  leeren die von Migrationen angelegten Daten); nur `load` hält diese Reihenfolge je Worker ein, `worksteal` und
+  `loadfile` nicht.
+- **Tests dürfen nicht von der Reihenfolge abhängen.** Prozessweiter Zustand wird je Test zurückgesetzt
+  (`tests/conftest.py`: aktive Sprache, Channel-Layer, Cache); geteilte Modul-Dicts in Fakes kopieren, Server an
+  Port `0` binden, lazy Submodule (`websockets.exceptions`) selbst importieren.
+- **Prüfen:** `pytest-randomly` temporär installieren (`uv pip install pytest-randomly`, nicht in `dev.in`) und
+  mit mehreren `--randomly-seed` laufen lassen.
+
 ## station-agent
 
 ### Control-Device Single-Owner-Invariante
