@@ -300,8 +300,8 @@ DB-Zugriff aus einem zweiten Thread brauchen `django_db(transaction=True)` und w
 eigenem Prozess und eigener In-Memory-DB). Keine Aufteilung nach Dateilisten — es läuft immer alles, was
 eingesammelt wird.
 
-- **Verteilung `load` (Default) nicht ändern:** pytest-django sortiert die transaktionalen Tests ans Ende (sie
-  leeren die von Migrationen angelegten Daten); nur `load` hält diese Reihenfolge je Worker ein, `worksteal` und
+- **Verteilung `load` (Default) nicht ändern:** pytest-django lässt die transaktionalen Tests nach den übrigen
+  DB-Tests laufen (sie leeren die von Migrationen angelegten Daten); nur `load` hält diese Reihenfolge je Worker ein, `worksteal` und
   `loadfile` nicht.
 - **Tests dürfen nicht von der Reihenfolge abhängen.** Prozessweiter Zustand wird je Test zurückgesetzt
   (`tests/conftest.py`: aktive Sprache, Channel-Layer, Cache); geteilte Modul-Dicts in Fakes kopieren, Server an

@@ -136,12 +136,12 @@ jobs:
       # One runner, one pytest-xdist worker per vCPU (4 on public-repo runners),
       # so every collected test runs exactly once and there is no file list to
       # keep up to date. Each worker has its own process and in-memory database.
-      # Keep the default distribution ("load"): pytest-django sorts the
-      # transactional tests, which flush the data seeded by migrations, to the
-      # end, and "load" keeps that order on every worker. "worksteal" or
-      # "loadfile" would not. --maxschedchunk=1 hands the tests out in small
-      # portions, so the slow ones (migrations, guestfish) do not pile up on one
-      # worker. -rs lists what was skipped and why.
+      # Keep the default distribution ("load"): pytest-django runs the
+      # transactional tests, which flush the data seeded by migrations, after the
+      # other database tests, and "load" keeps that order on every worker.
+      # "worksteal" or "loadfile" would not. --maxschedchunk=1 hands the tests out
+      # in small portions, so the slow ones (migrations, guestfish) do not pile up
+      # on one worker. -rs lists what was skipped and why.
       - name: Run tests
         timeout-minutes: 20
         run: pytest -n auto --maxschedchunk=1 -rs
