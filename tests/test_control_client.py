@@ -6,6 +6,8 @@ import pytest
 
 pytest.importorskip("websockets")
 import websockets
+import websockets.exceptions  # lazy submodules: this test may be the first user
+import websockets.frames
 
 from station_agent.control_client import ControlClient
 from tests.fake_fw import FakeFirmware, make_slot_tree

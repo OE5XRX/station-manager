@@ -151,6 +151,8 @@ drf-spectacular-sidecar==2026.10.1
     # via
     #   -c requirements/base.txt
     #   -r requirements/base.in
+execnet==2.1.2
+    # via pytest-xdist
 faker==40.69.0
     # via -r requirements/dev.in
 frozenlist==1.8.0
@@ -258,7 +260,9 @@ pillow==12.3.0
     #   -c requirements/base.txt
     #   -r requirements/base.in
 pluggy==1.6.0
-    # via pytest
+    # via
+    #   pytest
+    #   pytest-xdist
 propcache==0.5.4
     # via
     #   -c requirements/base.txt
@@ -305,7 +309,10 @@ pytest==9.1.1
     # via
     #   -r requirements/dev.in
     #   pytest-django
+    #   pytest-xdist
 pytest-django==4.14.0
+    # via -r requirements/dev.in
+pytest-xdist==3.9.0
     # via -r requirements/dev.in
 python-dateutil==2.9.0.post0
     # via
